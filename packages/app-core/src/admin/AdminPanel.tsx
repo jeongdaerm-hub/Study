@@ -8,6 +8,8 @@ import { channelName, switchBlockedReason, currentChannel, switchChannel, type C
 import { getInstallId } from '../storage/installId.ts';
 import { MIN_CODE_LENGTH } from './adminCode.ts';
 import { useAdmin } from './useAdmin.ts';
+import { isHostedWeb, webInfo, webUrl } from '../web/runtime.ts';
+import { fetchReleaseLog, type ReleaseLog } from '../web/releases.ts';
 
 const TAPS_TO_UNLOCK = 7;
 
@@ -119,6 +121,7 @@ export function AppInfoAndAdmin() {
                 )}
               </View>
             )}
+            <ReleaseHistory />
             {admin.mode === 'code' && (
               <Pressable onPress={admin.lock} style={{ padding: 12, alignItems: 'center' }} accessibilityRole="button">
                 <Text style={{ color: t.sub }}>관리자 모드 끄기</Text>
@@ -129,6 +132,53 @@ export function AppInfoAndAdmin() {
       )}
 
       <CodeModal visible={askCode} onClose={() => setAskCode(false)} onSubmit={admin.unlock} />
+    </View>
+  );
+}
+
+/** 공식 버전 기록 (형상관리): 번호·날짜·변경 내용, 지금 공식 표시 */
+function ReleaseHistory() {
+  const t = useTheme();
+  const [log, setLog] = useState<ReleaseLog | null>(null);
+  const [open, setOpen] = useState(false);
+  const w = webInfo();
+  useEffect(() => {
+    if (isHostedWeb() && w) fetchReleaseLog(webUrl(w, 'production')).then(setLog);
+  }, [w]);
+  if (!isHostedWeb()) return null;
+  const list = log?.releases ?? [];
+  const shown = open ? list : list.slice(0, 3);
+  const date = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+  return (
+    <View style={{ marginTop: 14 }}>
+      <Text style={[s.key, { color: t.text, fontWeight: '700', marginBottom: 6 }]}>공식 버전 기록</Text>
+      {!log ? (
+        <Text style={[s.hint, { color: t.sub }]}>불러오는 중… (아직 공식 버전이 없으면 비어 있어요)</Text>
+      ) : list.length === 0 ? (
+        <Text style={[s.hint, { color: t.sub }]}>아직 공식 버전이 없어요. 배포 전 버전을 확인하고 승인하면 r1 부터 쌓여요.</Text>
+      ) : (
+        shown.map((r) => {
+          const cur = log.current === `r${r.n}`;
+          return (
+            <View key={r.n} style={[s.release, { borderColor: cur ? t.primary : t.line }]}>
+              <Text style={{ color: t.text, fontWeight: '700' }}>
+                {cur ? '✅ ' : ''}r{r.n} <Text style={{ color: t.sub, fontWeight: '400' }}>· {date(r.at)} · #{r.build.slice(0, 7)}</Text>
+              </Text>
+              {!!r.notes && <Text style={{ color: t.sub, fontSize: 13, marginTop: 2 }}>{r.notes}</Text>}
+              {!r.archived && <Text style={{ color: t.warn, fontSize: 12 }}>보관 기간이 지나 되돌릴 수 없어요</Text>}
+            </View>
+          );
+        })
+      )}
+      {list.length > 3 && (
+        <Pressable onPress={() => setOpen(!open)} style={{ padding: 8, alignItems: 'center' }} accessibilityRole="button">
+          <Text style={{ color: t.sub }}>{open ? '접기' : `전체 ${list.length}개 보기`}</Text>
+        </Pressable>
+      )}
+      <Text style={[s.hint, { color: t.sub, marginTop: 4 }]}>되돌리기: GitHub → Actions → Web Deploy → Run workflow → rollback, 버전 번호(예: r2)</Text>
     </View>
   );
 }
@@ -203,6 +253,7 @@ const s = StyleSheet.create({
   busy: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 16, justifyContent: 'center' },
   btn: { borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
   btnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  release: { borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 6 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 24 },
   dialog: { backgroundColor: '#fff', borderRadius: 16, padding: 20 },
   dialogTitle: { fontSize: 17, fontWeight: '800', marginBottom: 12 },

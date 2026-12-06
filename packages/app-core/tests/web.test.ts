@@ -52,3 +52,19 @@ test('껍데기 → 웹 응답: 값은 JSON 으로만 (코드 주입 불가)', (
   assert.ok(!js.includes(' '));
   assert.match(js, /^window\.__daroBridge&&window\.__daroBridge\.reply\(\{.*\}\);true;$/);
 });
+
+test('버전 기록 읽기: 최신순, 깨진 항목 버림', async () => {
+  const { parseReleaseLog } = await import('../src/web/releases.ts');
+  const log = parseReleaseLog({
+    current: 'r2',
+    releases: [
+      { n: 1, build: 'a1', notes: '첫 공식', at: '2026-12-07T00:00:00Z', archived: true },
+      { n: 2, build: 'b2', notes: '알림 수정', at: '2026-12-08T00:00:00Z' },
+      { n: 'x', build: 'bad' },
+    ],
+  });
+  assert.equal(log.current, 'r2');
+  assert.deepEqual(log.releases.map((r) => r.n), [2, 1]);
+  assert.equal(parseReleaseLog({ current: '<b>', releases: 'no' }).current, null);
+  assert.deepEqual(parseReleaseLog(null).releases, []);
+});
