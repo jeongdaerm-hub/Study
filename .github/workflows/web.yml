@@ -24,9 +24,9 @@ on:
         default: pet
         required: true
       action:
-        description: 'preview = 배포 전 올리기(+승인 후 공식) / rollback = 직전 공식 버전으로'
+        description: 'preview = 배포 전 올리기(+승인 후 공식) / rollback = 고른 공식 버전으로 / publish = 지금 보관함 그대로 다시 게시(복구용)'
         type: choice
-        options: [preview, rollback]
+        options: [preview, rollback, publish]
         default: preview
       version:
         description: 'rollback 할 공식 버전 (예: r3). 비우면 바로 전 버전'
@@ -41,8 +41,8 @@ permissions:
   contents: write # web-pages 브랜치 갱신
 
 concurrency:
-  # 새로 합치면 이전의 '승인 대기'는 취소 (항상 최신 것만 승인)
-  group: web-${{ inputs.app || 'pet' }}
+  # 새로 올리면 이전의 '승인 대기'는 취소 (항상 최신 것만 승인). 되돌리기·다시 게시는 따로
+  group: web-${{ inputs.app || 'pet' }}-${{ inputs.action || 'preview' }}
   cancel-in-progress: true
 
 env:
@@ -68,7 +68,8 @@ jobs:
       - name: 이미 공식으로 나간 코드인지 확인
         id: same
         run: |
-          TREE=$(git rev-parse HEAD^{tree})
+          # 앱에 들어가는 코드만 비교 (워크플로·문서만 바뀐 건 다시 안 올림)
+          TREE=$(git rev-parse HEAD:apps HEAD:packages HEAD:package-lock.json | sha1sum | cut -c1-40)
           CUR=""
           if git fetch -q --depth=1 origin web-pages 2>/dev/null; then
             git show FETCH_HEAD:"$APP/releases.json" > /tmp/rel.json 2>/dev/null && CUR=$(python3 scripts/web-releases.py current-tree /tmp/rel.json)
@@ -105,7 +106,7 @@ jobs:
           # 변경 내용: 입력값 → 커밋의 'Release-Note:' 줄 → 커밋 제목
           trailer = sh('git', 'log', '-1', '--format=%(trailers:key=Release-Note,valueonly,separator=%x20)')
           notes = os.environ.get('NOTES') or trailer or sh('git', 'log', '-1', '--format=%s')
-          json.dump({'commit': sh('git', 'rev-parse', 'HEAD'), 'tree': sh('git', 'rev-parse', 'HEAD^{tree}'),
+          json.dump({'commit': sh('git', 'rev-parse', 'HEAD'), 'tree': __import__('hashlib').sha1((sh('git', 'rev-parse', 'HEAD:apps', 'HEAD:packages', 'HEAD:package-lock.json') + '\n').encode()).hexdigest(),
                      'branch': os.environ.get('GITHUB_REF_NAME', ''), 'notes': notes[:200]}, open(sys.argv[1], 'w'), ensure_ascii=False)
           PY
       - name: web-pages 브랜치에 배포 전 버전 넣기
@@ -114,6 +115,7 @@ jobs:
       - if: steps.same.outputs.skip != 'true'
         uses: actions/upload-pages-artifact@v3
         with:
+          name: pages-preview
           path: ${{ runner.temp }}/site-public
       - if: steps.same.outputs.skip != 'true'
         run: |
@@ -133,6 +135,8 @@ jobs:
     steps:
       - id: d
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-preview
       - name: 실제로 열리는지 확인
         run: |
           URL="${{ steps.d.outputs.page_url }}${{ inputs.app || 'pet' }}/preview/version.json"
@@ -155,6 +159,7 @@ jobs:
         run: bash scripts/web-pages.sh promote "$APP" "" "${{ needs.preview.outputs.build }}"
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: pages-release
           path: ${{ runner.temp }}/site-public
       - run: |
           echo "### ✅ 공식 배포: \`${{ needs.preview.outputs.build }}\` — 사용자는 다음에 앱을 켤 때 '업데이트 중 N%'" >> "$GITHUB_STEP_SUMMARY"
@@ -171,6 +176,8 @@ jobs:
     steps:
       - id: d
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-release
       - name: 실제로 열리는지 확인
         run: |
           URL="${{ steps.d.outputs.page_url }}${{ inputs.app || 'pet' }}/version.json"
@@ -193,6 +200,7 @@ jobs:
         run: bash scripts/web-pages.sh rollback "$APP" "" "$VERSION"
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: pages-rollback
           path: ${{ runner.temp }}/site-public
       - run: echo "### ↩️ 공식 버전 되돌림 ${{ inputs.version || '(바로 전 버전)' }}" >> "$GITHUB_STEP_SUMMARY"
 
@@ -205,3 +213,29 @@ jobs:
     environment: github-pages
     steps:
       - uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-rollback
+
+  # 복구용: web-pages 브랜치의 현재 상태(공식·배포 전)를 그대로 다시 게시 (내용 변경 없음)
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'publish'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash scripts/web-pages.sh publish "$APP" "" ""
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: pages-publish
+          path: ${{ runner.temp }}/site-public
+
+  deploy-publish:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-publish

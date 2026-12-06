@@ -4,6 +4,7 @@
 #   put-preview <앱> <빌드폴더> <빌드번호>   배포 전 올리기 + 승인 대기본 보관 (+ .meta.json: 커밋·변경 내용)
 #   promote     <앱> ""        <빌드번호>   승인된 빌드를 새 공식 버전 rN 으로 지정 + 보관
 #   rollback    <앱> ""        <rN|빈값>    보관된 공식 버전으로 되돌리기 (빈값 = 바로 전 버전)
+#   publish     <앱> ""        ""          변경 없이 지금 상태 그대로 다시 게시 (복구용)
 #
 # 브랜치 구조
 #   <앱>/                 공식 (모든 사용자)
@@ -78,6 +79,10 @@ case "$OP" in
     cp -R "$SITE/_releases/$APP/$TARGET/." "$SITE/$APP/"
     python3 "$HERE/web-releases.py" set-current "$LOG" "$TARGET"
     MSG="→ $TARGET"
+    ;;
+  publish)
+    # 변경 없이 공개 파일만 다시 만듦
+    MSG="publish"
     ;;
   *) echo "모르는 작업: $OP"; exit 1 ;;
 esac
