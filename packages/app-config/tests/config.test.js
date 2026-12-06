@@ -7,6 +7,8 @@ delete process.env.APP_VARIANT;
 delete process.env.DARO_ADMIN_CODE_HASH;
 delete process.env.DARO_SUPABASE_URL;
 delete process.env.DARO_SUPABASE_ANON_KEY;
+delete process.env.WEB_CHANNEL;
+delete process.env.WEB_BUILD_ID;
 
 const base = { name: '테스트', slug: 'demo', version: '1.2.0', bundleId: 'com.daro.demo' };
 
@@ -93,4 +95,20 @@ test('가족 공유 서버: 공개 키만, 관리자 키면 빌드 중단', () =
   assert.throws(() => createAppConfig({ ...base, supabaseUrl: url, supabaseAnonKey: jwt('service_role') }), /service_role/);
   assert.throws(() => createAppConfig({ ...base, supabaseUrl: url, supabaseAnonKey: 'sb_secret_abc123' }), /secret/);
   assert.equal(createAppConfig(base).extra.supabaseUrl, undefined);
+});
+
+test('웹 앱 주소: 공식 /Study/<앱>, 배포 전 /Study/<앱>/preview', () => {
+  const c = createAppConfig(base);
+  assert.deepEqual(c.extra.web, { origin: 'https://jeongdaerm-hub.github.io', productionPath: '/Study/demo', previewPath: '/Study/demo/preview' });
+  assert.equal(c.experiments, undefined);
+  process.env.WEB_CHANNEL = 'preview';
+  process.env.WEB_BUILD_ID = 'abc1234-202612061430';
+  const p = createAppConfig(base);
+  assert.equal(p.experiments.baseUrl, '/Study/demo/preview');
+  assert.equal(p.extra.web.channel, 'preview');
+  assert.equal(p.extra.web.buildId, 'abc1234-202612061430');
+  process.env.WEB_BUILD_ID = 'bad id; rm -rf';
+  assert.equal(createAppConfig(base).extra.web.buildId, undefined);
+  delete process.env.WEB_CHANNEL;
+  delete process.env.WEB_BUILD_ID;
 });

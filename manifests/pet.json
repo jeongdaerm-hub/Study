@@ -1,7 +1,9 @@
 {
-  "latestVersion": "1.0.0",
+  "latestVersion": "1.1.0",
   "minSupportedVersion": "1.0.0",
-  "releaseNotes": [],
+  "releaseNotes": [
+    "앱이 웹 화면을 여는 방식으로 바뀌어, 새 기능이 설치 없이 바로 반영돼요"
+  ],
   "storeUrl": {
     "android": "https://github.com/jeongdaerm-hub/Study/releases/tag/pet-android",
     "ios": "itms-apps://apps.apple.com/app/id0000000000"

@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { Platform } from 'react-native';
+import { WebUpdateGate } from '../web/WebUpdateGate.tsx';
 import { useAppUpdate } from './useAppUpdate.ts';
 import { shouldShowBanner } from './policy.ts';
 import { UpdateBanner } from './UpdateBanner.tsx';
@@ -21,7 +23,12 @@ export interface UpdateGateProps {
   installOnLaunch?: boolean;
 }
 
-export function UpdateGate({ forceMessage, icon = '✨', installOnLaunch = true }: UpdateGateProps = {}) {
+export function UpdateGate(props: UpdateGateProps = {}) {
+  // 웹 앱(껍데기 안 화면): 웹 새 버전 확인 / 앱 껍데기: 네이티브 업데이트 확인
+  return Platform.OS === 'web' ? <WebUpdateGate icon={props.icon} /> : <NativeUpdateGate {...props} />;
+}
+
+function NativeUpdateGate({ forceMessage, icon = '✨', installOnLaunch = true }: UpdateGateProps) {
   const u = useAppUpdate({ installOnLaunch });
   const [dismissed, setDismissed] = useState<string | null>(null);
 

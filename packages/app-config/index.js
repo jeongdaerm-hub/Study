@@ -47,7 +47,28 @@ function adminHashEntry(v) {
   return /^[0-9a-f]{64}$/.test(h) ? { adminCodeHash: h } : {};
 }
 
+/**
+ * 웹 앱 주소 (GitHub Pages): https://<id>.github.io/<저장소>/<앱>/ (+ preview/)
+ * WEB_CHANNEL=production|preview 로 웹 빌드할 때만 baseUrl·buildId 가 들어감
+ */
+const DEFAULT_WEB_ORIGIN = 'https://jeongdaerm-hub.github.io';
+const DEFAULT_WEB_ROOT = '/Study';
+
+function webEntry(o) {
+  const origin = (o.webOrigin || DEFAULT_WEB_ORIGIN).replace(/\/$/, '');
+  const productionPath = `${(o.webRoot ?? DEFAULT_WEB_ROOT).replace(/\/$/, '')}/${o.slug}`;
+  const previewPath = `${productionPath}/preview`;
+  const ch = process.env.WEB_CHANNEL;
+  const channel = ch === 'preview' || ch === 'production' ? ch : null;
+  const buildId = channel && /^[A-Za-z0-9._-]{1,64}$/.test(process.env.WEB_BUILD_ID || '') ? process.env.WEB_BUILD_ID : null;
+  return {
+    web: { origin, productionPath, previewPath, ...(channel ? { channel } : {}), ...(buildId ? { buildId } : {}) },
+    baseUrl: channel === 'preview' ? previewPath : channel === 'production' ? productionPath : undefined,
+  };
+}
+
 function createAppConfig(o) {
+  const web = webEntry(o);
   const features = new Set(o.features || []);
   // 'preview' = 내 폰 확인용 테스트 앱 (실제 앱과 나란히 설치, 데이터 분리)
   const variant = (o.variant || process.env.APP_VARIANT || 'production') === 'preview' ? 'preview' : 'production';
@@ -117,7 +138,10 @@ function createAppConfig(o) {
       allowBackup: false,
     },
     plugins,
+    ...(web.baseUrl ? { experiments: { baseUrl: web.baseUrl } } : {}),
     extra: {
+      // 앱 껍데기가 여는 웹 주소 + 웹 빌드 정보
+      web: web.web,
       ...(o.extra || {}),
       variant,
       versionManifestUrl: o.versionManifestUrl || `${manifestBase}/${o.slug}.json`,

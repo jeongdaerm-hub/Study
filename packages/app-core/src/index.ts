@@ -2,6 +2,7 @@
  * @daro/app-core — 모든 다로 앱이 공통으로 쓰는 모듈
  *
  *  update/        인앱 업데이트 (OTA + 스토어 버전 체크 + 업데이트 버튼 + 채널 전환)
+ *  web/, shell/   껍데기 앱(WebView)이 웹 앱을 열고, 웹은 폰 기능을 껍데기에 부탁
  *  admin/         나(관리자) 영역: 배포 전 버전 확인하기
  *  family/        가족 공유: 로그인·가족 초대·기록 동기화 (@daro/sync-core 사용)
  *  notifications/ 로컬 알림 예약/취소 (반복 일정 지원)
@@ -38,6 +39,12 @@ export {
   type Channel,
   type SwitchResult,
 } from './update/channelSwitch.ts';
+
+// web (껍데기 앱 + 웹): 웹 시작 준비, 웹↔앱 연결, 껍데기 화면
+export { bootWeb } from './web/boot.ts';
+export { webInfo, webUrl, isHostedWeb, readWebInfo, type WebInfo, type WebChannel } from './web/runtime.ts';
+export { hasNativeBridge, shellInfo, callNative } from './web/bridge.ts';
+export { WebShell } from './shell/WebShell.tsx';
 
 // family (가족 공유: 같은 기록 함께 보기)
 export { FamilySyncProvider, useFamily, useFamilyOptional, type FamilySource } from './family/FamilySync.tsx';

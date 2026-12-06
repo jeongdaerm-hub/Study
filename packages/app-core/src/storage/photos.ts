@@ -32,7 +32,8 @@ export async function pickPhotos(
   if (!result) return [];
 
   const out = await Promise.all(
-    result.assets.slice(0, remain).map((a) => processAsset(a, { maxEdge: MAX_EDGE, compress: 0.7, base64: false })),
+    // 웹 앱은 사진을 브라우저 저장소에 넣으므로 더 작게 (저장 공간 한도 대비)
+    result.assets.slice(0, remain).map((a) => processAsset(a, { maxEdge: isWeb ? 960 : MAX_EDGE, compress: isWeb ? 0.6 : 0.7, base64: false })),
   );
   return out.map((o) => o.uri);
 }

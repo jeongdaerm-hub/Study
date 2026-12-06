@@ -102,3 +102,15 @@ npm run security   # 로컬 보안 점검 (스캔 + audit)
 | 로그인 | 이메일 OTP(비밀번호 없음). 세션 토큰은 앱 전용 저장소(allowBackup=false). 다음 네이티브 버전에서 SecureStore 로 이동 예정 |
 | 사진 | 1단계에서는 서버로 보내지 않음 (기기 경로는 동기화에서 제외) |
 | 검증 | `supabase/tests/run.sh` — 남·로그인 안 한 사용자 차단, 직접 쓰기 차단, 코드 재사용 차단, 버전 충돌, 나가기 (CI `family-db`) |
+
+## 앱 껍데기 + 웹 (WebView)
+
+| 항목 | 처리 |
+|---|---|
+| 여는 주소 | `https://jeongdaerm-hub.github.io/Study/<앱>/` 로 시작하는 주소만 (`isAllowedAppUrl`). 다른 링크는 폰 브라우저로 |
+| WebView 설정 | 파일 접근·파일 URL 교차 접근 끔, 혼합 콘텐츠(HTTP) 금지, 새 창 금지, 글자 크기 고정 |
+| 웹 → 앱 요청 | 우리 주소에서 온 메시지만, 정해진 5가지 기능만, 크기·형식 검사(`parseBridgeRequest`, `sanitizeReminder`) |
+| 앱 → 웹 응답 | JSON 값으로만 전달, `</script>`·줄바꿈 문자 이스케이프 (`replyScript`) |
+| 배포 | 공식 주소는 승인(production 환경) 후에만, 승인한 빌드 번호 일치 확인, 직전 버전 보관 → 즉시 되돌리기 |
+| 오프라인 | 서비스 워커가 이 앱 주소 범위만 저장, 공식 워커는 배포 전 주소를 건드리지 않음 |
+| 빌드 도구 취약점 (2026-12) | glob·minimatch·terser·ws·cross-spawn·node-forge 고정 버전으로 패치 (앱에는 포함 안 됨). cross-spawn 7.1.1·node-forge 1.4.4 는 공개 2주 미만이지만 critical/알려진 취약점이라 예외. minimatch low 4건은 11.0.10 이 2주 지나면 적용 |

@@ -1,0 +1,120 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { isHostedWeb, webInfo, webUrl } from './runtime.ts';
+
+/**
+ * 웹 앱 인앱 업데이트
+ *  - 앱을 켤 때 새 버전이 있으면: '업데이트 중 N%' (새 파일 미리 받기) → 새 버전으로 다시 시작
+ *  - 쓰는 도중 새 버전이 나오면: 화면을 막지 않고 배너 → [지금 적용] 또는 다음에 켤 때 적용
+ */
+const LAUNCH_WINDOW_MS = 8_000; // 켠 직후 이 시간 안에 찾으면 바로 설치
+const RECHECK_MS = 30 * 60 * 1000;
+const TRIED_KEY = 'daro:web-update-tried';
+
+export interface WebUpdateState {
+  installing: boolean;
+  /** 0~1, 모르면 null */
+  progress: number | null;
+  /** 사용 중에 찾은 새 버전 */
+  ready: string | null;
+}
+
+async function fetchLatestBuild(versionUrl: string): Promise<string | null> {
+  try {
+    const res = await fetch(`${versionUrl}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const j = (await res.json()) as { buildId?: unknown };
+    return typeof j.buildId === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(j.buildId) ? j.buildId : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 새 버전의 첫 화면·스크립트를 미리 받아 둠 (진행률 표시) → 다시 시작이 빠르고 끊기지 않음 */
+async function prefetch(pageUrl: string, onProgress: (p: number | null) => void): Promise<void> {
+  const html = await (await fetch(pageUrl, { cache: 'no-store' })).text();
+  const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => new URL(m[1], pageUrl).href);
+  const sameOrigin = scripts.filter((s) => new URL(s).origin === new URL(pageUrl).origin);
+  let total = 0;
+  let loaded = 0;
+  const sizes = new Map<string, number>();
+  for (const src of sameOrigin) {
+    const res = await fetch(src);
+    const len = Number(res.headers.get('content-length')) || 0;
+    sizes.set(src, len);
+    total += len;
+    if (!res.body || !total) {
+      await res.arrayBuffer();
+      onProgress(null);
+      continue;
+    }
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      loaded += value.byteLength;
+      // 압축 전송이면 받은 크기가 더 클 수 있어 99% 에서 멈춤
+      onProgress(Math.min(0.99, loaded / total));
+    }
+  }
+  onProgress(1);
+}
+
+export function useWebUpdate() {
+  const [state, setState] = useState<WebUpdateState>({ installing: false, progress: null, ready: null });
+  const startedAt = useRef(Date.now());
+  const lastCheck = useRef(0);
+  const w = webInfo();
+  const hosted = isHostedWeb();
+
+  const install = useCallback(
+    async (buildId: string) => {
+      if (!w?.channel) return;
+      const page = `${webUrl(w, w.channel)}?v=${encodeURIComponent(buildId)}`;
+      setState((s) => ({ ...s, installing: true, progress: 0 }));
+      try {
+        sessionStorage.setItem(TRIED_KEY, buildId);
+      } catch {
+        // 무시
+      }
+      await prefetch(page, (p) => setState((s) => ({ ...s, progress: p }))).catch(() => undefined);
+      location.replace(page);
+    },
+    [w],
+  );
+
+  const check = useCallback(async () => {
+    if (!hosted || !w?.channel) return;
+    lastCheck.current = Date.now();
+    const latest = await fetchLatestBuild(`${webUrl(w, w.channel)}version.json`);
+    if (!latest || latest === w.buildId) return;
+    let tried: string | null = null;
+    try {
+      tried = sessionStorage.getItem(TRIED_KEY);
+    } catch {
+      tried = null;
+    }
+    // 켠 직후이고, 이번에 이미 시도한 버전이 아니면 바로 설치 (무한 반복 방지)
+    if (Date.now() - startedAt.current < LAUNCH_WINDOW_MS && tried !== latest) await install(latest);
+    else setState((s) => ({ ...s, ready: latest }));
+  }, [hosted, w, install]);
+
+  useEffect(() => {
+    if (!hosted) return;
+    void check();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastCheck.current > RECHECK_MS) void check();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = setInterval(() => void check(), RECHECK_MS);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      clearInterval(timer);
+    };
+  }, [hosted, check]);
+
+  const applyNow = useCallback(() => {
+    if (state.ready) void install(state.ready);
+  }, [state.ready, install]);
+
+  return { ...state, applyNow };
+}

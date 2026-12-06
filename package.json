@@ -14,6 +14,7 @@
     "check": "npm test && npm run typecheck && npm run validate:manifests && node scripts/security-scan.mjs",
     "new-app": "node scripts/create-app.mjs",
     "admin:hash": "node scripts/admin-code-hash.mjs",
+    "build:web": "node scripts/build-web.mjs",
     "release:manifest": "node --experimental-strip-types scripts/release-manifest.mjs",
     "security": "node scripts/security-scan.mjs && npm audit --audit-level=moderate"
   },
@@ -26,8 +27,14 @@
     "node": ">=22.6"
   },
   "overrides": {
-    "glob": "^14.0.3",
-    "minimatch": "^11.0.3"
+    "glob": "14.0.6",
+    "minimatch": "11.0.9",
+    "terser": "5.51.3",
+    "ws@^7.0.0": "7.5.14",
+    "ws@^8.0.0": "8.23.0",
+    "cross-spawn@^7.0.0": "7.1.1",
+    "node-forge": "1.4.4",
+    "brace-expansion@^5.0.0": "5.0.13"
   },
-  "//overrides": "보안 패치: expo-updates 경유 glob(GHSA-3g3m-2fjr-6pw4), minimatch(GHSA-g3hv-75wg-m249). Expo 가 자체 업데이트하면 제거"
+  "//overrides": "보안 패치(빌드 도구만, 앱에 포함 안 됨): glob·minimatch·terser·ws·cross-spawn·node-forge 취약점(2026-12 공지). 정확한 버전 고정. cross-spawn 7.1.1·node-forge 1.4.4 는 2주 미만이지만 critical/알려진 취약점이라 예외 적용. Expo 가 자체 업데이트하면 제거"
 }

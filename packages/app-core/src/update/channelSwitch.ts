@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import * as Updates from 'expo-updates';
 import * as Application from 'expo-application';
 import { isPreviewAppId } from './buildInfo.ts';
+import { isHostedWeb, saveChoice, webInfo, webUrl } from '../web/runtime.ts';
 
 /**
  * 앱을 다시 설치하지 않고 '업데이트 채널'만 바꿔서 다른 버전을 받아보기
@@ -17,22 +18,30 @@ const HEADER = 'expo-channel-name';
 
 /** 설치된 앱의 기본 채널 */
 export function buildChannel(): Channel {
-  return Platform.OS !== 'web' && isPreviewAppId(Application.applicationId) ? 'preview' : 'production';
+  if (Platform.OS === 'web') return webInfo()?.channel ?? 'production';
+  return isPreviewAppId(Application.applicationId) ? 'preview' : 'production';
 }
 
+/**
+ * 웹 앱: 공식(/앱/)과 배포 전(/앱/preview/)이 주소만 다름 → 주소 이동으로 전환
+ * 앱: 업데이트 채널 헤더만 바꿈
+ */
 export function canSwitchChannel(): boolean {
-  return Platform.OS !== 'web' && !__DEV__ && Updates.isEnabled;
+  if (Platform.OS === 'web') return isHostedWeb();
+  return !__DEV__ && Updates.isEnabled;
 }
 
 /** 전환할 수 없는 이유 (화면 안내용). 가능하면 null */
 export function switchBlockedReason(): string | null {
-  if (Platform.OS === 'web' || __DEV__) return '웹 미리보기·개발 모드에서는 버전 전환이 안 돼요. 폰에 설치한 앱에서 눌러 주세요.';
+  if (Platform.OS === 'web') return isHostedWeb() ? null : '웹 미리보기에서는 버전 전환이 안 돼요. 폰에 설치한 앱에서 눌러 주세요.';
+  if (__DEV__) return '웹 미리보기·개발 모드에서는 버전 전환이 안 돼요. 폰에 설치한 앱에서 눌러 주세요.';
   if (!Updates.isEnabled) return '업데이트 서버(Expo)가 아직 연결되지 않은 앱이에요. RELEASE.md 의 "처음 한 번 설정"을 마친 뒤 새로 만든 앱에서 쓸 수 있어요.';
   return null;
 }
 
 /** 지금 받고 있는 채널 (기본 채널을 바꿨다면 바꾼 채널) */
 export async function currentChannel(): Promise<Channel> {
+  if (Platform.OS === 'web') return buildChannel();
   try {
     const v = await AsyncStorage.getItem(KEY);
     if (v === 'production' || v === 'preview') return v;
@@ -69,6 +78,12 @@ const NAME: Record<Channel, string> = { production: '공식 버전', preview: '�
 export async function switchChannel(target: Channel): Promise<SwitchResult> {
   const blocked = switchBlockedReason();
   if (blocked) return { ok: false, message: blocked };
+  if (Platform.OS === 'web') {
+    const w = webInfo()!;
+    saveChoice(target);
+    location.replace(`${webUrl(w, target)}?t=${Date.now()}`);
+    return { ok: true, reloading: true, message: `${NAME[target]}으로 이동해요.` };
+  }
   const before = await currentChannel();
   try {
     applyOverride(target);
