@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DialogProvider, TestBuildRibbon, ThemeProvider, UpdateGate } from '@daro/app-core';
+import { DialogProvider, FamilySyncProvider, TestBuildRibbon, ThemeProvider, UpdateGate, WebShell } from '@daro/app-core';
 import { AppDataProvider, useAppData } from './src/state/AppData.tsx';
 import { HomeScreen } from './src/screens/HomeScreen.tsx';
 import { HealthScreen } from './src/screens/HealthScreen.tsx';
@@ -77,7 +77,37 @@ function Main() {
   );
 }
 
-export default function App() {
+/** 가족 공유: 같은 가족끼리 기록 주고받기 */
+function FamilySync({ children }: { children: React.ReactNode }) {
+  const { syncSource } = useAppData();
+  return (
+    <FamilySyncProvider appSlug="pet" source={syncSource}>
+      {children}
+    </FamilySyncProvider>
+  );
+}
+
+/**
+ * 폰에 설치되는 앱 = 껍데기 (웹 화면을 여는 창)
+ *  - 내용(화면·기능)은 웹에서 불러옴 → 웹만 배포하면 바로 반영
+ *  - 껍데기 자체 업데이트(드묾)는 UpdateGate 가 안내
+ */
+function PetShell() {
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={s.root} edges={['top', 'bottom', 'left', 'right']}>
+        <StatusBar barStyle="dark-content" />
+        <ThemeProvider theme={color}>
+          <UpdateGate icon="🐾" forceMessage="안전한 반려동물 건강 기록 관리를 위해 최신 앱으로 업데이트가 필요해요." />
+          <WebShell />
+        </ThemeProvider>
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+
+/** 웹 앱 = 실제 다로펫 화면 (껍데기 안에서, 또는 브라우저에서) */
+function PetWebApp() {
   return (
     <SafeAreaProvider>
     {/* 위쪽(시계·배터리)과 좌우만 비움. 아래는 탭 바가 직접 비움 */}
@@ -86,7 +116,9 @@ export default function App() {
       <ThemeProvider theme={color}>
         <DialogProvider>
           <AppDataProvider>
-            <Main />
+            <FamilySync>
+              <Main />
+            </FamilySync>
           </AppDataProvider>
         </DialogProvider>
       </ThemeProvider>
@@ -103,3 +135,5 @@ const s = StyleSheet.create({
   tabText: { fontSize: 11, color: color.sub, marginTop: 2 },
   tabOn: { color: color.primary, fontWeight: '700' },
 });
+
+export default Platform.OS === 'web' ? PetWebApp : PetShell;

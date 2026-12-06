@@ -9,6 +9,8 @@
 |---|---|---|
 | `packages/app-core` | 공통 기능 (인앱 업데이트, 알림, 저장소, 사진, UI) | 프랜차이즈 공용 주방 설비 |
 | `packages/app-config` | 공통 빌드 설정 (OTA, 버전 정책, 권한, Metro) | 매장 인테리어 표준 도면 |
+| `packages/sync-core` | 가족 공유: 이메일 코드 로그인·가족 초대·기록 동기화 (React 없음) | 가족 단톡방 규칙 |
+| `supabase/` | 가족 공유 DB 표·권한(RLS)·RPC + 권한 테스트 | 공용 금고와 출입 명단 |
 | `packages/health-scan` | 건강수첩 사진 인식 규칙 (결과 형식·AI 지시문·검증·가져오기 계획) | 서류 접수 기준표 |
 | `services/scan-api` | 사진 인식 서버 (Claude API, 키는 서버에만) | 서류 판독 창구 |
 | `templates/expo-app` | 새 앱 뼈대 | 신규 매장 오픈 키트 |
@@ -27,6 +29,8 @@
 | storage | 기기 저장소, 사진 선택(앨범/카메라)·보관·삭제 | `loadList/saveList`, `pickPhotos` |
 | logic | 날짜, 반복 일정 계산 (순수 함수) | `@daro/app-core/logic.ts` (테스트·스크립트용) |
 | ui | 테마(브랜드 색), Chip, 버튼, FAB, 날짜·시간 선택, 확인 창 | `<ThemeProvider>`, `<DialogProvider>` |
+| admin | 나(관리자) 영역: 배포 전 버전 확인하기 | `<AppInfoAndAdmin />` |
+| family | 가족 공유: 로그인·가족 만들기/참여·자동 동기화 ([docs/family-sharing.md](docs/family-sharing.md)) | `<FamilySyncProvider>` + `<FamilyPanel />` |
 
 - 표준 SDK: **Expo SDK 58** (React 19 · React Native 0.88) (버전 목록 = `packages/app-core/package.json` 의 `peerDependencies`)
 - 모든 앱이 같은 SDK → 공통 모듈 호환 보장. SDK 업그레이드는 저장소 전체에서 한 번에 진행
@@ -51,17 +55,12 @@ npm run start -w @daro/<slug>
 
 ## 4. 개발 → 확인 → 배포 흐름 (자세히: [RELEASE.md](RELEASE.md))
 
-| 단계 | 언제 | 방법 | 결과 |
-|---|---|---|---|
-| ① 검증 | PR 마다 자동 | CI (`npm run check`, 보안, APK) | 테스트 앱 APK 갱신 |
-| ② 내 폰 확인 | 화면·로직 변경 | Actions → **Release** 실행 | 내 폰 **다로펫 테스트** 앱만 먼저 받음 |
-| ③ 승인 | 확인 끝나면 | Release 실행 화면 → **Approve** | 확인한 그 업데이트가 사용자에게 (선택: 10%·50% 점진 배포) |
-| ④ 조절·되돌리기 | 필요할 때 | Actions → **Release Control** | 비율 올리기 / 긴급 되돌리기 |
-| 스토어 빌드 | 네이티브 변경 | Actions → **Store Build** (production 은 승인 필요) | — |
-| 출시 공지 | 스토어 배포 후 | `npm run release:manifest -- <slug> <ver>` | 배너 [업데이트] → 스토어 |
-
-- 사용자 앱: 업데이트를 **백그라운드에서 받아 두었다가 다음에 앱을 열 때 적용** → 사용 중 끊김 없음
-- 테스트 앱과 실제 앱은 앱 ID 가 달라 **나란히 설치**, 데이터도 분리
+| 단계 | 내용 |
+|---|---|
+| 구조 | 폰 앱 = **껍데기**(WebView) · 내용 = **웹 앱**(GitHub Pages) · 가족 기록 = **Supabase** |
+| 배포 | main 에 합치기 → 배포 전 주소 자동 반영 → 내 폰에서 확인 → **승인** → 공식 주소 |
+| 사용자 | 앱을 켜면 **'업데이트 중 N%'** → 새 버전 (재설치 없음) |
+| 되돌리기 | Web Deploy → rollback |
 
 ### OTA vs 스토어 판단 기준
 

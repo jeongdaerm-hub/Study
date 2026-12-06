@@ -1,0 +1,54 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildTime, readWebInfo, webUrl } from '../src/web/info.ts';
+import { isAllowedAppUrl, parseBridgeRequest, replyScript, sanitizeReminder } from '../src/web/bridge.ts';
+
+const extra = { web: { origin: 'https://jeongdaerm-hub.github.io', productionPath: '/Study/pet', previewPath: '/Study/pet/preview', channel: 'preview', buildId: 'abc1234-202612061430' } };
+
+test('웹 앱 주소 해석', () => {
+  const w = readWebInfo(extra)!;
+  assert.equal(webUrl(w, 'production'), 'https://jeongdaerm-hub.github.io/Study/pet/');
+  assert.equal(webUrl(w, 'preview'), 'https://jeongdaerm-hub.github.io/Study/pet/preview/');
+  assert.equal(w.channel, 'preview');
+  assert.equal(readWebInfo({ web: { ...extra.web, origin: 'http://evil.com' } }), null, 'HTTPS 만');
+  assert.equal(readWebInfo({ web: { ...extra.web, buildId: '<script>' } })!.buildId, null);
+  assert.equal(readWebInfo(undefined), null);
+  assert.equal(buildTime('abc1234-202612061430')!.toISOString(), '2026-12-06T14:30:00.000Z');
+  assert.equal(buildTime('nope'), null);
+});
+
+test('껍데기가 여는 주소: 우리 앱 주소만', () => {
+  const p = 'https://jeongdaerm-hub.github.io/Study/pet/';
+  assert.equal(isAllowedAppUrl('https://jeongdaerm-hub.github.io/Study/pet/', p), true);
+  assert.equal(isAllowedAppUrl('https://jeongdaerm-hub.github.io/Study/pet/preview/?v=1', p), true);
+  assert.equal(isAllowedAppUrl('https://jeongdaerm-hub.github.io/Study/pet', p), true);
+  assert.equal(isAllowedAppUrl('https://jeongdaerm-hub.github.io/Study/petx/', p), false);
+  assert.equal(isAllowedAppUrl('https://jeongdaerm-hub.github.io/Study/other/', p), false);
+  assert.equal(isAllowedAppUrl('https://jeongdaerm-hub.github.io.evil.com/Study/pet/', p), false);
+  assert.equal(isAllowedAppUrl('https://evil.com/', p), false);
+});
+
+test('웹 → 껍데기 요청 검사', () => {
+  assert.deepEqual(parseBridgeRequest(JSON.stringify({ v: 1, id: 'b1', type: 'notify.init', payload: {} })), { v: 1, id: 'b1', type: 'notify.init', payload: {} });
+  assert.equal(parseBridgeRequest(JSON.stringify({ v: 1, id: 'b1', type: 'fs.delete' })), null, '모르는 기능 거부');
+  assert.equal(parseBridgeRequest(JSON.stringify({ v: 2, id: 'b1', type: 'shell.info' })), null);
+  assert.equal(parseBridgeRequest('not json'), null);
+  assert.equal(parseBridgeRequest('x'.repeat(30_000)), null);
+});
+
+test('알림 예약 내용 검사', () => {
+  const ok = { title: '다로 접종', body: '내일 10:00', dateTime: '2026-12-07T01:00:00.000Z', remindBefore: 1440, repeat: 'none', done: false, data: { evil: 1 } };
+  assert.deepEqual(sanitizeReminder(ok), { title: '다로 접종', body: '내일 10:00', dateTime: '2026-12-07T01:00:00.000Z', remindBefore: 1440, repeat: 'none', done: false, channelId: undefined });
+  assert.equal(sanitizeReminder({ ...ok, repeat: 'hourly' }), null);
+  assert.equal(sanitizeReminder({ ...ok, dateTime: 'tomorrow' }), null);
+  assert.equal(sanitizeReminder({ ...ok, title: 'x'.repeat(500) }), null);
+  assert.equal(sanitizeReminder({ ...ok, remindBefore: -1 }), null);
+  assert.equal(sanitizeReminder({ ...ok, channelId: '../../x' }), null);
+});
+
+test('껍데기 → 웹 응답: 값은 JSON 으로만 (코드 주입 불가)', () => {
+  const js = replyScript({ id: 'b1', ok: true, result: '</script><script>alert(1)</script> ' });
+  assert.ok(!js.includes('</script>'));
+  assert.ok(!js.includes(' '));
+  assert.match(js, /^window\.__daroBridge&&window\.__daroBridge\.reply\(\{.*\}\);true;$/);
+});

@@ -1,0 +1,140 @@
+# 웹 배포 (앱 내용) — GitHub Pages
+#
+#  ① main 에 합치면 자동: 배포 전(preview) 주소에 올림 → 내 폰 앱: 설정 → 나(관리자) → 🧪 배포 전 버전 확인하기
+#  ② 같은 실행에서 '공식 배포' 가 승인 대기 → Actions 화면에서 Review deployments → Approve
+#  ③ 승인하면 ①에서 확인한 바로 그 빌드를 공식 주소로 (모든 사용자: 다음에 앱을 켤 때 '업데이트 중 N%')
+#  ④ 문제가 있으면: Actions → Web Deploy → Run workflow → action = rollback (직전 공식 버전으로)
+#
+#  주소: https://<id>.github.io/<저장소>/<앱>/  ·  배포 전: …/<앱>/preview/
+#  사이트 파일은 web-pages 브랜치에 보관 (공식 / 배포 전 / 승인 대기 / 직전 버전)
+#  처음 한 번: Settings → Pages → Source = GitHub Actions
+name: Web Deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/**', 'packages/**', 'package-lock.json', 'scripts/build-web.mjs', '.github/workflows/web.yml']
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'apps/ 아래 폴더명'
+        default: pet
+        required: true
+      action:
+        description: 'preview = 배포 전 올리기(+승인 후 공식) / rollback = 직전 공식 버전으로'
+        type: choice
+        options: [preview, rollback]
+        default: preview
+
+permissions:
+  contents: write # web-pages 브랜치 갱신
+
+concurrency:
+  # 새로 합치면 이전의 '승인 대기'는 취소 (항상 최신 것만 승인)
+  group: web-${{ inputs.app || 'pet' }}
+  cancel-in-progress: true
+
+env:
+  APP: ${{ inputs.app || 'pet' }}
+  SITE_BRANCH: web-pages
+  DARO_SCAN_API_URL: ${{ vars.DARO_SCAN_API_URL }}
+  EAS_PROJECT_ID_PET: ${{ vars.EAS_PROJECT_ID_PET }}
+  DARO_ADMIN_CODE_HASH: ${{ secrets.DARO_ADMIN_CODE_HASH }}
+  DARO_SUPABASE_URL: ${{ vars.DARO_SUPABASE_URL }}
+  DARO_SUPABASE_ANON_KEY: ${{ vars.DARO_SUPABASE_ANON_KEY }}
+
+jobs:
+  preview:
+    if: github.event_name == 'push' || inputs.action == 'preview'
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.b.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate app
+        run: test -d "apps/$APP" || { echo "apps/$APP 없음"; exit 1; }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - name: 웹 빌드 (배포 전 + 승인 후 공식용, 같은 빌드 번호)
+        id: b
+        run: |
+          BUILD="$(git rev-parse --short=7 HEAD)-$(date -u +%Y%m%d%H%M)"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          WEB_BUILD_ID=$BUILD node scripts/build-web.mjs "$APP" preview "$RUNNER_TEMP/out/preview"
+          WEB_BUILD_ID=$BUILD node scripts/build-web.mjs "$APP" production "$RUNNER_TEMP/out/staged"
+      - name: web-pages 브랜치에 배포 전 버전 넣기
+        run: bash scripts/web-pages.sh put-preview "$APP" "$RUNNER_TEMP/out" "${{ steps.b.outputs.build }}"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site-public
+      - run: |
+          echo "### 🧪 배포 전 버전 올림: \`${{ steps.b.outputs.build }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "폰: 다로펫 → 설정 → 나(관리자) → 🧪 배포 전 버전 확인하기 → 확인 후 아래 '공식 배포' 승인" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-preview:
+    needs: preview
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}${{ inputs.app || 'pet' }}/preview/
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
+
+  release:
+    needs: [preview, deploy-preview]
+    runs-on: ubuntu-latest
+    # 내 승인 필요 (Settings → Environments → production → Required reviewers)
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - name: 확인한 빌드를 공식 주소로
+        run: bash scripts/web-pages.sh promote "$APP" "" "${{ needs.preview.outputs.build }}"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site-public
+      - run: |
+          echo "### ✅ 공식 배포: \`${{ needs.preview.outputs.build }}\` — 사용자는 다음에 앱을 켤 때 '업데이트 중 N%'" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-release:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}${{ inputs.app || 'pet' }}/
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
+
+  rollback:
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'rollback'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - name: 직전 공식 버전으로 되돌리기
+        run: bash scripts/web-pages.sh rollback "$APP" "" ""
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site-public
+      - run: echo "### ↩️ 직전 공식 버전으로 되돌림" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-rollback:
+    needs: rollback
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4

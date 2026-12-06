@@ -5,9 +5,21 @@ import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
 import { describeBuild, isPreviewAppId, type BuildInfo } from './buildInfo.ts';
 import { currentChannel, type Channel } from './channelSwitch.ts';
+import { buildTime, webInfo } from '../web/runtime.ts';
 
 export function getBuildInfo(): BuildInfo {
   const web = Platform.OS === 'web';
+  if (web) {
+    // 웹 앱: 빌드 ID 가 곧 '업데이트 번호'
+    const w = webInfo();
+    return {
+      preview: w?.channel === 'preview',
+      version: Constants.expoConfig?.version ?? '0.0.0',
+      channel: w?.channel ?? null,
+      updateId: w?.buildId ?? null,
+      updateCreatedAt: buildTime(w?.buildId ?? null),
+    };
+  }
   return {
     preview: web ? false : isPreviewAppId(Application.applicationId),
     version: Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '0.0.0',

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import { buildChannel } from '../update/channelSwitch.ts';
 import {
   EMPTY_LOCK,
@@ -25,7 +26,8 @@ const KEY = 'daro:admin';
 const HASH = (Constants.expoConfig?.extra as { adminCodeHash?: string } | undefined)?.adminCodeHash;
 
 export function adminMode(): AdminMode {
-  if (buildChannel() === 'preview') return 'open';
+  // 테스트 앱(따로 설치)만 항상 열림. 웹의 배포 전 주소는 누구나 열 수 있어서 코드 필요
+  if (Platform.OS !== 'web' && buildChannel() === 'preview') return 'open';
   return isValidHash(HASH) ? 'code' : 'off';
 }
 

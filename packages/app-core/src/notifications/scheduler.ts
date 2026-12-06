@@ -1,14 +1,18 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { reminderTime, type Recurring } from '../logic/recurrence.ts';
+import { callNative, hasNativeBridge } from '../web/bridge.ts';
 
 const DEFAULT_CHANNEL = 'default';
+const isNative = Platform.OS !== 'web';
+/** 웹 화면이 앱 껍데기 안에서 돌고 있으면 → 알림은 껍데기 앱에 부탁 */
+const viaShell = !isNative && hasNativeBridge();
 
-/** 웹 미리보기는 OS 알림 예약 불가 → 일정은 저장되고 알림만 생략 */
-export const notificationsSupported = Platform.OS !== 'web';
+/** 일반 브라우저(웹 미리보기)만 OS 알림 불가 → 일정은 저장되고 알림만 생략 */
+export const notificationsSupported = isNative || viaShell;
 
 // 앱이 켜져 있을 때도 알림 배너 표시
-if (notificationsSupported) Notifications.setNotificationHandler({
+if (isNative) Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
     shouldShowList: true,
@@ -19,7 +23,8 @@ if (notificationsSupported) Notifications.setNotificationHandler({
 
 /** 권한 요청 + 안드로이드 채널 생성. 앱 시작 시 1회 호출 */
 export async function initNotifications(channelName = '알림', channelId = DEFAULT_CHANNEL): Promise<boolean> {
-  if (!notificationsSupported) return false;
+  if (viaShell) return callNative<boolean>('notify.init', { channelName, channelId }).catch(() => false);
+  if (!isNative) return false;
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(channelId, {
       name: channelName,
@@ -47,7 +52,9 @@ export interface ReminderInput extends Recurring {
  * 반환: 예약 ID (지난 일정·완료 일정이면 undefined)
  */
 export async function scheduleReminder(r: ReminderInput): Promise<string | undefined> {
-  if (r.done || !notificationsSupported) return undefined;
+  if (r.done) return undefined;
+  if (viaShell) return (await callNative<string | null>('notify.schedule', r).catch(() => null)) ?? undefined;
+  if (!isNative) return undefined;
   const channelId = r.channelId ?? DEFAULT_CHANNEL;
   const content: Notifications.NotificationContentInput = { title: r.title, body: r.body, data: r.data, sound: true };
 
@@ -72,7 +79,9 @@ export async function scheduleReminder(r: ReminderInput): Promise<string | undef
 }
 
 export async function cancelReminder(id?: string): Promise<void> {
-  if (id && notificationsSupported) await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+  if (!id) return;
+  if (viaShell) await callNative('notify.cancel', { id }).catch(() => {});
+  else if (isNative) await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
 }
 
 /** 300 → '5시간', 1440 → '1일' */

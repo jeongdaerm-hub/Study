@@ -1,4 +1,6 @@
-# 내 폰에 설치할 안드로이드 APK 빌드 (EAS·토큰 없이 GitHub 서버에서 직접 빌드)
+# 내 폰에 설치할 안드로이드 APK = '앱 껍데기' (EAS·토큰 없이 GitHub 서버에서 직접 빌드)
+#  - 껍데기는 웹 앱(GitHub Pages)을 여는 창 → 화면·기능 수정은 Web Deploy 로, 재설치 없이 반영
+#  - 이 빌드는 껍데기 자체가 바뀔 때만 (드묾)
 #  - PR·main 에 앱 코드가 바뀌면 자동 빌드
 #  - 기본: '실제 앱'(공식 버전) → 평소에 그대로 쓰다가
 #          설정 → 나(관리자) → [배포 전 버전 확인하기] 로 확인하고 [공식 버전으로 돌아가기]
@@ -9,10 +11,30 @@ name: Android Test APK
 
 on:
   pull_request:
-    paths: ['apps/**', 'packages/**', 'package-lock.json', '.github/workflows/android-apk.yml']
+    # 껍데기 앱에 영향이 있을 때만 (화면·기능은 웹 배포로 바로 반영 → 앱 재설치 불필요)
+    paths:
+      - 'apps/*/app.config.js'
+      - 'apps/*/package.json'
+      - 'apps/*/eas.json'
+      - 'package-lock.json'
+      - 'packages/app-config/**'
+      - 'packages/app-core/src/shell/**'
+      - 'packages/app-core/src/web/bridge.ts'
+      - 'packages/app-core/package.json'
+      - '.github/workflows/android-apk.yml'
   push:
     branches: [main]
-    paths: ['apps/**', 'packages/**', 'package-lock.json', '.github/workflows/android-apk.yml']
+    # 껍데기 앱에 영향이 있을 때만 (화면·기능은 웹 배포로 바로 반영 → 앱 재설치 불필요)
+    paths:
+      - 'apps/*/app.config.js'
+      - 'apps/*/package.json'
+      - 'apps/*/eas.json'
+      - 'package-lock.json'
+      - 'packages/app-config/**'
+      - 'packages/app-core/src/shell/**'
+      - 'packages/app-core/src/web/bridge.ts'
+      - 'packages/app-core/package.json'
+      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
     inputs:
       app:
@@ -40,6 +62,9 @@ env:
   EAS_PROJECT_ID_PET: ${{ vars.EAS_PROJECT_ID_PET }}
   # 나(관리자) 영역 잠금 해시 (없으면 실제 앱의 관리자 기능 꺼짐). npm run admin:hash 로 생성
   DARO_ADMIN_CODE_HASH: ${{ secrets.DARO_ADMIN_CODE_HASH }}
+  # 가족 공유 서버 (공개 주소·공개 키. 관리자 키는 절대 넣지 않음)
+  DARO_SUPABASE_URL: ${{ vars.DARO_SUPABASE_URL }}
+  DARO_SUPABASE_ANON_KEY: ${{ vars.DARO_SUPABASE_ANON_KEY }}
 
 jobs:
   apk:
@@ -131,8 +156,8 @@ jobs:
             TAG="$APP-android-test"; TITLE="다로 $APP 테스트 앱 ($SHORT)"
             LINE1="**테스트 앱** (커밋 \`$SHORT\`, $SIZE) — 실제 앱과 나란히 설치, 맨 위에 보라색 '🧪 배포 전 버전' 띠"
           else
-            TAG="$APP-android"; TITLE="다로 $APP 내 폰용 앱 ($SHORT)"
-            LINE1="**내 폰용 앱** (커밋 \`$SHORT\`, $SIZE) — 평소엔 공식 버전, 설정 → 나(관리자) → '배포 전 버전 확인하기'"
+            TAG="$APP-android"; TITLE="다로 $APP 앱 ($SHORT)"
+            LINE1="**다로 $APP 앱** (커밋 \`$SHORT\`, $SIZE) — 설치 한 번이면 끝. 새 기능은 앱을 켤 때 자동으로 받아요 ('업데이트 중 N%')"
           fi
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
           {
