@@ -1,1 +1,1 @@
-{"commit": "9f8b64330fb29257ae9a496212bbdc990a9c4a75", "tree": "0c0ac3887afcbffa322024475093c5c4b65f0617", "branch": "claude/pet-app-in-app-update-vgc56s", "notes": "자동 급식기 — 시간·그램 등록하면 식사 기록이 자동으로 쌓여요"}
+{"commit": "bd4e93f81bf3ee8cf3874ed6feaa3369d2de2ed5", "tree": "5493e9259bb2389cf472a41c646ba13f1defb1c4", "branch": "claude/pet-app-in-app-update-vgc56s", "notes": "가족 공유 서버 연결 (설정 → 가족 공유에서 로그인)"}
