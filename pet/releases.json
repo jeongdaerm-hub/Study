@@ -1,5 +1,5 @@
 {
- "current": "r1",
+ "current": "r2",
  "releases": [
   {
    "n": 1,
@@ -9,6 +9,15 @@
    "notes": "버전별 기록·원하는 버전으로 되돌리기, 관리자 화면에 공식 버전 기록",
    "at": "2026-12-06T23:46:58Z",
    "archived": true
+  },
+  {
+   "n": 2,
+   "build": "ec0ba8d-202612071226",
+   "commit": "ec0ba8d76800dfee15530d304ca5e2e3480bda2f",
+   "tree": "ef2861b9424366f33e032d06cc6962ccc29f9d0f",
+   "notes": "자동 급식기 + 가족 공유(초대 코드) + 관리자 코드 교체",
+   "at": "2026-12-07T12:31:55Z",
+   "archived": true
   }
  ],
  "events": [
@@ -16,6 +25,11 @@
    "type": "release",
    "to": "r1",
    "at": "2026-12-06T23:46:58Z"
+  },
+  {
+   "type": "release",
+   "to": "r2",
+   "at": "2026-12-07T12:31:55Z"
   }
  ]
 }
