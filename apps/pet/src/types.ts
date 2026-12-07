@@ -103,6 +103,25 @@ export interface FeederSlot {
   time: string;
   /** 1회 급식량 (g) */
   grams: number;
+  /** 급식 요일 (0=일 … 6=토). 없으면 매일 */
+  days?: number[];
+  /** 이 시간의 사료 (예: 건식, 습식 캔). 없으면 급식기 기본 사료 */
+  food?: string;
+  /** 이 시간에 폰 알림 (사람이 직접 줘야 하는 습식 등) */
+  remind?: boolean;
+}
+
+/** 예외 일정: 이 기간에는 평소 급식 대신 이 급식만 (여행·맡길 때) */
+export interface FeederOverride {
+  id: string;
+  /** YYYY-MM-DD (포함) */
+  from: string;
+  /** YYYY-MM-DD (포함) */
+  to: string;
+  /** 예: '여행 — 엄마가 봐줌, 습식 X' */
+  note: string;
+  /** 비어 있으면 이 기간 급식 없음 */
+  slots: FeederSlot[];
 }
 
 export interface FeederPlan {
@@ -113,6 +132,8 @@ export interface FeederPlan {
   /** 사료 이름 (선택) */
   food: string;
   slots: FeederSlot[];
+  /** 예외 일정 (선택) */
+  overrides?: FeederOverride[];
   enabled: boolean;
   /** 여기까지의 급식은 기록을 만들었음 (ISO). 지운 기록이 다시 생기지 않게 */
   generatedUntil: string;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dailyGrams, feederLogId, runFeeders } from '../src/logic/feeder.ts';
+import { dailyGrams, daysLabel, feederLogId, feederReminders, runFeeders } from '../src/logic/feeder.ts';
 import { isFeeder } from '../src/logic/validate.ts';
 import type { FeederPlan } from '../src/types.ts';
 
@@ -57,4 +57,63 @@ test('하루 급식량·형식 검사', () => {
   assert.equal(isFeeder(plan({ slots: [{ time: '8시', grams: 10 }] })), false);
   assert.equal(isFeeder(plan({ slots: [{ time: '08:00', grams: -1 }] })), false);
   assert.equal(isFeeder(plan({ generatedUntil: 'nope' })), false);
+});
+
+test('요일별 급식: 평일·주말 다른 시간', () => {
+  const p = plan({
+    slots: [
+      { time: '07:00', grams: 30, days: [1, 2, 3, 4, 5] },
+      { time: '10:00', grams: 30, days: [0, 6] },
+      { time: '19:00', grams: 40, food: '습식 캔' },
+    ],
+    generatedUntil: new Date(2026, 11, 5, 0, 0).toISOString(), // 토요일 0시
+  });
+  // 12/5(토), 12/6(일), 12/7(월) 23:00 까지
+  const r = runFeeders([p], [], new Date(2026, 11, 7, 23, 0));
+  const byDay = (d: string) => r.logs.filter((l) => l.date === d).map((l) => `${l.time}:${l.amount}${l.food ?? ''}`);
+  assert.deepEqual(byDay('2026-12-05'), ['10:00:30로얄캐닌', '19:00:40습식 캔']);
+  assert.deepEqual(byDay('2026-12-07'), ['07:00:30로얄캐닌', '19:00:40습식 캔']);
+});
+
+test('그날만 예외: 여행 기간엔 습식 빼고 건식 늘리기, 메모 남김', () => {
+  const p = plan({
+    slots: [
+      { time: '08:00', grams: 30 },
+      { time: '19:00', grams: 40, food: '습식 캔', remind: true },
+    ],
+    overrides: [{ id: 'o1', from: '2026-12-08', to: '2026-12-09', note: '여행 — 엄마가 봐줌', slots: [{ time: '08:00', grams: 50, food: '건식' }, { time: '20:00', grams: 50, food: '건식' }] }],
+    generatedUntil: new Date(2026, 11, 7, 23, 0).toISOString(),
+  });
+  const r = runFeeders([p], [], new Date(2026, 11, 10, 23, 0));
+  const day = (d: string) => r.logs.filter((l) => l.date === d).map((l) => `${l.time} ${l.food} ${l.amount}g`);
+  assert.deepEqual(day('2026-12-08'), ['08:00 건식 50g', '20:00 건식 50g']);
+  assert.deepEqual(day('2026-12-10'), ['08:00 로얄캐닌 30g', '19:00 습식 캔 40g'], '예외 끝나면 평소대로');
+  assert.match(r.logs.find((l) => l.date === '2026-12-09')!.memo, /예외: 여행 — 엄마가 봐줌/);
+  // 급식 없음 예외
+  const none = plan({ overrides: [{ id: 'o2', from: '2026-12-07', to: '2026-12-07', note: '금식(검사)', slots: [] }] });
+  assert.equal(runFeeders([none], [], new Date(2026, 11, 7, 23, 0)).logs.length, 0);
+});
+
+test('알림: 알림 켠 급식만, 예외 기간 반영, 지난 시간 제외', () => {
+  const p = plan({
+    slots: [
+      { time: '08:00', grams: 30 },
+      { time: '19:00', grams: 40, food: '습식 캔', remind: true },
+    ],
+    overrides: [{ id: 'o1', from: '2026-12-08', to: '2026-12-08', note: '외출', slots: [{ time: '18:00', grams: 60, food: '건식', remind: true }] }],
+  });
+  const list = feederReminders([p], () => '나비', new Date(2026, 11, 7, 20, 0), 2);
+  assert.deepEqual(list.map((x) => `${x.at.getDate()}일 ${x.at.getHours()}시 ${x.body}`), ['8일 18시 건식 60g · 외출', '9일 19시 습식 캔 40g']);
+  assert.equal(list[0].title, '🍽️ 나비 급식 시간');
+});
+
+test('요일 표시·형식 검사', () => {
+  assert.equal(daysLabel(undefined), '매일');
+  assert.equal(daysLabel([1, 2, 3, 4, 5]), '평일');
+  assert.equal(daysLabel([6, 0]), '주말');
+  assert.equal(daysLabel([1, 3, 5]), '월·수·금');
+  assert.equal(isFeeder(plan({ slots: [{ time: '08:00', grams: 10, days: [7] }] })), false);
+  assert.equal(isFeeder(plan({ slots: [{ time: '08:00', grams: 10, days: [] }] })), false);
+  assert.equal(isFeeder(plan({ overrides: [{ id: 'o', from: '2026-12-09', to: '2026-12-08', note: '', slots: [] }] })), false, '기간 거꾸로');
+  assert.equal(isFeeder(plan({ overrides: [{ id: 'o', from: '2026-12-08', to: '2026-12-09', note: '여행', slots: [] }] })), true);
 });

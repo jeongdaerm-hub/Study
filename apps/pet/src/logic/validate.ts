@@ -5,6 +5,7 @@
  */
 import type {
   DailyLog,
+  FeederOverride,
   FeederPlan,
   FeederSlot,
   LabResult,
@@ -117,8 +118,33 @@ export const isLog = (x: unknown): x is DailyLog =>
   oneOf(x, 'kind', ['meal', 'water', 'poop', 'vomit', 'note']) &&
   strArr(x, 'photos');
 
+const isDays = (v: unknown) =>
+  v === undefined ||
+  (Array.isArray(v) && v.length >= 1 && v.length <= 7 && v.every((d) => Number.isInteger(d) && d >= 0 && d <= 6) && new Set(v).size === v.length);
+
 export const isFeederSlot = (x: unknown): x is FeederSlot =>
-  isObj(x) && typeof x.time === 'string' && TIME_RE.test(x.time) && typeof x.grams === 'number' && Number.isFinite(x.grams) && x.grams >= 0 && x.grams <= 5000;
+  isObj(x) &&
+  typeof x.time === 'string' &&
+  TIME_RE.test(x.time) &&
+  typeof x.grams === 'number' &&
+  Number.isFinite(x.grams) &&
+  x.grams >= 0 &&
+  x.grams <= LIMITS.mealG &&
+  isDays(x.days) &&
+  (x.food === undefined || (typeof x.food === 'string' && x.food.length <= LIMITS.short)) &&
+  (x.remind === undefined || typeof x.remind === 'boolean');
+
+export const isFeederOverride = (x: unknown): x is FeederOverride =>
+  isObj(x) &&
+  str(x, 'id') &&
+  isDateKey(x.from) &&
+  isDateKey(x.to) &&
+  (x.from as string) <= (x.to as string) &&
+  typeof x.note === 'string' &&
+  x.note.length <= 100 &&
+  Array.isArray(x.slots) &&
+  x.slots.length <= 12 &&
+  x.slots.every(isFeederSlot);
 
 export const isFeeder = (x: unknown): x is FeederPlan =>
   isObj(x) &&
@@ -128,6 +154,7 @@ export const isFeeder = (x: unknown): x is FeederPlan =>
   Array.isArray(x.slots) &&
   x.slots.length <= 12 &&
   x.slots.every(isFeederSlot) &&
+  (x.overrides === undefined || (Array.isArray(x.overrides) && x.overrides.length <= 50 && x.overrides.every(isFeederOverride))) &&
   typeof x.enabled === 'boolean' &&
   typeof x.generatedUntil === 'string' &&
   !Number.isNaN(Date.parse(x.generatedUntil));

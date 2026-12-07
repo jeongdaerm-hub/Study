@@ -1,5 +1,5 @@
 import { toDateKey } from '@daro/app-core/logic.ts';
-import type { DailyLog, FeederPlan, FeederSlot } from '../types.ts';
+import type { DailyLog, FeederOverride, FeederPlan, FeederSlot } from '../types.ts';
 
 /**
  * 자동 급식기 → 식사 기록 자동 생성 (순수 함수, 단위 테스트 대상)
@@ -17,6 +17,37 @@ export const feederLogId = (planId: string, date: string, time: string) => `feed
 export const dailyGrams = (p: Pick<FeederPlan, 'slots'>) => p.slots.reduce((sum, s) => sum + s.grams, 0);
 
 export const sortSlots = (slots: FeederSlot[]) => [...slots].sort((a, b) => a.time.localeCompare(b.time));
+
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+
+/** [1,2,3,4,5] → '평일', 없으면 '매일' */
+export function daysLabel(days?: number[]): string {
+  if (!days || days.length === 7) return '매일';
+  const set = [...new Set(days)].sort((a, b) => a - b);
+  const key = set.join(',');
+  if (key === '1,2,3,4,5') return '평일';
+  if (key === '0,6') return '주말';
+  return set.map((d) => WEEK[d]).join('·');
+}
+
+/** 그날 적용되는 예외 일정 (여러 개면 가장 짧은 기간 = 가장 구체적인 것) */
+export function overrideFor(p: Pick<FeederPlan, 'overrides'>, dateKey: string): FeederOverride | undefined {
+  const hits = (p.overrides ?? []).filter((o) => o.from <= dateKey && dateKey <= o.to);
+  return hits.sort((a, b) => a.to.localeCompare(b.to) || b.from.localeCompare(a.from))[0];
+}
+
+/** 그날 실제로 줄 급식 목록: 예외가 있으면 예외, 없으면 그 요일 급식 */
+export function slotsForDay(p: Pick<FeederPlan, 'slots' | 'overrides'>, dateKey: string): { slots: FeederSlot[]; override?: FeederOverride } {
+  const o = overrideFor(p, dateKey);
+  if (o) return { slots: sortSlots(o.slots), override: o };
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const wd = new Date(y, m - 1, d).getDay();
+  return { slots: sortSlots(p.slots.filter((x) => !x.days || x.days.includes(wd))) };
+}
+
+/** 오늘 이후의 예외 (지금 진행 중 포함), 가까운 순 */
+export const upcomingOverrides = (p: Pick<FeederPlan, 'overrides'>, todayKey: string) =>
+  (p.overrides ?? []).filter((o) => o.to >= todayKey).sort((a, b) => a.from.localeCompare(b.from));
 
 /** 'HH:mm' → 그날의 그 시각 (기기 현지 시간) */
 function at(dateKey: string, time: string): Date {
@@ -43,7 +74,8 @@ export function runFeeders(plans: readonly FeederPlan[], existing: readonly Dail
     let last: Date | null = null;
     for (let day = new Date(from.getFullYear(), from.getMonth(), from.getDate()); day <= now; day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)) {
       const key = toDateKey(day);
-      for (const slot of sortSlots(p.slots)) {
+      const { slots, override } = slotsForDay(p, key);
+      for (const slot of slots) {
         const t = at(key, slot.time);
         if (t <= from || t > now) continue;
         last = t;
@@ -57,8 +89,8 @@ export function runFeeders(plans: readonly FeederPlan[], existing: readonly Dail
           time: slot.time,
           kind: 'meal',
           amount: slot.grams,
-          food: p.food || undefined,
-          memo: `🤖 ${p.name}`,
+          food: slot.food || p.food || undefined,
+          memo: override ? `🤖 ${p.name} · 예외: ${override.note || `${override.from}~${override.to}`}` : `🤖 ${p.name}`,
           photos: [],
           feederId: p.id,
         });
@@ -68,4 +100,43 @@ export function runFeeders(plans: readonly FeederPlan[], existing: readonly Dail
     if (last) out.plans.push({ ...p, generatedUntil: last.toISOString() });
   }
   return out;
+}
+
+export interface FeederReminder {
+  /** 알림 시각 */
+  at: Date;
+  planId: string;
+  petId: string;
+  title: string;
+  body: string;
+}
+
+/**
+ * 앞으로 N일 동안 '알림' 켠 급식 시간 → 폰 알림 목록 (예외 일정 반영)
+ * 맡은 가족 폰에서도 같은 알림이 울림
+ */
+export function feederReminders(plans: readonly FeederPlan[], petName: (petId: string) => string, now: Date, days = 7, max = 60): FeederReminder[] {
+  const out: FeederReminder[] = [];
+  for (const p of plans) {
+    if (!p.enabled) continue;
+    for (let i = 0; i <= days; i++) {
+      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+      const key = toDateKey(day);
+      const { slots, override } = slotsForDay(p, key);
+      for (const slot of slots) {
+        if (!slot.remind) continue;
+        const t = at(key, slot.time);
+        if (t <= now) continue;
+        const food = slot.food || p.food;
+        out.push({
+          at: t,
+          planId: p.id,
+          petId: p.petId,
+          title: `🍽️ ${petName(p.petId)} 급식 시간`,
+          body: `${food ? `${food} ` : ''}${slot.grams}g${override?.note ? ` · ${override.note}` : ''}`,
+        });
+      }
+    }
+  }
+  return out.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, max);
 }

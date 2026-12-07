@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import {
   cancelReminder,
   deletePhotos,
+  scheduleReminder,
   initNotifications,
   loadList,
   loadValidList,
@@ -12,7 +13,7 @@ import {
   storageKey,
 } from '@daro/app-core';
 import type { Collection, FeederPlan, PetDb, Schedule, ScheduleType, Vaccination } from '../types.ts';
-import { runFeeders } from '../logic/feeder.ts';
+import { feederReminders, runFeeders } from '../logic/feeder.ts';
 import type { ImportItem } from '@daro/health-scan';
 import { diffList, mergeLocal, type OutboxOp, type RemoteChange, type Row } from '@daro/sync-core';
 import { isFeeder, isLab, isLog, isPet, isSchedule, isVaccine, isVisit, isWeight } from '../logic/validate.ts';
@@ -31,6 +32,9 @@ const COLLECTIONS: { [K in Collection]: (x: unknown) => x is PetDb[K][number] } 
   feeders: isFeeder,
 };
 const keyOf = (c: Collection) => storageKey('pet', c, 2);
+/** 이 폰에 예약한 급식 알림 번호 (폰마다 다름 → 공유 안 함) */
+const FEEDER_NOTIFS_KEY = storageKey('pet', 'feeder-notifs', 1);
+const REPLAN_MS = 6 * 60 * 60 * 1000;
 const CURRENT_KEY = storageKey('pet', 'current', 2);
 
 /** 다른 폰에서 받은 기록에 없는 '기기 전용' 값의 기본값 (사진은 각 폰에만) */
@@ -264,10 +268,43 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     }
   }, [persist]);
 
+  /** 급식 알림 다시 예약: 급식기·예외가 바뀌었거나 6시간이 지났을 때만 (앞으로 7일) */
+  const planned = useRef<{ sig: string; at: number }>({ sig: '', at: 0 });
+  const replanReminders = useCallback(async () => {
+    const plans = ref.current.feeders;
+    const sig = JSON.stringify(plans.map((p) => [p.id, p.enabled, p.slots, p.overrides ?? [], p.food, p.name]));
+    if (sig === planned.current.sig && Date.now() - planned.current.at < REPLAN_MS) return;
+    planned.current = { sig, at: Date.now() };
+    const old = await loadList<string>(FEEDER_NOTIFS_KEY);
+    for (const id of old) await cancelReminder(id);
+    const name = (petId: string) => ref.current.pets.find((p) => p.id === petId)?.name ?? '';
+    const ids: string[] = [];
+    for (const r of feederReminders(plans, name, new Date())) {
+      const id = await scheduleReminder({
+        title: r.title,
+        body: r.body,
+        dateTime: r.at.toISOString(),
+        remindBefore: 0,
+        repeat: 'none',
+        done: false,
+        channelId: PET_CHANNEL,
+      }).catch(() => undefined);
+      if (id) ids.push(id);
+    }
+    await saveList(FEEDER_NOTIFS_KEY, ids);
+  }, []);
+
+  useEffect(() => {
+    if (ready) void replanReminders();
+  }, [ready, db.feeders, db.pets, replanReminders]);
+
   useEffect(() => {
     if (!ready) return;
     void tickFeeders();
-    const timer = setInterval(() => void tickFeeders(), 60_000);
+    const timer = setInterval(() => {
+      void tickFeeders();
+      void replanReminders();
+    }, 60_000);
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') void tickFeeders();
     });
