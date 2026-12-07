@@ -8,7 +8,7 @@ function fakeServer() {
   const users = new Map<string, string>(); // token → userId
   const members = new Map<string, { family: string; name: string; role: string }>();
   const families = new Map<string, string>();
-  const invites = new Map<string, { family: string; used: boolean }>();
+  const invites = new Map<string, { family: string; revoked: boolean }>();
   const items = new Map<string, { family_id: string; collection: string; id: string; data: unknown; deleted: boolean; rev: number; seq: number }>();
   let seq = 0;
   let n = 0;
@@ -48,13 +48,12 @@ function fakeServer() {
     if (p === '/rest/v1/rpc/create_invite') {
       if (!me) return err(400, 'not_in_family');
       const code = `CODE${++n}XYZ`.slice(0, 8);
-      invites.set(code, { family: me.family, used: false });
+      invites.set(code, { family: me.family, revoked: false });
       return ok(code);
     }
     if (p === '/rest/v1/rpc/join_family') {
       const inv = invites.get(String(body.invite_code).toUpperCase());
-      if (!inv || inv.used) return err(400, 'invalid_invite');
-      inv.used = true;
+      if (!inv || inv.revoked) return err(400, 'invalid_invite');
       members.set(uid, { family: inv.family, name: body.my_name, role: 'member' });
       return ok(inv.family);
     }
@@ -71,6 +70,16 @@ function fakeServer() {
       if (cur.rev !== body.p_base_rev) return ok([{ status: 'conflict', ...cur }]);
       Object.assign(cur, { data: body.p_data ?? cur.data, deleted: body.p_deleted, rev: cur.rev + 1, seq: ++seq });
       return ok([{ status: 'ok', ...cur }]);
+    }
+    if (p === '/rest/v1/rpc/revoke_invites') {
+      let n2 = 0;
+      for (const inv of invites.values()) if (inv.family === me?.family && !inv.revoked) (inv.revoked = true), n2++;
+      return ok(n2);
+    }
+    if (p === '/rest/v1/rpc/remove_member') {
+      if (me?.role !== 'owner') return err(400, 'owner_only');
+      members.delete(body.target);
+      return ok(null);
     }
     if (p === '/rest/v1/rpc/upsert_items') {
       if (!batchEnabled) return err(404, 'Could not find the function public.upsert_items');
@@ -147,10 +156,18 @@ test('나와 다래가 같은 기록을 봄: 가족 만들기 → 초대 → 합
   await darae.syncer.init();
   await darae.syncer.verifyCode('d@x.com', '123456');
   await darae.syncer.joinFamily(code.toLowerCase(), '다래');
-  // 이미 쓴 코드는 다른 사람이 못 씀
-  const stranger = phone(server, {});
-  await stranger.syncer.verifyCode('s@x.com', '123456');
-  await assert.rejects(stranger.syncer.joinFamily(code, '남'), /초대 코드가 맞지 않거나/);
+  // 같은 코드로 여러 명 참여 가능 → 방장이 내보내기 → 코드 중지 후엔 참여 불가
+  const third = phone(server, {});
+  await third.syncer.verifyCode('s@x.com', '123456');
+  await third.syncer.joinFamily(code, '셋째');
+  assert.equal((await me.syncer.refreshFamily())?.members.length, 3);
+  await assert.rejects(third.syncer.removeMember('user-me@x.com'), /방장만/);
+  await me.syncer.removeMember('user-s@x.com');
+  assert.equal(me.syncer.status.family?.members.length, 2);
+  assert.equal(await me.syncer.revokeInvites(), 1);
+  const fourth = phone(server, {});
+  await fourth.syncer.init();
+  await assert.rejects(fourth.syncer.joinFamily(code, '넷째'), /사용이 중지됐거나/);
   await me.syncer.sync();
   const ids = (db: Record<string, Row[]>) => db.logs.map((x) => x.id).sort().join(',');
   assert.equal(ids(me.db), 'l1,l2');

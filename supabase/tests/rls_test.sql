@@ -64,9 +64,19 @@ select status = 'ok' as darae_deletes from public.upsert_item('logs', 'l1', '{"k
 select status = 'ok' and deleted as tombstone from public.upsert_item('logs', 'l1', null, true, 1);
 select count(*) = 2 as two_members from public.family_members;
 
--- 4) 남: 이미 쓴 코드 재사용 불가
+-- 4) 같은 코드로 여러 명 참여 (인원 제한 없음) → 방장이 내보내기, 코드 중지 후엔 참여 불가
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
-select pg_temp.expect_error(format($q$select public.join_family(%L, '남')$q$, :'code'), 'invalid_invite');
+select public.join_family(:'code', '셋째') is not null as same_code_reused;
+select count(*) = 3 as three_members from public.family_members;
+select pg_temp.expect_error($q$select public.remove_member('22222222-2222-2222-2222-222222222222')$q$, 'owner_only');
+select public.revoke_invites() >= 1 as revoked;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select pg_temp.expect_error($q$select public.remove_member('11111111-1111-1111-1111-111111111111')$q$, 'cannot_remove_self');
+select public.remove_member('33333333-3333-3333-3333-333333333333')::text = '' as owner_removed_member;
+select count(*) = 2 as two_members_again from public.family_members;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select pg_temp.expect_error(format($q$select public.join_family(%L, '셋째')$q$, :'code'), 'invalid_invite');
+select count(*) = 0 as removed_sees_nothing from public.items;
 
 -- 5) 나: 다래가 바꾼 값과 seq 순서 확인 → 나가기 → 다래가 방장
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');

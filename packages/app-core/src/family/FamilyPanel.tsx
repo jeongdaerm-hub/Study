@@ -112,14 +112,37 @@ function InFamily() {
   const st = f.status;
   const fam = st.family!;
   const meId = st.session?.userId;
+  const iAmOwner = fam.members.some((m) => m.userId === meId && m.role === 'owner');
   return (
     <View style={{ gap: 8 }}>
       <Text style={[s.title, { color: t.text }]}>🏠 {fam.name}</Text>
       {fam.members.map((m) => (
-        <Text key={m.userId} style={{ color: t.text }}>
-          {m.role === 'owner' ? '👑' : '🙂'} {m.name}
-          {m.userId === meId ? ' (나)' : ''}
-        </Text>
+        <View key={m.userId} style={[s.row, { alignItems: 'center' }]}>
+          <Text style={{ color: t.text, flex: 1 }}>
+            {m.role === 'owner' ? '👑' : '🙂'} {m.name}
+            {m.userId === meId ? ' (나)' : ''}
+          </Text>
+          {iAmOwner && m.userId !== meId && !busy && (
+            <Pressable
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`${m.name} 내보내기`}
+              onPress={() =>
+                run(async () => {
+                  const ok = await dialog.confirm({
+                    title: `${m.name} 님을 내보낼까요?`,
+                    message: '그 폰은 더 이상 가족 기록을 보거나 적을 수 없어요. 다시 들어오려면 새 초대 코드가 필요해요.',
+                    confirmText: '내보내기',
+                    destructive: true,
+                  });
+                  if (ok) await f.removeMember(m.userId);
+                })
+              }
+            >
+              <Text style={{ color: t.danger, fontSize: 13 }}>내보내기</Text>
+            </Pressable>
+          )}
+        </View>
       ))}
       <View style={[s.row, { marginTop: 6 }]}>
         <Text style={{ color: t.sub }}>동기화</Text>
@@ -133,7 +156,7 @@ function InFamily() {
       )}
       {invite && (
         <View style={[s.invite, { borderColor: t.primary }]}>
-          <Text style={{ color: t.sub, fontSize: 13 }}>초대 코드 (24시간 · 한 번만 사용)</Text>
+          <Text style={{ color: t.sub, fontSize: 13 }}>초대 코드 (7일 동안 · 여러 명 사용 가능)</Text>
           <Text selectable style={[s.code, { color: t.text }]}>{invite}</Text>
           <Text style={{ color: t.sub, fontSize: 12 }}>가족의 폰: 설정 → 가족 공유 → 로그인 → 초대 코드로 참여하기</Text>
         </View>
@@ -144,6 +167,26 @@ function InFamily() {
         <View style={{ gap: 8, marginTop: 6 }}>
           <Btn label="✉️ 가족 초대 코드 만들기" onPress={() => run(async () => setInvite(await f.createInvite()))} />
           <Btn label="🔄 지금 동기화" outline onPress={() => run(f.syncNow)} />
+          <Pressable
+            style={s.link}
+            accessibilityRole="button"
+            onPress={() =>
+              run(async () => {
+                const ok = await dialog.confirm({
+                  title: '초대 코드를 모두 중지할까요?',
+                  message: '코드가 모르는 사람에게 퍼졌을 때 써요. 이미 들어온 가족은 그대로예요. 필요하면 새 코드를 만들면 돼요.',
+                  confirmText: '중지',
+                  destructive: true,
+                });
+                if (!ok) return;
+                const n = await f.revokeInvites();
+                setInvite(null);
+                await dialog.notify('중지했어요', n > 0 ? `초대 코드 ${n}개를 더 이상 쓸 수 없어요.` : '쓸 수 있는 초대 코드가 없었어요.');
+              })
+            }
+          >
+            <Text style={{ color: t.sub }}>🚫 초대 코드 사용 중지</Text>
+          </Pressable>
           <Pressable
             style={s.link}
             accessibilityRole="button"

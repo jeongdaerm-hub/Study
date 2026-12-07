@@ -186,6 +186,17 @@ export class Syncer {
     return rpc<string>(this.cfg(), await this.token(), 'create_invite');
   }
 
+  /** 우리 가족의 초대 코드를 모두 중지 (코드가 모르는 사람에게 퍼졌을 때) */
+  async revokeInvites(): Promise<number> {
+    return rpc<number>(this.cfg(), await this.token(), 'revoke_invites');
+  }
+
+  /** 방장만: 멤버 내보내기 */
+  async removeMember(userId: string) {
+    await rpc(this.cfg(), await this.token(), 'remove_member', { target: userId });
+    await this.refreshFamily();
+  }
+
   /** 가족 나가기: 이 폰의 기록은 그대로 남음 (가족 기록에서만 빠짐) */
   async leaveFamily() {
     await rpc(this.cfg(), await this.token(), 'leave_family');

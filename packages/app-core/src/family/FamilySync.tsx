@@ -23,6 +23,8 @@ interface FamilyApi {
   createFamily: (familyName: string, myName: string) => Promise<void>;
   joinFamily: (code: string, myName: string) => Promise<void>;
   createInvite: () => Promise<string>;
+  revokeInvites: () => Promise<number>;
+  removeMember: (userId: string) => Promise<void>;
   leaveFamily: () => Promise<void>;
   logout: () => Promise<void>;
   syncNow: () => Promise<void>;
@@ -114,6 +116,8 @@ export function FamilySyncProvider({ appSlug, source, children }: { appSlug: str
       createFamily: (f, m) => syncer.createFamily(f, m),
       joinFamily: (c, m) => syncer.joinFamily(c, m),
       createInvite: () => syncer.createInvite(),
+      revokeInvites: () => syncer.revokeInvites(),
+      removeMember: (id) => syncer.removeMember(id),
       leaveFamily: () => syncer.leaveFamily(),
       logout: () => syncer.logout(),
       syncNow,
