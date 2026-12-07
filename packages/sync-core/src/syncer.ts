@@ -6,10 +6,13 @@ import {
   PAGE,
   refreshSession,
   rpc,
+  signUpAnonymous,
   sendEmailCode,
   signOut,
   SyncError,
   upsertItem,
+  upsertItems,
+  BATCH,
   verifyEmailCode,
   type FamilyInfo,
   type Session,
@@ -135,6 +138,14 @@ export class Syncer {
     await this.refreshFamily();
   }
 
+  /** 계정이 없으면 이메일 없는 계정을 만듦 (가족 만들기·참여 직전) */
+  private async ensureSession() {
+    if (this.session) return;
+    this.session = await signUpAnonymous(this.cfg());
+    await this.saveSession();
+    this.emit({ session: { email: this.session.email, userId: this.session.userId }, error: null });
+  }
+
   async logout() {
     if (this.session && this.opts.config) await signOut(this.opts.config, this.session);
     this.state = EMPTY_STATE;
@@ -158,12 +169,14 @@ export class Syncer {
   }
 
   async createFamily(familyName: string, myName: string) {
+    await this.ensureSession();
     await rpc(this.cfg(), await this.token(), 'create_family', { family_name: familyName, my_name: myName });
     await this.refreshFamily();
     await this.sync();
   }
 
   async joinFamily(code: string, myName: string) {
+    await this.ensureSession();
     await rpc(this.cfg(), await this.token(), 'join_family', { invite_code: code, my_name: myName });
     await this.refreshFamily();
     await this.sync();
@@ -212,22 +225,35 @@ export class Syncer {
     this.emit({ syncing: true, error: null });
     try {
       const cfg = this.cfg();
-      // ① 보내기
+      // ① 보내기 (서버가 지원하면 50개씩 한 번에, 아니면 하나씩)
       let conflicts = 0;
+      let batchOk = true;
       while (this.state.outbox.length) {
-        const op = this.state.outbox[0];
-        const k = keyOf(op.collection, op.id);
-        const r = await upsertItem(cfg, await this.token(), { ...op, baseRev: this.state.revs[k] ?? 0 });
-        const revs = { ...this.state.revs };
-        if (r.rev > 0) revs[k] = r.rev;
-        if (r.status === 'conflict') {
-          const server = r.deleted ? null : (r.data ?? {});
-          // 가족 폰이 같은 내용을 먼저 저장한 경우(예: 자동 급식 기록)는 알릴 필요 없음
-          if (!sameShared(server, op.data)) conflicts++;
-          await this.opts.applyRemote([{ collection: op.collection, id: op.id, data: r.deleted ? null : (r.data ?? {}) }]);
+        const chunk = this.state.outbox.slice(0, batchOk ? BATCH : 1);
+        const withRev = chunk.map((op) => ({ ...op, baseRev: this.state.revs[keyOf(op.collection, op.id)] ?? 0 }));
+        let results: { status: 'ok' | 'conflict'; rev: number; data: Record<string, unknown> | null; deleted: boolean }[] | null = null;
+        if (batchOk && chunk.length > 1) {
+          results = await upsertItems(cfg, await this.token(), withRev);
+          if (!results) batchOk = false;
         }
-        // 보낸 그 변경만 지움 (전송 중에 같은 항목이 또 바뀌었으면 새 변경은 남겨 둠)
-        this.state = { ...this.state, revs, outbox: this.state.outbox.filter((o) => o !== op) };
+        if (!results) results = [await upsertItem(cfg, await this.token(), withRev[0])];
+        const done = chunk.slice(0, results.length);
+        const revs = { ...this.state.revs };
+        for (let i = 0; i < done.length; i++) {
+          const op = done[i];
+          const r = results[i];
+          const k = keyOf(op.collection, op.id);
+          if (r.rev > 0) revs[k] = r.rev;
+          if (r.status === 'conflict') {
+            const server = r.deleted ? null : (r.data ?? {});
+            // 가족 폰이 같은 내용을 먼저 저장한 경우(예: 자동 급식 기록)는 알릴 필요 없음
+            if (!sameShared(server, op.data)) conflicts++;
+            await this.opts.applyRemote([{ collection: op.collection, id: op.id, data: server }]);
+          }
+        }
+        // 보낸 변경만 지움 (전송 중에 같은 항목이 또 바뀌었으면 새 변경은 남겨 둠)
+        const sent = new Set(done);
+        this.state = { ...this.state, revs, outbox: this.state.outbox.filter((o) => !sent.has(o)) };
         await this.saveState();
         this.emit({});
       }

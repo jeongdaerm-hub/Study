@@ -5,8 +5,9 @@
 | 항목 | 내용 |
 |---|---|
 | 하는 일 | 같은 '가족'에 들어간 사람끼리 반려동물·건강수첩·체중·생활일지·일정·자동 급식기를 함께 보고 함께 적기 |
-| 로그인 | 이메일로 받은 6자리 코드 (비밀번호 없음) |
+| 로그인 | **없음** — 가족 만들기·참여 때 이 폰 전용 계정이 자동으로 생김 (Supabase 익명 로그인). 이메일·비밀번호 불필요 |
 | 가족 참여 | 가족이 만든 **초대 코드 8자리** (24시간, 1회용) |
+| 앱을 지웠을 때 | 이 폰은 가족에서 빠짐 → 다른 가족에게 초대 코드를 받아 다시 참여 (기록은 서버에 그대로) |
 | 인터넷이 없을 때 | 지금처럼 폰에 저장 → 연결되면 자동으로 주고받음 |
 | 동시에 같은 기록 수정 | 먼저 저장한 사람 값 유지 + "가족이 먼저 고쳤어요" 안내 (말없이 덮어쓰지 않음) |
 | 사진 | 1단계에서는 **각자 폰에만** (기록 글·숫자만 공유) |
@@ -37,14 +38,14 @@
 |---|---|---|
 | 1 | https://supabase.com → Sign in (GitHub 로그인 가능) | **New project** → 이름 `daro`, 지역 **Seoul (ap-northeast-2)**, DB 비밀번호는 자동 생성 그대로 (어디에도 붙여넣지 않음) |
 | 2 | 프로젝트 → **SQL Editor** → New query | `supabase/migrations/202611260001_family_sharing.sql` 내용을 붙여넣고 **Run** (2026-12-07 전에 이미 실행했다면 `202612070001_feeders.sql` 도 한 번 실행) |
-| 3 | **Authentication → Sign In / Providers → Email** | Email 켜짐 확인, **Confirm email** 켜짐 |
-| 4 | **Authentication → Emails → Templates** 의 **Confirm signup** 과 **Magic Link** 둘 다 | 본문에 `인증 코드: {{ .Token }}` 한 줄 추가 → Save. 처음 가입하는 사람은 Confirm signup, 다시 로그인하는 사람은 Magic Link 메일을 받아요 |
+| 3 | **Authentication → Sign In / Providers** | **Allow anonymous sign-ins** 켜기 (다로펫 프로젝트는 켜 둠) |
+| 4 | SQL Editor | `202612070002_batch_upsert.sql` 실행 (처음 합칠 때 50개씩 빠르게 보내기, 없으면 하나씩) |
 | 5 | **Project Settings → API Keys** | **Publishable key**(`sb_publishable_…`) 또는 Legacy 탭의 **anon public** 키 복사. ⚠️ `secret` / `service_role` 키는 절대 복사하지 않기 |
 | 6 | **Project Settings → Data API** (또는 API) | **Project URL** (`https://xxxx.supabase.co`) 복사 |
 | 7 | `apps/pet/app.config.js` 의 `supabaseUrl`·`supabaseAnonKey` (공개 값이라 코드에 둠) 또는 GitHub Variables `DARO_SUPABASE_URL`·`DARO_SUPABASE_ANON_KEY` (있으면 우선) | 지금 연결된 프로젝트: `kfabqiayvhxxbblqfinc` |
 | 8 | Claude 에게 "연결했어" | 배포 전 버전을 새로 만들어 줌 → 앱에서 확인 → 승인하면 공식 반영 (앱 재설치 필요 없음) |
 
-> 📮 Supabase 기본 메일은 무료라서 **시간당 보낼 수 있는 메일 수가 적어요**. 코드가 안 오면 잠시 뒤 다시 받거나, 나중에 Authentication → Emails → SMTP 에 개인 메일 서버를 연결하면 늘어나요.
+> 📮 무료 요금제는 기본 메일로 인증 메일 내용을 바꿀 수 없어서 이메일 로그인 대신 초대 코드 방식을 써요. 나중에 이메일로 계정을 지키려면 개인 메일 서버(SMTP)를 연결한 뒤 이메일 연결 기능을 추가하면 돼요.
 
 > anon 키는 앱 안에 들어가도 되는 **공개 키**예요. 모든 데이터는 로그인 + RLS(같은 가족만) 로 보호돼요. 실수로 관리자 키를 넣으면 빌드가 멈추도록 막아 뒀어요.
 
@@ -66,7 +67,7 @@
 | 말없이 덮어쓰기 | rev(버전) 가 다르면 '충돌' → 서버 값 유지 후 안내 |
 | 관리자 키 유출 | 앱에는 anon 키만. service_role/secret 키면 빌드 중단 + 앱에서도 거부 |
 | 다른 서버로 전송 | 앱은 `https://<프로젝트>.supabase.co` 주소만 허용 |
-| 로그인 정보 | 이메일 코드만 (비밀번호 저장 없음). 로그인 유지 토큰은 앱 전용 저장소 (백업 꺼짐) |
+| 로그인 정보 | 비밀번호·이메일 없음. 이 폰 전용 계정의 로그인 유지 토큰만 앱 저장소에. 익명 계정 생성은 IP 당 시간 30개 제한(Supabase 기본) |
 
 ## 6. 한계와 다음 단계
 

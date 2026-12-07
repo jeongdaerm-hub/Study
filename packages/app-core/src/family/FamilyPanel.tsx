@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { isEmail } from '@daro/sync-core';
 import { useTheme } from '../ui/theme.tsx';
 import { useDialog } from '../ui/Dialog.tsx';
 import { useFamily } from './FamilySync.tsx';
 
 /**
- * 설정 화면의 '가족 공유' 영역
- *  ① 로그인(이메일로 받은 코드) → ② 가족 만들기 / 초대 코드로 참여 → ③ 함께 보기
+ * 설정 화면의 '가족 공유' 영역 (이메일 없이 초대 코드 방식)
+ *  ① 가족 만들기 또는 초대 코드로 참여 (이때 이 폰 전용 계정이 자동으로 생김) → ② 함께 보기
  */
 export function FamilyPanel({ examplePet = '다로' }: { examplePet?: string }) {
   const t = useTheme();
@@ -20,8 +19,6 @@ export function FamilyPanel({ examplePet = '다로' }: { examplePet?: string }) 
       <View style={s.card}>
         {!st.configured ? (
           <Text style={[s.hint, { color: t.sub }]}>가족 공유 서버가 아직 연결되지 않았어요. 준비되면 여기서 가족과 기록을 함께 볼 수 있어요.</Text>
-        ) : !st.session ? (
-          <Login />
         ) : !st.family ? (
           <NoFamily examplePet={examplePet} />
         ) : (
@@ -48,54 +45,6 @@ function useRun() {
   return { busy, run, dialog };
 }
 
-function Login() {
-  const t = useTheme();
-  const f = useFamily();
-  const { busy, run } = useRun();
-  const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
-  const [code, setCode] = useState('');
-  return (
-    <View style={{ gap: 10 }}>
-      <Text style={[s.hint, { color: t.sub }]}>로그인하면 가족과 같은 기록을 함께 보고 함께 적을 수 있어요. 비밀번호 없이 이메일로 받은 코드로 로그인해요.</Text>
-      <TextInput
-        value={email}
-        onChangeText={setEmail}
-        placeholder="이메일"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoCorrect={false}
-        editable={!sent}
-        style={[s.input, { borderColor: t.line, color: t.text }]}
-        accessibilityLabel="이메일"
-      />
-      {sent && (
-        <TextInput
-          value={code}
-          onChangeText={setCode}
-          placeholder="메일로 받은 인증 코드"
-          keyboardType="number-pad"
-          maxLength={10}
-          style={[s.input, { borderColor: t.line, color: t.text }]}
-          accessibilityLabel="인증 코드"
-        />
-      )}
-      {busy ? (
-        <ActivityIndicator color={t.primary} />
-      ) : !sent ? (
-        <Btn label="인증 코드 받기" disabled={!isEmail(email)} onPress={() => run(async () => { await f.sendCode(email); setSent(true); })} />
-      ) : (
-        <>
-          <Btn label="로그인" disabled={code.trim().length < 6} onPress={() => run(() => f.verifyCode(email, code))} />
-          <Pressable onPress={() => { setSent(false); setCode(''); }} style={s.link} accessibilityRole="button">
-            <Text style={{ color: t.sub }}>이메일 다시 입력</Text>
-          </Pressable>
-        </>
-      )}
-    </View>
-  );
-}
-
 function NoFamily({ examplePet }: { examplePet: string }) {
   const t = useTheme();
   const f = useFamily();
@@ -114,7 +63,7 @@ function NoFamily({ examplePet }: { examplePet: string }) {
 
   return (
     <View style={{ gap: 10 }}>
-      <Text style={[s.hint, { color: t.sub }]}>{f.status.session?.email} 로 로그인했어요. 가족을 만들거나, 받은 초대 코드로 들어가세요.</Text>
+      <Text style={[s.hint, { color: t.sub }]}>가족과 같은 기록을 함께 보고 함께 적어요. 이메일·비밀번호 없이, 가족이 만든 초대 코드만 있으면 돼요.</Text>
       {mode === null && (
         <>
           <Btn label="👨‍👩‍👧 새 가족 만들기" onPress={() => setMode('create')} />
@@ -144,7 +93,6 @@ function NoFamily({ examplePet }: { examplePet: string }) {
           <Text style={{ color: t.sub }}>뒤로</Text>
         </Pressable>
       )}
-      {mode === null && <Logout />}
     </View>
   );
 }
@@ -179,6 +127,7 @@ function InFamily() {
           {st.syncing ? '주고받는 중…' : st.error ? st.error : `마지막 ${when(st.lastSyncedAt)}${st.pending ? ` · 보낼 기록 ${st.pending}건` : ''}`}
         </Text>
       </View>
+      <Text style={[s.hint, { color: t.sub }]}>앱을 지우면 이 폰은 가족에서 빠져요. 다시 들어오려면 가족에게 초대 코드를 받아 주세요 (기록은 서버에 그대로 있어요).</Text>
       {st.conflicts > 0 && (
         <Text style={[s.hint, { color: t.warn }]}>같은 기록을 가족이 먼저 고쳐서, 가족이 저장한 내용으로 맞췄어요 ({st.conflicts}건).</Text>
       )}
@@ -215,16 +164,6 @@ function InFamily() {
         </View>
       )}
     </View>
-  );
-}
-
-function Logout() {
-  const t = useTheme();
-  const f = useFamily();
-  return (
-    <Pressable onPress={() => void f.logout()} style={s.link} accessibilityRole="button">
-      <Text style={{ color: t.sub }}>로그아웃</Text>
-    </Pressable>
   );
 }
 

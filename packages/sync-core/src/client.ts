@@ -76,6 +76,7 @@ async function call(cfg: SyncConfig, path: string, init: { method: string; body?
   if (res.ok) return json;
   const msg = String((json as { message?: unknown; msg?: unknown; error_description?: unknown } | null)?.message ?? (json as { msg?: unknown } | null)?.msg ?? (json as { error_description?: unknown } | null)?.error_description ?? '');
   const known = Object.keys(FRIENDLY).find((k) => msg.includes(k));
+  if (!known && (res.status === 404 || (json as { code?: unknown } | null)?.code === 'PGRST202')) throw new SyncError('not_found', friendly('server'));
   const code = known ?? (res.status === 401 || res.status === 403 ? 'unauthorized' : res.status === 429 ? 'rate_limited' : 'server');
   throw new SyncError(code, friendly(code));
 }
@@ -97,6 +98,14 @@ function toSession(json: unknown): Session {
     userId: j.user.id,
     email: j.user.email ?? '',
   };
+}
+
+/**
+ * 이메일 없는 계정 만들기 (가족 초대 코드 방식)
+ * 서버에서 '익명 로그인'이 켜져 있어야 함. 이 폰에만 로그인 정보가 남음
+ */
+export async function signUpAnonymous(cfg: SyncConfig): Promise<Session> {
+  return toSession(await call(cfg, '/auth/v1/signup', { method: 'POST', body: {} }));
 }
 
 /** 2) 받은 코드 확인 → 로그인 */
@@ -155,6 +164,32 @@ export interface UpsertResult {
   seq: number;
   data: Record<string, unknown> | null;
   deleted: boolean;
+}
+
+export const BATCH = 50;
+
+export interface BatchResult extends UpsertResult {
+  collection: string;
+  id: string;
+}
+
+/**
+ * 여러 기록 한 번에 (서버에 upsert_items 가 없으면 null → 하나씩 보내기로)
+ */
+export async function upsertItems(
+  cfg: SyncConfig,
+  token: string,
+  ops: { collection: string; id: string; data: Record<string, unknown> | null; baseRev: number }[],
+): Promise<BatchResult[] | null> {
+  try {
+    const rows = await rpc<BatchResult[]>(cfg, token, 'upsert_items', {
+      p_items: ops.map((o) => ({ collection: o.collection, id: o.id, data: o.data, deleted: o.data === null, base_rev: o.baseRev })),
+    });
+    return Array.isArray(rows) && rows.length === ops.length ? rows : null;
+  } catch (e) {
+    if (e instanceof SyncError && e.code === 'not_found') return null;
+    throw e;
+  }
 }
 
 export async function upsertItem(cfg: SyncConfig, token: string, op: { collection: string; id: string; data: Record<string, unknown> | null; baseRev: number }): Promise<UpsertResult> {

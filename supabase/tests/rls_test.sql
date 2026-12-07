@@ -28,6 +28,10 @@ select status = 'conflict' and rev = 2 and data->>'name' = '다로!' as stale_wr
   from public.upsert_item('pets', 'p1', '{"name":"옛값"}', false, 1);
 select pg_temp.expect_error($q$select * from public.upsert_item('secrets', 'x', '{}', false, 0)$q$, 'check');
 select status = 'ok' as feeders_allowed from public.upsert_item('feeders', 'f1', '{"name":"급식기"}', false, 0);
+-- 여러 개 한 번에: 새 항목 2개 + 버전이 맞지 않는 항목 1개(충돌)
+select string_agg(id || ':' || status, ',' order by id) = 'b1:ok,b2:ok,p1:conflict' as batch_upsert
+  from public.upsert_items('[{"collection":"logs","id":"b1","data":{"n":1}},{"collection":"logs","id":"b2","data":{"n":2}},{"collection":"pets","id":"p1","data":{"name":"x"},"base_rev":1}]');
+select pg_temp.expect_error($q$select * from public.upsert_items('{"not":"array"}')$q$, 'bad_batch');
 -- 직접 쓰기 금지 (RPC 로만)
 select pg_temp.expect_error($q$insert into public.items (family_id, collection, id, seq) values (public.my_family_id(), 'pets', 'p9', 1)$q$, 'permission denied');
 select pg_temp.expect_error($q$update public.items set data = '{}'$q$, 'permission denied');

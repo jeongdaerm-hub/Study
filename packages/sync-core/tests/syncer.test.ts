@@ -13,7 +13,9 @@ function fakeServer() {
   let seq = 0;
   let n = 0;
   let offline = false;
-  const fetch = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
+  let batchEnabled = true;
+  let batchCalls = 0;
+  const fetch = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }): Promise<Response> => {
     if (offline) throw new TypeError('Network request failed');
     const u = new URL(url);
     const body = init.body ? JSON.parse(init.body) : {};
@@ -22,6 +24,12 @@ function fakeServer() {
     const err = (status: number, message: string) => new Response(JSON.stringify({ message }), { status });
     const p = u.pathname;
     if (p === '/auth/v1/otp') return ok({});
+    if (p === '/auth/v1/signup') {
+      const token = `t${++n}`;
+      const id = `anon-${n}`;
+      users.set(token, id);
+      return ok({ access_token: token, refresh_token: 'r', expires_in: 3600, user: { id, email: '', is_anonymous: true } });
+    }
     if (p === '/auth/v1/verify') {
       if (body.token !== '123456') return err(403, 'Token has expired or is invalid');
       const token = `t${++n}`;
@@ -64,6 +72,21 @@ function fakeServer() {
       Object.assign(cur, { data: body.p_data ?? cur.data, deleted: body.p_deleted, rev: cur.rev + 1, seq: ++seq });
       return ok([{ status: 'ok', ...cur }]);
     }
+    if (p === '/rest/v1/rpc/upsert_items') {
+      if (!batchEnabled) return err(404, 'Could not find the function public.upsert_items');
+      if (!me) return err(400, 'not_in_family');
+      batchCalls++;
+      const out = [];
+      for (const it of body.p_items) {
+        const res: Response = await fetch(url.replace('upsert_items', 'upsert_item'), {
+          ...init,
+          body: JSON.stringify({ p_collection: it.collection, p_id: it.id, p_data: it.data, p_deleted: it.deleted, p_base_rev: it.base_rev }),
+        });
+        const [r] = (await res.json()) as Record<string, unknown>[];
+        out.push({ collection: it.collection, id: it.id, ...r });
+      }
+      return ok(out);
+    }
     if (p === '/rest/v1/families') return ok(me ? [{ id: me.family, name: families.get(me.family) }] : []);
     if (p === '/rest/v1/family_members') return ok([...members].filter(([, m]) => m.family === me?.family).map(([id, m]) => ({ user_id: id, display_name: m.name, role: m.role })));
     if (p === '/rest/v1/items') {
@@ -72,7 +95,7 @@ function fakeServer() {
     }
     return err(404, 'not found');
   };
-  return { fetch, setOffline: (v: boolean) => (offline = v), items };
+  return { fetch, setOffline: (v: boolean) => (offline = v), items, setBatch: (v: boolean) => (batchEnabled = v), batchCalls: () => batchCalls };
 }
 
 /** 폰 한 대: 기기 저장소 + 앱 데이터(logs, pets) + Syncer */
@@ -171,4 +194,37 @@ test('나와 다래가 같은 기록을 봄: 가족 만들기 → 초대 → 합
   await darae.syncer.init();
   await darae.syncer.sync();
   assert.equal(JSON.stringify(darae.db), before);
+});
+
+test('이메일 없이: 가족 만들기·초대 코드 참여만으로 같은 기록', async () => {
+  const server = fakeServer();
+  (globalThis as { fetch: unknown }).fetch = server.fetch;
+  const me = phone(server, { pets: [{ id: 'daro', name: '다로' }] });
+  const darae = phone(server, {});
+  await me.syncer.init();
+  await me.syncer.createFamily('다로네', '나'); // 로그인 없이 바로
+  assert.ok(me.syncer.status.session, '이메일 없는 계정이 자동으로 생김');
+  const code = await me.syncer.createInvite();
+  await darae.syncer.init();
+  await darae.syncer.joinFamily(code, '다래');
+  assert.equal(darae.db.pets[0]?.name, '다로');
+  // 앱을 다시 켜도 같은 계정 유지
+  await darae.syncer.init();
+  await darae.syncer.sync();
+  assert.equal(darae.syncer.status.family?.members.length, 2);
+});
+
+test('처음 합칠 때 여러 기록을 묶어서 보냄 (서버에 없으면 하나씩)', async () => {
+  for (const batch of [true, false]) {
+    const server = fakeServer();
+    server.setBatch(batch);
+    (globalThis as { fetch: unknown }).fetch = server.fetch;
+    const logs = Array.from({ length: 120 }, (_, i) => ({ id: `l${i}`, memo: String(i), photos: [] }));
+    const me = phone(server, { logs });
+    await me.syncer.init();
+    await me.syncer.createFamily('다로네', '나');
+    assert.equal(me.syncer.status.pending, 0);
+    assert.equal(server.items.size, 120);
+    assert.equal(server.batchCalls(), batch ? 3 : 0, batch ? '50+50+20' : '하나씩');
+  }
 });
