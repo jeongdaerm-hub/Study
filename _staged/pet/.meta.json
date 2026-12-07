@@ -1,1 +1,1 @@
-{"commit": "bd4e93f81bf3ee8cf3874ed6feaa3369d2de2ed5", "tree": "5493e9259bb2389cf472a41c646ba13f1defb1c4", "branch": "claude/pet-app-in-app-update-vgc56s", "notes": "가족 공유 서버 연결 (설정 → 가족 공유에서 로그인)"}
+{"commit": "28c2bd84be7477e8cc09b52ea1b086662cc94a74", "tree": "ef2861b9424366f33e032d06cc6962ccc29f9d0f", "branch": "claude/pet-app-in-app-update-vgc56s", "notes": "가족 공유 — 이메일 없이 초대 코드만으로 가족과 연결"}
