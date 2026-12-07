@@ -25,7 +25,7 @@
 
 | 순서 | 할 일 |
 |---|---|
-| 1 | `scripts/deploy-scan-function.sh` 로 `scan` 함수 배포 |
+| 1 | `scan` 함수 배포: 대시보드 편집기에 `supabase/functions/scan/dashboard.ts` 붙여넣기 (JWT 검증 끄기), 또는 `scripts/deploy-scan-function.sh` |
 | 2 | Anthropic Console 에서 API 키 발급 + **월 사용 한도** 설정 |
 | 3 | Supabase 대시보드 → Edge Functions → Secrets → `ANTHROPIC_API_KEY` 추가 |
 | 4 | `https://<프로젝트>.supabase.co/functions/v1/scan/health` 가 `"ready":true` 면 완료 |
@@ -41,3 +41,5 @@
 | 개인정보 | 서버는 사진·결과를 저장·로그하지 않음. 첨부 사진은 그 폰에만 |
 
 ※ 요청 제한은 함수 인스턴스 메모리 기준이라 완벽하지 않음 → Anthropic 월 한도가 최종 안전장치.
+
+※ `dashboard.ts` 는 `node scripts/build-scan-single.mjs` 로 만드는 자동 생성 파일. 함수 코드를 바꾸면 다시 생성.
