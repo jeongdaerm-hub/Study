@@ -6,6 +6,8 @@ export interface ReleaseEntry {
   build: string;
   commit: string;
   notes: string;
+  /** 승인 전에 테스트한 항목 */
+  tests: string[];
   at: string;
   archived: boolean;
 }
@@ -25,6 +27,7 @@ export function parseReleaseLog(x: unknown): ReleaseLog {
           build: String(r.build).slice(0, 64),
           commit: typeof r.commit === 'string' ? r.commit.slice(0, 40) : '',
           notes: typeof r.notes === 'string' ? r.notes.slice(0, 200) : '',
+          tests: cleanTests(r.tests),
           at: typeof r.at === 'string' ? r.at : '',
           archived: r.archived !== false,
         }))
@@ -32,6 +35,42 @@ export function parseReleaseLog(x: unknown): ReleaseLog {
     : [];
   const current = typeof o?.current === 'string' && /^r\d+$/.test(o.current) ? o.current : null;
   return { current, releases };
+}
+
+function cleanTests(x: unknown): string[] {
+  return Array.isArray(x) ? x.filter((t): t is string => typeof t === 'string' && !!t.trim()).map((t) => t.slice(0, 120)).slice(0, 15) : [];
+}
+
+/** 배포 전 버전 안내 (preview/release-notes.json): 수정 사항 한 줄 + 테스트할 것 + 확정(승인) 페이지 */
+export interface PreviewNotes {
+  build: string;
+  notes: string;
+  tests: string[];
+  /** GitHub 실행 페이지 (Review deployments → Approve). github.com 주소만 허용 */
+  approveUrl: string | null;
+}
+
+const APPROVE_URL = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/actions\/runs\/\d{1,20}$/;
+
+export function parsePreviewNotes(x: unknown): PreviewNotes | null {
+  const o = x as Record<string, unknown> | null;
+  if (!o || typeof o !== 'object' || typeof o.build !== 'string' || !o.build) return null;
+  return {
+    build: o.build.slice(0, 64),
+    notes: typeof o.notes === 'string' ? o.notes.slice(0, 200) : '',
+    tests: cleanTests(o.tests),
+    approveUrl: typeof o.approveUrl === 'string' && APPROVE_URL.test(o.approveUrl) ? o.approveUrl : null,
+  };
+}
+
+export async function fetchPreviewNotes(previewUrl: string): Promise<PreviewNotes | null> {
+  try {
+    const res = await fetch(`${previewUrl}release-notes.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    return parsePreviewNotes(await res.json());
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchReleaseLog(productionUrl: string): Promise<ReleaseLog | null> {

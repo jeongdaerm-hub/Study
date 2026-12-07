@@ -33,7 +33,11 @@ on:
         required: false
         default: ''
       notes:
-        description: '변경 내용 (비우면 마지막 커밋 제목)'
+        description: '변경 내용 한 줄 (비우면 커밋의 Release-Note 또는 제목)'
+        required: false
+        default: ''
+      tests:
+        description: '테스트할 것, ; 로 구분 (비우면 커밋의 Test: 줄들)'
         required: false
         default: ''
 
@@ -94,20 +98,35 @@ jobs:
         id: b
         env:
           NOTES: ${{ inputs.notes }}
+          TESTS: ${{ inputs.tests }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           BUILD="$(git rev-parse --short=7 HEAD)-$(date -u +%Y%m%d%H%M)"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
           WEB_BUILD_ID=$BUILD node scripts/build-web.mjs "$APP" preview "$RUNNER_TEMP/out/preview"
           WEB_BUILD_ID=$BUILD node scripts/build-web.mjs "$APP" production "$RUNNER_TEMP/out/staged"
           # 형상관리 정보: 커밋·코드 지문·변경 내용
-          python3 - "$RUNNER_TEMP/out/meta.json" <<'PY'
+          BUILD="$BUILD" python3 - "$RUNNER_TEMP/out/meta.json" "$RUNNER_TEMP/out/preview/release-notes.json" <<'PY'
           import json, os, subprocess, sys
           sh = lambda *a: subprocess.check_output(a, text=True).strip()
           # 변경 내용: 입력값 → 커밋의 'Release-Note:' 줄 → 커밋 제목
           trailer = sh('git', 'log', '-1', '--format=%(trailers:key=Release-Note,valueonly,separator=%x20)')
           notes = os.environ.get('NOTES') or trailer or sh('git', 'log', '-1', '--format=%s')
-          json.dump({'commit': sh('git', 'rev-parse', 'HEAD'), 'tree': __import__('hashlib').sha1((sh('git', 'rev-parse', 'HEAD:apps', 'HEAD:packages', 'HEAD:package-lock.json') + '\n').encode()).hexdigest(),
-                     'branch': os.environ.get('GITHUB_REF_NAME', ''), 'notes': notes[:200]}, open(sys.argv[1], 'w'), ensure_ascii=False)
+          # 테스트할 것: 입력값(; 구분) → 커밋의 'Test:' 줄들
+          raw = os.environ.get('TESTS') or ''
+          tests = [t.strip() for t in raw.split(';')] if raw else sh('git', 'log', '-1', '--format=%(trailers:key=Test,valueonly)').splitlines()
+          tests = [t[:120] for t in tests if t.strip()][:15]
+          meta = {'commit': sh('git', 'rev-parse', 'HEAD'), 'tree': __import__('hashlib').sha1((sh('git', 'rev-parse', 'HEAD:apps', 'HEAD:packages', 'HEAD:package-lock.json') + '\n').encode()).hexdigest(),
+                  'branch': os.environ.get('GITHUB_REF_NAME', ''), 'notes': notes[:200], 'tests': tests}
+          json.dump(meta, open(sys.argv[1], 'w'), ensure_ascii=False)
+          # 배포 전 버전과 함께 공개: 관리자 화면에 '수정 사항 + 테스트할 것 + 확정 버튼' 표시
+          public = {'build': os.environ['BUILD'], 'notes': meta['notes'], 'tests': tests, 'approveUrl': os.environ.get('RUN_URL', '')}
+          json.dump(public, open(sys.argv[2], 'w'), ensure_ascii=False)
+          # 승인 화면(실행 요약)에도 같은 내용
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+              f.write(f"## 📝 {meta['notes']}\n\n### 🧪 테스트할 것\n")
+              f.write(''.join(f'- [ ] {t}\n' for t in tests) or '- (적힌 테스트 없음)\n')
+              f.write('\n폰: 설정 → 나(관리자) → 🧪 배포 전 버전 확인하기 → 테스트 → **✅ 이 버전으로 확정하기** (또는 여기 Review deployments → production → Approve)\n')
           PY
       - name: web-pages 브랜치에 배포 전 버전 넣기
         if: steps.same.outputs.skip != 'true'
@@ -120,7 +139,6 @@ jobs:
       - if: steps.same.outputs.skip != 'true'
         run: |
           echo "### 🧪 배포 전 버전 올림: \`${{ steps.b.outputs.build }}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "폰: 다로펫 → 설정 → 나(관리자) → 🧪 배포 전 버전 확인하기 → 확인 후 아래 '공식 배포' 승인" >> "$GITHUB_STEP_SUMMARY"
 
   deploy-preview:
     needs: preview

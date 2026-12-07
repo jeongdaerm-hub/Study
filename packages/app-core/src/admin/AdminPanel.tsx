@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../ui/theme.tsx';
 import { useDialog } from '../ui/Dialog.tsx';
 import { getBuildInfo } from '../update/TestBuildRibbon.tsx';
@@ -9,7 +9,8 @@ import { getInstallId } from '../storage/installId.ts';
 import { MIN_CODE_LENGTH } from './adminCode.ts';
 import { useAdmin } from './useAdmin.ts';
 import { isHostedWeb, webInfo, webUrl } from '../web/runtime.ts';
-import { fetchReleaseLog, type ReleaseLog } from '../web/releases.ts';
+import { fetchPreviewNotes, fetchReleaseLog, type PreviewNotes, type ReleaseLog } from '../web/releases.ts';
+import { callNative, hasNativeBridge } from '../web/bridge.ts';
 
 const TAPS_TO_UNLOCK = 7;
 
@@ -121,6 +122,7 @@ export function AppInfoAndAdmin() {
                 )}
               </View>
             )}
+            <PreviewCheck onTest={onTest} />
             <ReleaseHistory />
             {admin.mode === 'code' && (
               <Pressable onPress={admin.lock} style={{ padding: 12, alignItems: 'center' }} accessibilityRole="button">
@@ -132,6 +134,82 @@ export function AppInfoAndAdmin() {
       )}
 
       <CodeModal visible={askCode} onClose={() => setAskCode(false)} onSubmit={admin.unlock} />
+    </View>
+  );
+}
+
+/**
+ * 배포 전 버전 확인 카드: 수정 사항 한 줄 + 테스트할 것(체크) + [✅ 이 버전으로 확정하기]
+ * 확정 = GitHub 승인 페이지를 열어 Approve (앱 안에 GitHub 권한을 두지 않기 위해 승인은 GitHub 에서)
+ */
+function PreviewCheck({ onTest }: { onTest: boolean }) {
+  const t = useTheme();
+  const dialog = useDialog();
+  const w = webInfo();
+  const [notes, setNotes] = useState<PreviewNotes | null | undefined>(undefined);
+  const [official, setOfficial] = useState<string | null>(null);
+  const [done, setDone] = useState<Record<number, boolean>>({});
+  useEffect(() => {
+    if (!isHostedWeb() || !w) return;
+    fetchPreviewNotes(webUrl(w, 'preview')).then(setNotes);
+    fetchReleaseLog(webUrl(w, 'production')).then((log) => {
+      const cur = log?.releases.find((r) => `r${r.n}` === log.current);
+      setOfficial(cur?.build ?? null);
+    });
+  }, [w]);
+  if (!isHostedWeb() || notes === undefined) return null;
+  if (!notes) return null;
+  const confirmed = official === notes.build;
+  const checked = notes.tests.filter((_, i) => done[i]).length;
+  const allChecked = checked === notes.tests.length;
+
+  const approve = async () => {
+    if (!notes.approveUrl) return dialog.notify('확정', 'GitHub → Actions → Web Deploy 의 최신 실행에서 Review deployments → production → Approve 를 눌러 주세요.');
+    if (!onTest) {
+      const go = await dialog.confirm({ title: '아직 확인 전이에요', message: '배포 전 버전으로 바꿔서 테스트하지 않았어요. 그래도 확정 페이지를 열까요?', confirmText: '열기' });
+      if (!go) return;
+    } else if (!allChecked) {
+      const go = await dialog.confirm({ title: '테스트가 남았어요', message: `테스트 ${notes.tests.length}개 중 ${checked}개만 체크했어요. 그래도 확정할까요?`, confirmText: '확정하러 가기' });
+      if (!go) return;
+    }
+    await dialog.notify('GitHub 에서 마지막 한 번', "열리는 페이지에서 'Review deployments' → production 체크 → 'Approve and deploy' 를 누르면 공식 버전으로 확정돼요. 몇 분 뒤 모든 사용자에게 '업데이트 중 N%'로 적용돼요.");
+    try {
+      if (hasNativeBridge()) await callNative('open.external', { url: notes.approveUrl });
+      else await Linking.openURL(notes.approveUrl);
+    } catch {
+      await dialog.notify('열기 실패', notes.approveUrl);
+    }
+  };
+
+  return (
+    <View style={[s.release, { marginTop: 14, borderColor: '#5B3CC4', padding: 12 }]}>
+      <Text style={{ color: '#5B3CC4', fontWeight: '700', marginBottom: 4 }}>🧪 배포 전 버전 #{notes.build.slice(0, 7)}</Text>
+      <Text style={{ color: t.text, fontWeight: '700', fontSize: 15 }}>📝 {notes.notes || '(수정 사항 없음)'}</Text>
+      {confirmed ? (
+        <Text style={{ color: t.primary, marginTop: 8 }}>✅ 이미 공식 버전으로 확정됐어요</Text>
+      ) : (
+        <>
+          <Text style={[s.key, { color: t.text, fontWeight: '700', marginTop: 10, marginBottom: 4 }]}>테스트할 것 {notes.tests.length ? `(${checked}/${notes.tests.length})` : ''}</Text>
+          {notes.tests.length === 0 && <Text style={[s.hint, { color: t.sub }]}>적힌 테스트가 없어요. 바뀐 화면을 자유롭게 확인해 주세요.</Text>}
+          {notes.tests.map((item, i) => (
+            <Pressable
+              key={i}
+              onPress={() => setDone((d) => ({ ...d, [i]: !d[i] }))}
+              style={{ flexDirection: 'row', gap: 8, paddingVertical: 6 }}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: !!done[i] }}
+            >
+              <Text style={{ fontSize: 16 }}>{done[i] ? '☑️' : '⬜'}</Text>
+              <Text style={{ flex: 1, color: done[i] ? t.sub : t.text, textDecorationLine: done[i] ? 'line-through' : 'none' }}>{item}</Text>
+            </Pressable>
+          ))}
+          {!onTest && <Text style={[s.hint, { color: t.warn }]}>먼저 위의 '🧪 배포 전 버전 확인하기'로 바꿔서 테스트해 주세요.</Text>}
+          <Pressable style={[s.btn, { backgroundColor: t.primary, marginTop: 10 }]} onPress={approve} accessibilityRole="button">
+            <Text style={s.btnText}>✅ 이 버전으로 확정하기</Text>
+          </Pressable>
+          <Text style={[s.hint, { color: t.sub, marginTop: 4 }]}>확정하면 이 버전이 다음 공식 버전(r번호)이 되고, 문제가 있으면 언제든 이전 버전으로 되돌릴 수 있어요.</Text>
+        </>
+      )}
     </View>
   );
 }

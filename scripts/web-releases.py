@@ -42,8 +42,9 @@ elif cmd == "add":
     except (FileNotFoundError, ValueError):
         meta = {}
     notes = str(meta.get("notes", ""))[:200]
+    tests = [str(t)[:120] for t in meta.get("tests", []) if isinstance(t, str)][:15] if isinstance(meta.get("tests"), list) else []
     d["releases"].append({"n": n, "build": build, "commit": str(meta.get("commit", ""))[:40],
-                          "tree": str(meta.get("tree", ""))[:40], "notes": notes, "at": now(), "archived": True})
+                          "tree": str(meta.get("tree", ""))[:40], "notes": notes, "tests": tests, "at": now(), "archived": True})
     d["current"] = f"r{n}"
     d["events"].append({"type": "release", "to": f"r{n}", "at": now()})
     save(path, d)

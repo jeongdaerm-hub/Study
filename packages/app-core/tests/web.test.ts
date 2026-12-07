@@ -68,3 +68,24 @@ test('버전 기록 읽기: 최신순, 깨진 항목 버림', async () => {
   assert.equal(parseReleaseLog({ current: '<b>', releases: 'no' }).current, null);
   assert.deepEqual(parseReleaseLog(null).releases, []);
 });
+
+test('parsePreviewNotes: 수정 사항·테스트·확정 링크 검증', async () => {
+  const { parsePreviewNotes, parseReleaseLog } = await import('../src/web/releases.ts');
+  const ok = parsePreviewNotes({
+    build: 'abc1234-202612071300',
+    notes: '사진으로 몸무게 불러오기',
+    tests: ['사진 촬영', 3, '', 'x'.repeat(300)],
+    approveUrl: 'https://github.com/jeongdaerm-hub/Study/actions/runs/123',
+  });
+  assert.ok(ok);
+  assert.deepEqual(ok.tests.length, 2);
+  assert.equal(ok.tests[1].length, 120);
+  assert.equal(ok.approveUrl, 'https://github.com/jeongdaerm-hub/Study/actions/runs/123');
+  // github.com 실행 페이지가 아니면 버튼 링크로 쓰지 않음
+  for (const bad of ['https://github.com.evil.io/a/b/actions/runs/1', 'javascript:alert(1)', 'https://github.com/a/b/settings']) {
+    assert.equal(parsePreviewNotes({ build: 'b', approveUrl: bad })?.approveUrl, null);
+  }
+  assert.equal(parsePreviewNotes({ notes: 'x' }), null);
+  // 예전 releases.json(테스트 항목 없음)도 읽힘
+  assert.deepEqual(parseReleaseLog({ current: 'r1', releases: [{ n: 1, build: 'b' }] }).releases[0].tests, []);
+});
