@@ -46,6 +46,12 @@ export function mergeLocal(remote: Record<string, unknown>, local: Row | undefin
 
 const stable = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
 
+/** 공유되는 내용이 같은지 (키 순서 무시) */
+export function sameShared(a: Record<string, unknown> | null, b: Record<string, unknown> | null): boolean {
+  if (a === null || b === null) return a === b;
+  return stable(stripLocal(a as Row)) === stable(stripLocal(b as Row));
+}
+
 /** 저장 전후 목록 비교 → 보낼 변경 (공유 값이 바뀐 것만) */
 export function diffList(collection: string, prev: readonly Row[], next: readonly Row[]): OutboxOp[] {
   const before = new Map(prev.map((x) => [x.id, x]));

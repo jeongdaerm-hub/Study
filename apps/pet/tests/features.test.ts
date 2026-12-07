@@ -104,7 +104,7 @@ test('todayTasks / statusItems', () => {
   ], 'p1', today);
   assert.deepEqual(tasks.map((t) => t.id), ['missed', 'today']);
 
-  const db: PetDb = { pets: [], visits: [], labs: [], vaccines: [], weights: [], schedules: [], logs: [poop(0, 'blood')] };
+  const db: PetDb = { pets: [], visits: [], labs: [], vaccines: [], weights: [], schedules: [], feeders: [], logs: [poop(0, 'blood')] };
   const items = statusItems(db, 'p1', today);
   assert.equal(items[0].key, 'poop');
   assert.equal(overallLevel(items), 'vet');

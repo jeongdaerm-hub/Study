@@ -66,5 +66,22 @@ export function buildSample(now: Date): PetDb {
       sched(daro, 'hospital', '신장 수치 재검', at(9, 11), { remindBefore: 1440, memo: '공복 8시간' }),
       sched(nabi, 'grooming', '발톱 정리', at(2, 19)),
     ],
+    // 나비: 자동 급식기 (오늘 0시부터 기록)
+    feeders: [
+      {
+        id: newId(),
+        petId: nabi,
+        name: '자동 급식기',
+        food: '로얄캐닌 인도어',
+        slots: [
+          { time: '08:00', grams: 25 },
+          { time: '13:00', grams: 15 },
+          { time: '20:00', grams: 25 },
+        ],
+        enabled: true,
+        generatedUntil: new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString(),
+        createdAt: now.getTime(),
+      },
+    ],
   };
 }

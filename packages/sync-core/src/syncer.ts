@@ -14,7 +14,7 @@ import {
   type FamilyInfo,
   type Session,
 } from './client.ts';
-import { EMPTY_STATE, enqueue, keyOf, planPull, pullFrom, sanitizeState, type OutboxOp, type RemoteChange, type SyncState } from './engine.ts';
+import { EMPTY_STATE, enqueue, keyOf, planPull, pullFrom, sameShared, sanitizeState, type OutboxOp, type RemoteChange, type SyncState } from './engine.ts';
 
 /** 앱이 주는 저장소 (AsyncStorage 등) */
 export interface KeyValue {
@@ -221,7 +221,9 @@ export class Syncer {
         const revs = { ...this.state.revs };
         if (r.rev > 0) revs[k] = r.rev;
         if (r.status === 'conflict') {
-          conflicts++;
+          const server = r.deleted ? null : (r.data ?? {});
+          // 가족 폰이 같은 내용을 먼저 저장한 경우(예: 자동 급식 기록)는 알릴 필요 없음
+          if (!sameShared(server, op.data)) conflicts++;
           await this.opts.applyRemote([{ collection: op.collection, id: op.id, data: r.deleted ? null : (r.data ?? {}) }]);
         }
         // 보낸 그 변경만 지움 (전송 중에 같은 항목이 또 바뀌었으면 새 변경은 남겨 둠)

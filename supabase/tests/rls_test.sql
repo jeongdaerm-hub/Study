@@ -27,6 +27,7 @@ select status = 'ok' and rev = 2 as second_write from public.upsert_item('pets',
 select status = 'conflict' and rev = 2 and data->>'name' = '다로!' as stale_write_conflicts
   from public.upsert_item('pets', 'p1', '{"name":"옛값"}', false, 1);
 select pg_temp.expect_error($q$select * from public.upsert_item('secrets', 'x', '{}', false, 0)$q$, 'check');
+select status = 'ok' as feeders_allowed from public.upsert_item('feeders', 'f1', '{"name":"급식기"}', false, 0);
 -- 직접 쓰기 금지 (RPC 로만)
 select pg_temp.expect_error($q$insert into public.items (family_id, collection, id, seq) values (public.my_family_id(), 'pets', 'p9', 1)$q$, 'permission denied');
 select pg_temp.expect_error($q$update public.items set data = '{}'$q$, 'permission denied');
@@ -53,7 +54,7 @@ select pg_temp.expect_error($q$select public.join_family('AAAAAAAA', '남')$q$, 
 -- 3) 다래: 초대 코드로 합류 → 같은 기록 봄, 함께 씀
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
 select public.join_family(lower(:'code'), '다래') is not null as joined;
-select count(*) = 1 and min(data->>'name') = '다로!' as darae_sees_pet from public.items;
+select count(*) = 1 and min(data->>'name') = '다로!' as darae_sees_pet from public.items where collection = 'pets';
 select status = 'ok' and rev = 3 as darae_edits from public.upsert_item('pets', 'p1', '{"name":"다로♥"}', false, 2);
 select status = 'ok' as darae_deletes from public.upsert_item('logs', 'l1', '{"kind":"meal"}', false, 0);
 select status = 'ok' and deleted as tombstone from public.upsert_item('logs', 'l1', null, true, 1);

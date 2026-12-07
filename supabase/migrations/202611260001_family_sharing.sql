@@ -38,7 +38,7 @@ create sequence if not exists public.items_seq;
 -- 모든 기록(반려동물·진료·검사·접종·체중·생활일지·일정)을 한 표에 JSON 으로
 create table if not exists public.items (
   family_id uuid not null references public.families(id) on delete cascade,
-  collection text not null check (collection in ('pets','visits','labs','vaccines','weights','logs','schedules')),
+  collection text not null constraint items_collection_check check (collection in ('pets','visits','labs','vaccines','weights','logs','schedules','feeders')),
   id text not null check (char_length(id) between 1 and 64),
   data jsonb not null default '{}'::jsonb check (pg_column_size(data) <= 65536),
   deleted boolean not null default false,

@@ -4,7 +4,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 하는 일 | 같은 '가족'에 들어간 사람끼리 반려동물·건강수첩·체중·생활일지·일정을 함께 보고 함께 적기 |
+| 하는 일 | 같은 '가족'에 들어간 사람끼리 반려동물·건강수첩·체중·생활일지·일정·자동 급식기를 함께 보고 함께 적기 |
 | 로그인 | 이메일로 받은 6자리 코드 (비밀번호 없음) |
 | 가족 참여 | 가족이 만든 **초대 코드 8자리** (24시간, 1회용) |
 | 인터넷이 없을 때 | 지금처럼 폰에 저장 → 연결되면 자동으로 주고받음 |
@@ -36,7 +36,7 @@
 | 순서 | 어디서 | 할 일 |
 |---|---|---|
 | 1 | https://supabase.com → Sign in (GitHub 로그인 가능) | **New project** → 이름 `daro`, 지역 **Seoul (ap-northeast-2)**, DB 비밀번호는 자동 생성 그대로 (어디에도 붙여넣지 않음) |
-| 2 | 프로젝트 → **SQL Editor** → New query | `supabase/migrations/202611260001_family_sharing.sql` 내용을 붙여넣고 **Run** |
+| 2 | 프로젝트 → **SQL Editor** → New query | `supabase/migrations/202611260001_family_sharing.sql` 내용을 붙여넣고 **Run** (2026-12-07 전에 이미 실행했다면 `202612070001_feeders.sql` 도 한 번 실행) |
 | 3 | **Authentication → Sign In / Providers → Email** | Email 켜짐 확인, **Confirm email** 켜짐 |
 | 4 | **Authentication → Emails → Templates** 의 **Confirm signup** 과 **Magic Link** 둘 다 | 본문에 `인증 코드: {{ .Token }}` 한 줄 추가 → Save. 처음 가입하는 사람은 Confirm signup, 다시 로그인하는 사람은 Magic Link 메일을 받아요 |
 | 5 | **Project Settings → API Keys** | **Publishable key**(`sb_publishable_…`) 또는 Legacy 탭의 **anon public** 키 복사. ⚠️ `secret` / `service_role` 키는 절대 복사하지 않기 |

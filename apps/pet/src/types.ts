@@ -93,6 +93,30 @@ export interface DailyLog {
   vomit?: VomitType;
   memo: string;
   photos: string[];
+  /** 자동 급식기가 만든 식사 기록이면 급식기 ID */
+  feederId?: string;
+}
+
+/* ───────── 자동 급식기 ───────── */
+export interface FeederSlot {
+  /** HH:mm */
+  time: string;
+  /** 1회 급식량 (g) */
+  grams: number;
+}
+
+export interface FeederPlan {
+  id: string;
+  petId: string;
+  /** 예: '거실 급식기' */
+  name: string;
+  /** 사료 이름 (선택) */
+  food: string;
+  slots: FeederSlot[];
+  enabled: boolean;
+  /** 여기까지의 급식은 기록을 만들었음 (ISO). 지운 기록이 다시 생기지 않게 */
+  generatedUntil: string;
+  createdAt: number;
 }
 
 /* ───────── 일정·알림 ───────── */
@@ -116,6 +140,7 @@ export interface PetDb {
   weights: WeightEntry[];
   logs: DailyLog[];
   schedules: Schedule[];
+  feeders: FeederPlan[];
 }
 
 export type Collection = keyof PetDb;

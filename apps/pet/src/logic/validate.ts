@@ -5,6 +5,8 @@
  */
 import type {
   DailyLog,
+  FeederPlan,
+  FeederSlot,
   LabResult,
   Pet,
   Schedule,
@@ -114,6 +116,21 @@ export const isLog = (x: unknown): x is DailyLog =>
   TIME_RE.test(x.time) &&
   oneOf(x, 'kind', ['meal', 'water', 'poop', 'vomit', 'note']) &&
   strArr(x, 'photos');
+
+export const isFeederSlot = (x: unknown): x is FeederSlot =>
+  isObj(x) && typeof x.time === 'string' && TIME_RE.test(x.time) && typeof x.grams === 'number' && Number.isFinite(x.grams) && x.grams >= 0 && x.grams <= 5000;
+
+export const isFeeder = (x: unknown): x is FeederPlan =>
+  isObj(x) &&
+  base(x) &&
+  str(x, 'name') &&
+  typeof x.food === 'string' &&
+  Array.isArray(x.slots) &&
+  x.slots.length <= 12 &&
+  x.slots.every(isFeederSlot) &&
+  typeof x.enabled === 'boolean' &&
+  typeof x.generatedUntil === 'string' &&
+  !Number.isNaN(Date.parse(x.generatedUntil));
 
 export const isSchedule = (x: unknown): x is Schedule =>
   isObj(x) &&

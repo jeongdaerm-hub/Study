@@ -9,6 +9,8 @@ import { Card, EmptyState, LevelBadge, Screen, s } from '../components/common.ts
 import { PetSwitcher } from '../components/PetSwitcher.tsx';
 import { dateFromKey } from '../components/OptionalDate.tsx';
 import { LogEditor } from './LogEditor.tsx';
+import { FeederEditor, FeederSummary } from './FeederEditor.tsx';
+import type { FeederPlan } from '../types.ts';
 import { color } from '../theme.ts';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
@@ -28,7 +30,9 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
   const today = toDateKey(new Date());
   const [date, setDate] = useState(today);
   const [editing, setEditing] = useState<DailyLog | 'new' | null>(null);
+  const [feeder, setFeeder] = useState<FeederPlan | 'new' | null>(null);
   if (!pet) return null;
+  const plans = db.feeders.filter((f) => f.petId === pet.id);
 
   const d = dateFromKey(date);
   const list = db.logs.filter((l) => l.petId === pet.id && l.date === date).sort((a, b) => (a.time < b.time ? 1 : -1));
@@ -44,6 +48,8 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
     <Screen footer={<Fab label="기록하기" onPress={() => setEditing('new')} />}>
       <PetSwitcher onAdd={onAddPet} />
       <Text style={[s.title, { fontSize: 22, marginBottom: 8 }]}>생활일지</Text>
+
+      <FeederSummary plans={plans} onEdit={setFeeder} onAdd={() => setFeeder('new')} />
 
       <Card style={{ paddingVertical: 10 }}>
         <View style={[s.row, { justifyContent: 'space-between' }]}>
@@ -97,6 +103,7 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
         )}
       </Card>
 
+      {feeder && <FeederEditor petId={pet.id} initial={feeder === 'new' ? undefined : feeder} onClose={() => setFeeder(null)} />}
       {editing && (
         <LogEditor petId={pet.id} date={date} initial={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
       )}

@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import {
   cancelReminder,
   deletePhotos,
@@ -10,10 +11,11 @@ import {
   saveList,
   storageKey,
 } from '@daro/app-core';
-import type { Collection, PetDb, Schedule, ScheduleType, Vaccination } from '../types.ts';
+import type { Collection, FeederPlan, PetDb, Schedule, ScheduleType, Vaccination } from '../types.ts';
+import { runFeeders } from '../logic/feeder.ts';
 import type { ImportItem } from '@daro/health-scan';
 import { diffList, mergeLocal, type OutboxOp, type RemoteChange, type Row } from '@daro/sync-core';
-import { isLab, isLog, isPet, isSchedule, isVaccine, isVisit, isWeight } from '../logic/validate.ts';
+import { isFeeder, isLab, isLog, isPet, isSchedule, isVaccine, isVisit, isWeight } from '../logic/validate.ts';
 import { PET_CHANNEL, schedulePetReminder } from '../notifications.ts';
 import { buildSample } from '../data/sample.ts';
 
@@ -26,6 +28,7 @@ const COLLECTIONS: { [K in Collection]: (x: unknown) => x is PetDb[K][number] } 
   weights: isWeight,
   logs: isLog,
   schedules: isSchedule,
+  feeders: isFeeder,
 };
 const keyOf = (c: Collection) => storageKey('pet', c, 2);
 const CURRENT_KEY = storageKey('pet', 'current', 2);
@@ -43,7 +46,7 @@ export interface SyncSource {
   subscribe: (listener: (ops: OutboxOp[]) => void) => () => void;
 }
 
-const EMPTY: PetDb = { pets: [], visits: [], labs: [], vaccines: [], weights: [], logs: [], schedules: [] };
+const EMPTY: PetDb = { pets: [], visits: [], labs: [], vaccines: [], weights: [], logs: [], schedules: [], feeders: [] };
 type Item<C extends Collection> = PetDb[C][number];
 
 interface AppData {
@@ -59,6 +62,8 @@ interface AppData {
   saveSchedule: (s: Schedule) => Promise<void>;
   toggleScheduleDone: (id: string) => Promise<void>;
   saveVaccine: (v: Vaccination) => Promise<void>;
+  /** 자동 급식기 저장 (지금부터 급식을 기록) */
+  saveFeeder: (f: FeederPlan) => Promise<void>;
   loadSample: () => Promise<void>;
   /** 가족 공유 동기화 연결점 */
   syncSource: SyncSource;
@@ -249,16 +254,49 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [saveSchedule, remove, upsert],
   );
 
+  /** 자동 급식기: 지난 급식 시간을 식사 기록으로 (앱 켤 때·1분마다·앞으로 돌아올 때) */
+  const tickFeeders = useCallback(async () => {
+    const r = runFeeders(ref.current.feeders, ref.current.logs, new Date());
+    if (r.logs.length) await persist('logs', [...r.logs, ...ref.current.logs]);
+    if (r.plans.length) {
+      const next = new Map(r.plans.map((p) => [p.id, p]));
+      await persist('feeders', ref.current.feeders.map((p) => next.get(p.id) ?? p));
+    }
+  }, [persist]);
+
+  useEffect(() => {
+    if (!ready) return;
+    void tickFeeders();
+    const timer = setInterval(() => void tickFeeders(), 60_000);
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') void tickFeeders();
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [ready, tickFeeders]);
+
+  const saveFeeder = useCallback(
+    async (f: FeederPlan) => {
+      await tickFeeders(); // 바꾸기 전 급식까지 먼저 기록
+      const saved: FeederPlan = { ...f, generatedUntil: new Date().toISOString() };
+      await persist('feeders', [saved, ...ref.current.feeders.filter((x) => x.id !== f.id)]);
+    },
+    [persist, tickFeeders],
+  );
+
   const loadSample = useCallback(async () => {
     const sample = buildSample(new Date());
     // 일정·접종은 알림 예약 경로를 그대로 타도록 별도 저장
-    for (const c of ['pets', 'visits', 'labs', 'weights', 'logs'] as const) {
+    for (const c of ['pets', 'visits', 'labs', 'weights', 'logs', 'feeders'] as const) {
       await persist(c, [...(sample[c] as never[]), ...(ref.current[c] as never[])] as never);
     }
     for (const s of sample.schedules) await saveSchedule(s);
     for (const v of sample.vaccines) await saveVaccine(v);
     setCurrentPetId(sample.pets[0].id);
-  }, [persist, saveSchedule, saveVaccine, setCurrentPetId]);
+    await tickFeeders();
+  }, [persist, saveSchedule, saveVaccine, setCurrentPetId, tickFeeders]);
 
   const importScan = useCallback(
     async (petId: string, items: ImportItem[], opts: ImportOptions): Promise<ImportSummary> => {
@@ -400,11 +438,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       saveSchedule,
       toggleScheduleDone,
       saveVaccine,
+      saveFeeder,
       loadSample,
       importScan,
       syncSource,
     }),
-    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, saveSchedule, toggleScheduleDone, saveVaccine, loadSample, importScan, syncSource],
+    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, saveSchedule, toggleScheduleDone, saveVaccine, saveFeeder, loadSample, importScan, syncSource],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
