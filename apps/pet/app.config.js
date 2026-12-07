@@ -11,6 +11,10 @@ module.exports = createAppConfig({
   features: ['notifications', 'photos', 'camera'],
   // 건강수첩 사진 인식 서버 (services/scan-api 배포 주소, https)
   apiUrl: process.env.DARO_SCAN_API_URL,
+  // 가족 공유 서버 (Supabase). 공개 주소·공개(publishable) 키라 코드에 둬도 안전 — 데이터는 로그인 + RLS 로 보호
+  // GitHub Variables DARO_SUPABASE_URL / DARO_SUPABASE_ANON_KEY 가 있으면 그 값이 우선
+  supabaseUrl: process.env.DARO_SUPABASE_URL || 'https://kfabqiayvhxxbblqfinc.supabase.co',
+  supabaseAnonKey: process.env.DARO_SUPABASE_ANON_KEY || 'sb_publishable_F0-O5LwWgT3N7Z359_oItg_zchF1bZf',
   permissionText: {
     photos: '반려동물 일기에 사진을 첨부하려면 사진 접근 권한이 필요해요.',
     camera: '반려동물 사진을 촬영하려면 카메라 권한이 필요해요.',

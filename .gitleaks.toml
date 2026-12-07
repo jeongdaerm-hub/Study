@@ -1,0 +1,7 @@
+# gitleaks 설정: 기본 규칙 그대로 + 공개해도 되는 값만 예외
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Supabase publishable(공개) 키 — 앱에 들어가는 공개 값. secret/service_role 키는 계속 탐지"
+regexes = ['''sb_publishable_[A-Za-z0-9_-]{20,}''']

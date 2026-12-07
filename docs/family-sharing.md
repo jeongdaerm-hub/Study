@@ -41,7 +41,7 @@
 | 4 | **Authentication → Emails → Templates** 의 **Confirm signup** 과 **Magic Link** 둘 다 | 본문에 `인증 코드: {{ .Token }}` 한 줄 추가 → Save. 처음 가입하는 사람은 Confirm signup, 다시 로그인하는 사람은 Magic Link 메일을 받아요 |
 | 5 | **Project Settings → API Keys** | **Publishable key**(`sb_publishable_…`) 또는 Legacy 탭의 **anon public** 키 복사. ⚠️ `secret` / `service_role` 키는 절대 복사하지 않기 |
 | 6 | **Project Settings → Data API** (또는 API) | **Project URL** (`https://xxxx.supabase.co`) 복사 |
-| 7 | GitHub → Settings → Secrets and variables → Actions → **Variables** | `DARO_SUPABASE_URL` = Project URL, `DARO_SUPABASE_ANON_KEY` = 5번 키 |
+| 7 | `apps/pet/app.config.js` 의 `supabaseUrl`·`supabaseAnonKey` (공개 값이라 코드에 둠) 또는 GitHub Variables `DARO_SUPABASE_URL`·`DARO_SUPABASE_ANON_KEY` (있으면 우선) | 지금 연결된 프로젝트: `kfabqiayvhxxbblqfinc` |
 | 8 | Claude 에게 "연결했어" | 배포 전 버전을 새로 만들어 줌 → 앱에서 확인 → 승인하면 공식 반영 (앱 재설치 필요 없음) |
 
 > 📮 Supabase 기본 메일은 무료라서 **시간당 보낼 수 있는 메일 수가 적어요**. 코드가 안 오면 잠시 뒤 다시 받거나, 나중에 Authentication → Emails → SMTP 에 개인 메일 서버를 연결하면 늘어나요.
