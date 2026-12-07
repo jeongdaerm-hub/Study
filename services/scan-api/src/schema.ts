@@ -8,7 +8,7 @@ const confidence = z.enum(['high', 'medium', 'low']).describe('이 항목을 얼
 const date = z.string().describe('YYYY-MM-DD');
 
 export const ScanSchema = z.object({
-  documentType: z.enum(['vaccination_record', 'vet_receipt', 'lab_report', 'prescription', 'other']),
+  documentType: z.enum(['vaccination_record', 'vet_receipt', 'lab_report', 'checkup', 'prescription', 'other']),
   petName: z.string().nullable().describe('문서에 적힌 반려동물 이름, 없으면 null'),
   visits: z.array(
     z.object({
@@ -51,6 +51,13 @@ export const ScanSchema = z.object({
       date,
       title: z.string(),
       type: z.enum(['vaccine', 'medicine', 'hospital', 'etc']),
+      confidence,
+    }),
+  ),
+  weights: z.array(
+    z.object({
+      date,
+      kg: z.number().describe('몸무게 kg (g·lb 는 kg 로 변환)'),
       confidence,
     }),
   ),

@@ -20,7 +20,7 @@ export function isAllowedApiUrl(url: string, allowLocalhost = false): boolean {
 export async function postJson<T>(
   url: string,
   body: unknown,
-  opts: { timeoutMs?: number; signal?: AbortSignal; maxResponseBytes?: number; allowLocalhost?: boolean } = {},
+  opts: { timeoutMs?: number; signal?: AbortSignal; maxResponseBytes?: number; allowLocalhost?: boolean; headers?: Record<string, string> } = {},
 ): Promise<PostResult<T>> {
   if (!isAllowedApiUrl(url, opts.allowLocalhost)) return { ok: false, status: 0, data: null, failure: 'insecure_url' };
   const ctrl = new AbortController();
@@ -34,7 +34,7 @@ export async function postJson<T>(
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: { ...opts.headers, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(body),
       signal: ctrl.signal,
     });

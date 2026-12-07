@@ -28,6 +28,10 @@ interface FamilyApi {
   leaveFamily: () => Promise<void>;
   logout: () => Promise<void>;
   syncNow: () => Promise<void>;
+  /** 서버 기능 호출용 로그인 토큰 (서버 미설정이면 null) */
+  accessToken: () => Promise<string | null>;
+  /** 서버 주소·공개 키 (서버 미설정이면 null) */
+  server: { url: string; anonKey: string } | null;
 }
 
 const Ctx = createContext<FamilyApi | null>(null);
@@ -121,8 +125,10 @@ export function FamilySyncProvider({ appSlug, source, children }: { appSlug: str
       leaveFamily: () => syncer.leaveFamily(),
       logout: () => syncer.logout(),
       syncNow,
+      accessToken: () => (config ? syncer.accessToken() : Promise.resolve(null)),
+      server: config,
     }),
-    [status, syncer, syncNow],
+    [status, syncer, syncNow, config],
   );
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

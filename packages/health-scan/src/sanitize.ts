@@ -14,6 +14,7 @@ import type {
   ScannedLabItem,
   ScannedVaccine,
   ScannedVisit,
+  ScannedWeight,
 } from './types.ts';
 import { normalizeDate } from './dates.ts';
 import { normalizeVaccineName } from './vaccines.ts';
@@ -24,6 +25,10 @@ export const SCAN_LIMITS = {
   labItems: 60,
   vaccines: 60,
   followUps: 20,
+  weights: 20,
+  /** kg (작은 고양이~대형견) */
+  kgMin: 0.05,
+  kgMax: 150,
   warnings: 10,
   short: 50,
   text: 300,
@@ -31,7 +36,7 @@ export const SCAN_LIMITS = {
   labValue: 1_000_000,
 } as const;
 
-const DOC_TYPES: DocumentType[] = ['vaccination_record', 'vet_receipt', 'lab_report', 'prescription', 'other'];
+const DOC_TYPES: DocumentType[] = ['vaccination_record', 'vet_receipt', 'lab_report', 'checkup', 'prescription', 'other'];
 const CONF: Confidence[] = ['high', 'medium', 'low'];
 const FOLLOW: FollowUpType[] = ['vaccine', 'medicine', 'hospital', 'etc'];
 
@@ -160,11 +165,25 @@ export function sanitizeScan(raw: unknown, todayKey: string): SanitizeOutcome | 
     });
   }
 
+  const weights: ScannedWeight[] = [];
+  const wSeen = new Set<string>();
+  for (const w of arr(raw.weights).slice(0, SCAN_LIMITS.weights)) {
+    const date = isObj(w) ? normalizeDate(w.date) : null;
+    const kg = isObj(w) ? cleanNum(w.kg, SCAN_LIMITS.kgMax) : null;
+    if (!isObj(w) || !past(date) || kg === null || kg < SCAN_LIMITS.kgMin) {
+      dropped++;
+      continue;
+    }
+    if (wSeen.has(date)) continue; // 같은 날 중복
+    wSeen.add(date);
+    weights.push({ date, kg: Math.round(kg * 100) / 100, confidence: conf(w.confidence) });
+  }
+
   const documentType = DOC_TYPES.includes(raw.documentType as DocumentType) ? (raw.documentType as DocumentType) : 'other';
   const petName = cleanStr(raw.petName, 20) || null;
 
   return {
-    result: { documentType, petName, visits, labs, vaccines, followUps, warnings: warnings.slice(0, SCAN_LIMITS.warnings) },
+    result: { documentType, petName, visits, labs, vaccines, followUps, weights, warnings: warnings.slice(0, SCAN_LIMITS.warnings) },
     dropped,
   };
 }

@@ -1,6 +1,8 @@
 /**
  * 사진 인식 엔진 선택
- *  1) api     : 앱 → 우리 스캔 서버(services/scan-api) → Claude   (실제 앱)
+ *  1) api     : 앱 → 사진 인식 서버 → Claude   (실제 앱)
+ *               - 가족 공유 서버(Supabase)의 scan 함수 (AI 키가 등록돼 있을 때), 또는
+ *               - 별도 배포한 services/scan-api (extra.apiUrl)
  *  2) preview : claude.ai 웹 미리보기 안에서 보는 사람의 Claude 로 판독
  *  3) demo    : 둘 다 없으면 예시 결과로 흐름만 체험
  * 어떤 엔진이든 결과는 sanitizeScan 으로 다시 검증 (AI 출력은 믿지 않음)
@@ -38,23 +40,37 @@ const API_ERRORS: Record<string, string> = {
   upstream_error: 'AI 서버에 문제가 있어요. 잠시 후 다시 시도해 주세요.',
   timeout: '응답이 너무 오래 걸려요. 사진 장수를 줄여 다시 시도해 주세요.',
   network: '인터넷 연결을 확인해 주세요.',
+  unauthorized: '로그인 확인에 실패했어요. 앱을 다시 열어 주세요.',
 };
 
-function apiEngine(): ScanEngine {
+/** 가족 공유 서버(Supabase) 위의 사진 인식 함수 */
+export interface CloudScan {
+  url: string;
+  anonKey: string;
+  token: () => Promise<string | null>;
+}
+
+function apiEngine(endpoint: string, auth?: { anonKey: string; token: () => Promise<string | null> }): ScanEngine {
   return {
     kind: 'api',
     label: 'AI 분석',
     privacy: '사진은 분석에만 쓰이고 서버에 저장되지 않아요.',
     maxImages: 3,
     run: async (images, todayKey, signal) => {
+      let headers: Record<string, string> | undefined;
+      if (auth) {
+        const token = await auth.token().catch(() => null);
+        if (!token) throw new ScanFailure(API_ERRORS.network);
+        headers = { Authorization: `Bearer ${token}`, apikey: auth.anonKey };
+      }
       const res = await postJson<{ ok: boolean; result?: unknown; error?: string }>(
-        `${API_URL}/v1/scan`,
+        endpoint,
         {
           installId: await getInstallId(),
           todayKey,
           images: images.map((i) => ({ mediaType: i.mediaType, data: i.base64 })),
         },
-        { signal, timeoutMs: 150_000, allowLocalhost: __DEV__ },
+        { signal, timeoutMs: 150_000, allowLocalhost: __DEV__, headers },
       );
       if (res.failure === 'cancelled') throw new ScanFailure('cancelled');
       if (!res.ok || !res.data?.ok) {
@@ -123,7 +139,7 @@ function demoEngine(): ScanEngine {
   return {
     kind: 'demo',
     label: '예시 모드',
-    privacy: '스캔 서버가 아직 연결되지 않아 사진을 분석하지 않고 예시 결과를 보여줘요.',
+    privacy: 'AI 사진 인식이 아직 켜지지 않아 사진을 분석하지 않고 예시 결과를 보여줘요. (사진만 저장은 가능)',
     maxImages: 3,
     run: (_images, todayKey, signal) =>
       new Promise((resolve, reject) => {
@@ -136,7 +152,24 @@ function demoEngine(): ScanEngine {
   };
 }
 
-export async function detectEngine(): Promise<ScanEngine> {
-  if (API_URL) return apiEngine();
+/** 서버에 scan 함수가 있고 AI 키가 등록됐는지 (4초 안에 확인, 실패하면 없음으로) */
+async function cloudReady(c: CloudScan): Promise<boolean> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 4000);
+  try {
+    const res = await fetch(`${c.url}/functions/v1/scan/health`, { headers: { apikey: c.anonKey }, signal: ctl.signal });
+    if (!res.ok) return false;
+    const j = (await res.json()) as { ok?: boolean; ready?: boolean };
+    return j.ok === true && j.ready === true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+export async function detectEngine(cloud?: CloudScan | null): Promise<ScanEngine> {
+  if (API_URL) return apiEngine(`${API_URL}/v1/scan`);
+  if (cloud && (await cloudReady(cloud))) return apiEngine(`${cloud.url}/functions/v1/scan`, cloud);
   return (await previewEngine()) ?? demoEngine();
 }

@@ -70,6 +70,7 @@ export { loadList, loadValidList, saveList, storageKey } from './storage/store.t
 export {
   pickPhotos,
   pickImagesForUpload,
+  photoForRecord,
   deletePhotos,
   MAX_PHOTOS,
   type PickPhotoMessages,

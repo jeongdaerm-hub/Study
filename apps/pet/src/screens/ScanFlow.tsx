@@ -1,16 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import {
   Chip,
   ChipRow,
   DateTimeField,
   DialogHost,
   Label,
+  newId,
+  photoForRecord,
   pickImagesForUpload,
   PrimaryButton,
   toDateKey,
   useDialog,
   type PickedImage,
+  useFamilyOptional,
 } from '@daro/app-core';
 import { buildImportPlan, sanitizeScan, summarize, type ImportItem, type ImportPlan } from '@daro/health-scan';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
@@ -24,8 +27,8 @@ import { color } from '../theme.ts';
 
 type Step = 'pick' | 'analyzing' | 'review' | 'done';
 
-const KIND_LABEL: Record<ImportItem['kind'], string> = { vaccine: '💉 예방접종', visit: '🏥 진료', lab: '🧪 검사 수치', followUp: '🔔 다음 일정' };
-const KIND_ORDER: ImportItem['kind'][] = ['vaccine', 'visit', 'lab', 'followUp'];
+const KIND_LABEL: Record<ImportItem['kind'], string> = { vaccine: '💉 예방접종', visit: '🏥 진료', lab: '🧪 검사 수치', weight: '⚖️ 몸무게', followUp: '🔔 다음 일정' };
+const KIND_ORDER: ImportItem['kind'][] = ['vaccine', 'visit', 'lab', 'weight', 'followUp'];
 const FOLLOW_LABEL = { vaccine: '접종', medicine: '투약', hospital: '병원 방문', etc: '기타' } as const;
 
 /**
@@ -33,7 +36,7 @@ const FOLLOW_LABEL = { vaccine: '접종', medicine: '투약', hospital: '병원 
  */
 export function ScanFlow({ onClose }: { onClose: () => void }) {
   const pet = useCurrentPet();
-  const { db, importScan } = useAppData();
+  const { db, importScan, upsert } = useAppData();
   const { notify, confirm } = useDialog();
   const [engine, setEngine] = useState<ScanEngine | null>(null);
   const [step, setStep] = useState<Step>('pick');
@@ -49,8 +52,10 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const today = toDateKey(new Date());
 
+  const family = useFamilyOptional();
   useEffect(() => {
-    void detectEngine().then(setEngine);
+    const server = family?.server;
+    void detectEngine(server ? { ...server, token: family.accessToken } : null).then(setEngine);
     return () => ctl.current?.abort();
   }, []);
 
@@ -82,6 +87,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
           labs: db.labs.filter((x) => x.petId === pet.id),
           vaccines: db.vaccines.filter((x) => x.petId === pet.id),
           schedules: db.schedules.filter((x) => x.petId === pet.id),
+          weights: db.weights.filter((x) => x.petId === pet.id),
         },
         { todayKey: today, petName: pet.name },
       );
@@ -105,7 +111,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
     setItems((list) => list.map((i) => (i.key === key ? ({ ...i, data, lowConfidence: false } as ImportItem) : i)));
 
   const counts = summarize(items);
-  const total = counts.vaccine + counts.visit + counts.lab + counts.followUp;
+  const total = counts.vaccine + counts.visit + counts.lab + counts.weight + counts.followUp;
 
   const save = async () => {
     if (!total) return notify('선택 없음', '저장할 항목을 선택해 주세요.');
@@ -119,12 +125,27 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
     }
     setSaving(true);
     try {
-      const sum = await importScan(pet.id, items, { syncHistory, photoUri: images[0]?.uri });
+      const photoUris = await Promise.all(images.map((i) => photoForRecord(i.uri)));
+      const sum = await importScan(pet.id, items, { syncHistory, photoUris });
       setResult(
-        [sum.vaccines && `예방접종 ${sum.vaccines}건`, sum.visits && `진료 ${sum.visits}건`, sum.labs && `검사 ${sum.labs}건`, sum.schedules && `일정 ${sum.schedules}건`]
+        [sum.vaccines && `예방접종 ${sum.vaccines}건`, sum.visits && `진료 ${sum.visits}건`, sum.labs && `검사 ${sum.labs}건`, sum.weights && `몸무게 ${sum.weights}건`, sum.schedules && `일정 ${sum.schedules}건`]
           .filter(Boolean)
           .join(' · '),
       );
+      setStep('done');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /** AI 분석 없이 결과지 사진만 '검사' 기록으로 저장 (건강검진 결과지 보관용) */
+  const savePhotosOnly = async () => {
+    if (!images.length) return notify('사진', '저장할 사진을 1장 이상 골라 주세요.');
+    setSaving(true);
+    try {
+      const photos = await Promise.all(images.map((i) => photoForRecord(i.uri)));
+      await upsert('labs', { id: newId(), petId: pet.id, date: today, title: '검진 결과지', items: [], memo: '사진으로 저장', photos });
+      setResult(`검사 탭에 사진 ${photos.length}장 저장 (날짜·제목은 눌러서 수정)`);
       setStep('done');
     } finally {
       setSaving(false);
@@ -151,7 +172,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
                 <Card>
                   <Text style={s.title}>📷 {pet.name}의 건강 서류를 찍어 주세요</Text>
                   <Text style={[s.hint, { fontSize: 13 }]}>
-                    예방접종 수첩 · 진료비 영수증/세부내역서 · 혈액검사 결과지{'\n'}AI가 읽어서 기록과 일정으로 정리하고, 저장 전에 확인할 수 있어요.
+                    예방접종 수첩 · 진료비 영수증 · 혈액검사지 · 건강검진 결과지{'\n'}AI가 접종일·몸무게·검사 수치를 읽어 정리하고, 저장 전에 확인·수정할 수 있어요.
                   </Text>
                   {engine && (
                     <View style={{ marginTop: 10, gap: 4 }}>
@@ -183,7 +204,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
                   ))}
                   {images.length < max && (
                     <>
-                      {Platform.OS !== 'web' && <AddTile icon="📷" label="촬영" onPress={() => add('camera')} />}
+                      <AddTile icon="📷" label="촬영" onPress={() => add('camera')} />
                       <AddTile icon="🖼️" label="앨범" onPress={() => add('library')} />
                     </>
                   )}
@@ -196,6 +217,12 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
                   onPress={analyze}
                   disabled={!engine}
                 />
+                {images.length > 0 && (
+                  <Pressable onPress={savePhotosOnly} disabled={saving} style={{ padding: 14, alignItems: 'center' }} accessibilityRole="button">
+                    <Text style={{ color: color.primary, fontWeight: '700' }}>분석 없이 사진만 기록으로 저장</Text>
+                    <Text style={s.hint}>검진 결과지를 보관만 할 때 (검사 탭에 저장)</Text>
+                  </Pressable>
+                )}
               </>
             )}
 
@@ -336,6 +363,8 @@ function titleOf(it: ImportItem): string {
       return it.data.reason;
     case 'lab':
       return `${it.data.title} (${it.data.items.length}항목)`;
+    case 'weight':
+      return `${it.data.kg}kg`;
     case 'followUp':
       return it.data.title;
   }
@@ -349,6 +378,8 @@ function detailOf(it: ImportItem): string {
       return [it.data.date, it.data.hospital, it.data.diagnosis, it.data.cost ? `${it.data.cost.toLocaleString('ko-KR')}원` : ''].filter(Boolean).join(' · ');
     case 'lab':
       return `${it.data.date} · ${it.data.items.map((i) => `${i.name} ${i.value}`).join(', ')}`;
+    case 'weight':
+      return it.data.date;
     case 'followUp':
       return `${it.data.date} · ${FOLLOW_LABEL[it.data.type]}`;
   }
@@ -428,6 +459,19 @@ function ItemEditor({ item, onChange }: { item: ImportItem; onChange: (d: Import
             }, { numeric: true, max: 9 })}
           </View>
         ))}
+      </View>
+    );
+  }
+  if (item.kind === 'weight') {
+    const d = item.data;
+    return (
+      <View style={box}>
+        {date('측정일', d.date, (k) => onChange({ ...d, date: k }))}
+        {field('몸무게 (kg)', String(d.kg), (v) => {
+          const n = parseNumber(v);
+          if (n === null || n <= 0 || n > 150) return;
+          onChange({ ...d, kg: Math.round(n * 100) / 100 });
+        }, { numeric: true, max: 6 })}
       </View>
     );
   }

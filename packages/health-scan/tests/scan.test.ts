@@ -148,7 +148,7 @@ test('buildImportPlan: 중복 해제, 최신 접종에만 다음 일정, 추정 
   assert.equal(plan.items.filter((i) => i.kind === 'followUp').length, 1);
   assert.equal(plan.skippedPastFollowUps, 1);
   assert.equal(plan.petNameMismatch, '초코');
-  assert.deepEqual(summarize(plan.items), { vaccine: 3, visit: 0, lab: 0, followUp: 1 }); // 4건 중 중복 1건 해제
+  assert.deepEqual(summarize(plan.items), { vaccine: 3, visit: 0, lab: 0, followUp: 1, weight: 0 }); // 4건 중 중복 1건 해제
 });
 
 test('demoScanResult 는 검증을 통과', () => {
@@ -156,4 +156,41 @@ test('demoScanResult 는 검증을 통과', () => {
   assert.ok(out);
   assert.equal(out.dropped, 0);
   assert.equal(out.result.vaccines.length, 4);
+});
+
+test('몸무게: g·범위·미래·중복 정제, 같은 날 기록은 중복 표시', () => {
+  const out = sanitizeScan(
+    {
+      documentType: 'checkup',
+      weights: [
+        { date: '2026-10-01', kg: 4.256, confidence: 'high' },
+        { date: '2026-10-01', kg: 4.3, confidence: 'high' }, // 같은 날 → 하나만
+        { date: '2026-12-01', kg: 4, confidence: 'high' }, // 미래 → 버림
+        { date: '2026-09-01', kg: 0, confidence: 'high' }, // 0 → 버림
+        { date: '2026-09-02', kg: 999, confidence: 'high' }, // 범위 밖 → 버림
+        { date: '2026-08-01', kg: '3.9', confidence: 'weird' },
+      ],
+    },
+    TODAY,
+  );
+  assert.ok(out);
+  assert.equal(out.result.documentType, 'checkup');
+  assert.deepEqual(out.result.weights, [
+    { date: '2026-10-01', kg: 4.26, confidence: 'high' },
+    { date: '2026-08-01', kg: 3.9, confidence: 'low' },
+  ]);
+  assert.equal(out.dropped, 3);
+
+  const plan = buildImportPlan(out.result, { ...empty, weights: [{ date: '2026-10-01', kg: 4.2 }] }, { todayKey: TODAY });
+  const w = plan.items.filter((i) => i.kind === 'weight');
+  assert.equal(w.length, 2);
+  assert.equal(w[0].duplicate, true);
+  assert.equal(w[0].selected, false);
+  assert.equal(w[1].lowConfidence, true);
+  assert.equal(summarize(plan.items).weight, 1);
+});
+
+test('weights 가 없는 예전 결과도 통과', () => {
+  const out = sanitizeScan({ documentType: 'vet_receipt' }, TODAY);
+  assert.deepEqual(out?.result.weights, []);
 });

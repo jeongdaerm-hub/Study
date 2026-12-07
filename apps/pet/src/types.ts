@@ -50,6 +50,8 @@ export interface LabResult {
   title: string;
   items: LabItem[];
   memo: string;
+  /** 검사지·검진 결과지 사진 (이 폰에만 저장) */
+  photos?: string[];
 }
 
 /** 예방접종 */

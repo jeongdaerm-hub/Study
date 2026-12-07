@@ -146,6 +146,12 @@ export class Syncer {
     this.emit({ session: { email: this.session.email, userId: this.session.userId }, error: null });
   }
 
+  /** 다른 서버 기능(사진 인식 등)에 쓸 로그인 토큰. 로그인이 없으면 익명으로 만듦 */
+  async accessToken(): Promise<string> {
+    await this.ensureSession();
+    return this.token();
+  }
+
   async logout() {
     if (this.session && this.opts.config) await signOut(this.opts.config, this.session);
     this.state = EMPTY_STATE;

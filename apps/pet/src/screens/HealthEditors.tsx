@@ -91,6 +91,7 @@ export function LabEditor({ petId, initial, onClose }: { petId: string; initial?
   const [title, setTitle] = useState(initial?.title ?? '혈액검사');
   const [rows, setRows] = useState<Row[]>(initial?.items.map(toRow) ?? []);
   const [memo, setMemo] = useState(initial?.memo ?? '');
+  const [photos, setPhotos] = useState(initial?.photos ?? []);
   const del = useDelete('labs', initial?.id, onClose);
 
   const set = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -101,7 +102,8 @@ export function LabEditor({ petId, initial, onClose }: { petId: string; initial?
 
   const save = async () => {
     const filled = rows.filter((r) => r.name.trim() || r.value.trim());
-    if (!filled.length) return notify('입력 확인', '검사 항목을 1개 이상 입력해 주세요.');
+    // 건강검진 결과지처럼 사진만 남기는 것도 허용
+    if (!filled.length && !photos.length) return notify('입력 확인', '검사 항목을 입력하거나 결과지 사진을 첨부해 주세요.');
     const items = [];
     for (const r of filled) {
       const v = parseNumber(r.value);
@@ -113,7 +115,7 @@ export function LabEditor({ petId, initial, onClose }: { petId: string; initial?
       if (lo !== undefined && hi !== undefined && lo > hi) return notify('입력 확인', `${r.name}: 참고 범위 최소값이 최대값보다 커요.`);
       items.push({ name: cleanText(r.name, 16), value: v, unit: cleanText(r.unit, 12), refMin: lo, refMax: hi });
     }
-    await upsert('labs', { id: initial?.id ?? newId(), petId, date: toDateKey(date), title: cleanText(title, LIMITS.short), items, memo: cleanText(memo) });
+    await upsert('labs', { id: initial?.id ?? newId(), petId, date: toDateKey(date), title: cleanText(title, LIMITS.short) || '검사', items, memo: cleanText(memo), photos });
     onClose();
   };
 
@@ -152,6 +154,7 @@ export function LabEditor({ petId, initial, onClose }: { petId: string; initial?
         <Text style={{ color: color.primary, fontWeight: '700' }}>＋ 직접 항목 추가</Text>
       </Pressable>
       <Field label="메모" value={memo} onChangeText={setMemo} multiline maxLength={LIMITS.text} placeholder="예) 1개월 후 재검" />
+      <PhotoField label="검사지·검진 결과지 사진" photos={photos} onChange={setPhotos} />
     </FormModal>
   );
 }

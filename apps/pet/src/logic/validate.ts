@@ -101,7 +101,8 @@ export const isLab = (x: unknown): x is LabResult =>
   base(x) &&
   isDateKey(x.date) &&
   Array.isArray(x.items) &&
-  (x.items as unknown[]).every((i) => isObj(i) && str(i, 'name') && num(i, 'value') && str(i, 'unit'));
+  (x.items as unknown[]).every((i) => isObj(i) && str(i, 'name') && num(i, 'value') && str(i, 'unit')) &&
+  (x.photos === undefined || strArr(x, 'photos'));
 
 export const isVaccine = (x: unknown): x is Vaccination =>
   isObj(x) && base(x) && str(x, 'name') && isDateKey(x.date) && (x.nextDate === undefined || isDateKey(x.nextDate));

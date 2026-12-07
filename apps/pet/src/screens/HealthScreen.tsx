@@ -88,7 +88,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
                       <Text style={s.sub}>{l.date}</Text>
                       <Text style={s.title}>{l.title || '검사'}</Text>
                     </View>
-                    <LevelBadge level={bad ? 'watch' : 'ok'} />
+                    {l.items.length > 0 && <LevelBadge level={bad ? 'watch' : 'ok'} />}
                   </View>
                   {l.items.map((i) => {
                     const f = labFlag(i);
@@ -108,6 +108,13 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
                     );
                   })}
                   {!!l.memo && <Text style={s.hint}>메모: {l.memo}</Text>}
+                  {!!l.photos?.length && (
+                    <View style={[s.row, { gap: 6, marginTop: 8, flexWrap: 'wrap' }]}>
+                      {l.photos.map((p) => (
+                        <Image key={p} source={{ uri: p }} style={{ width: 64, height: 64, borderRadius: 8 }} />
+                      ))}
+                    </View>
+                  )}
                 </Pressable>
               </Card>
             );

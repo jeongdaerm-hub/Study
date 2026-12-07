@@ -7,6 +7,7 @@ import {
   initNotifications,
   loadList,
   loadValidList,
+  MAX_PHOTOS,
   newId,
   rollForward,
   saveList,
@@ -78,13 +79,14 @@ interface AppData {
 export interface ImportOptions {
   /** 지난 진료·접종을 일정 '완료'로도 기록 */
   syncHistory: boolean;
-  /** 첫 진료 기록에 첨부할 원본 사진 */
-  photoUri?: string;
+  /** 원본 서류 사진 → 첫 진료 기록(없으면 첫 검사 기록)에 첨부 */
+  photoUris?: string[];
 }
 export interface ImportSummary {
   vaccines: number;
   visits: number;
   labs: number;
+  weights: number;
   schedules: number;
 }
 
@@ -337,10 +339,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const importScan = useCallback(
     async (petId: string, items: ImportItem[], opts: ImportOptions): Promise<ImportSummary> => {
-      const sum: ImportSummary = { vaccines: 0, visits: 0, labs: 0, schedules: 0 };
+      const sum: ImportSummary = { vaccines: 0, visits: 0, labs: 0, weights: 0, schedules: 0 };
       const history: Schedule[] = [];
-      let photoUsed = false;
-      for (const it of items.filter((i) => i.selected)) {
+      const chosen = items.filter((i) => i.selected);
+      // 같은 사진 파일을 여러 기록이 공유하면 삭제 시 함께 지워지므로 한 기록에만 첨부 (진료 우선, 없으면 검사)
+      const photoTarget = chosen.find((i) => i.kind === 'visit') ?? chosen.find((i) => i.kind === 'lab');
+      const photosFor = (it: ImportItem) => (it === photoTarget ? (opts.photoUris ?? []).slice(0, MAX_PHOTOS) : []);
+      for (const it of chosen) {
         if (it.kind === 'vaccine') {
           const v = it.data;
           // 다음 접종일이 있으면 saveVaccine 이 일정·알림을 자동 등록
@@ -359,10 +364,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             diagnosis: v.diagnosis,
             treatment: v.treatment,
             cost: v.cost ?? undefined,
-            // 같은 사진 파일을 여러 기록이 공유하면 삭제 시 함께 지워지므로 첫 기록에만 첨부
-            photos: opts.photoUri && !photoUsed ? [opts.photoUri] : [],
+            photos: photosFor(it),
           });
-          photoUsed ||= !!opts.photoUri;
           sum.visits++;
           history.push({ id: newId(), petId, type: 'hospital', title: `${v.reason} (진료)`, memo: v.hospital, dateTime: at10(v.date), remindBefore: 0, repeat: 'none', done: true });
         } else if (it.kind === 'lab') {
@@ -374,8 +377,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             title: l.title,
             memo: '건강수첩 사진에서 가져옴',
             items: l.items.map((i) => ({ name: i.name, value: i.value, unit: i.unit, refMin: i.refMin ?? undefined, refMax: i.refMax ?? undefined })),
+            photos: photosFor(it),
           });
           sum.labs++;
+        } else if (it.kind === 'weight') {
+          await upsert('weights', { id: newId(), petId, date: it.data.date, kg: it.data.kg });
+          sum.weights++;
         } else {
           const f = it.data;
           await saveSchedule({

@@ -20,6 +20,7 @@ export function demoScanResult(todayKey: string): ScanResult {
       { date: ago(2), hospital: '다로동물병원', reason: '피부 가려움', diagnosis: '알레르기성 피부염', treatment: '약용 샴푸, 내복약 7일', cost: 68000, confidence: 'high' },
     ],
     labs: [],
+    weights: [{ date: ago(2), kg: 4.2, confidence: 'high' }],
     followUps: [{ date: addMonthsKey(todayKey, 1), title: '피부 재진', type: 'hospital', confidence: 'medium' }],
     warnings: ['켄넬코프 접종일 일부가 흐려 확인이 필요해요.'],
   };

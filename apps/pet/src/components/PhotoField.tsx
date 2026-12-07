@@ -48,11 +48,9 @@ export function PhotoField({
             <Pressable style={[st.thumb, st.add]} onPress={() => add('library')} accessibilityLabel="앨범에서 선택">
               <Text style={st.addText}>🖼️{'\n'}앨범</Text>
             </Pressable>
-            {Platform.OS !== 'web' && (
-              <Pressable style={[st.thumb, st.add]} onPress={() => add('camera')} accessibilityLabel="사진 촬영">
-                <Text style={st.addText}>📷{'\n'}촬영</Text>
-              </Pressable>
-            )}
+            <Pressable style={[st.thumb, st.add]} onPress={() => add('camera')} accessibilityLabel="사진 촬영">
+              <Text style={st.addText}>📷{'\n'}촬영</Text>
+            </Pressable>
           </>
         )}
       </ScrollView>
