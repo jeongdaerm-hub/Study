@@ -38,10 +38,11 @@
 | 1 | https://supabase.com → Sign in (GitHub 로그인 가능) | **New project** → 이름 `daro`, 지역 **Seoul (ap-northeast-2)**, DB 비밀번호는 자동 생성 그대로 (어디에도 붙여넣지 않음) |
 | 2 | 프로젝트 → **SQL Editor** → New query | `supabase/migrations/202611260001_family_sharing.sql` 내용을 붙여넣고 **Run** |
 | 3 | **Authentication → Sign In / Providers → Email** | Email 켜짐 확인, **Confirm email** 켜짐 |
-| 4 | **Authentication → Emails → Magic Link** 템플릿 | 본문에 `{{ .Token }}` 추가 (예: `인증 코드: {{ .Token }}`) → Save. 이게 있어야 메일에 6자리 코드가 와요 |
-| 5 | **Project Settings → API** (또는 Data API / API Keys) | **Project URL** 과 **anon public**(또는 publishable) 키 복사. ⚠️ `service_role` / `secret` 키는 절대 복사하지 않기 |
-| 6 | GitHub → Settings → Secrets and variables → Actions → **Variables** | `DARO_SUPABASE_URL` = Project URL, `DARO_SUPABASE_ANON_KEY` = anon 키 |
-| 7 | GitHub Actions → **Release** 실행 | 새 버전(OTA)에 서버 주소가 들어감 → 앱 설치 다시 필요 없음 |
+| 4 | **Authentication → Emails → Templates** 의 **Confirm signup** 과 **Magic Link** 둘 다 | 본문에 `인증 코드: {{ .Token }}` 한 줄 추가 → Save. 처음 가입하는 사람은 Confirm signup, 다시 로그인하는 사람은 Magic Link 메일을 받아요 |
+| 5 | **Project Settings → API Keys** | **Publishable key**(`sb_publishable_…`) 또는 Legacy 탭의 **anon public** 키 복사. ⚠️ `secret` / `service_role` 키는 절대 복사하지 않기 |
+| 6 | **Project Settings → Data API** (또는 API) | **Project URL** (`https://xxxx.supabase.co`) 복사 |
+| 7 | GitHub → Settings → Secrets and variables → Actions → **Variables** | `DARO_SUPABASE_URL` = Project URL, `DARO_SUPABASE_ANON_KEY` = 5번 키 |
+| 8 | Claude 에게 "연결했어" | 배포 전 버전을 새로 만들어 줌 → 앱에서 확인 → 승인하면 공식 반영 (앱 재설치 필요 없음) |
 
 > 📮 Supabase 기본 메일은 무료라서 **시간당 보낼 수 있는 메일 수가 적어요**. 코드가 안 오면 잠시 뒤 다시 받거나, 나중에 Authentication → Emails → SMTP 에 개인 메일 서버를 연결하면 늘어나요.
 

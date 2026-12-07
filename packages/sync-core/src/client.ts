@@ -54,7 +54,8 @@ async function call(cfg: SyncConfig, path: string, init: { method: string; body?
       headers: {
         apikey: cfg.anonKey,
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${init.token ?? cfg.anonKey}`,
+        // 로그인한 사용자 토큰이 있을 때만. 새 형식 공개 키(sb_publishable_)는 apikey 헤더로만 보냄
+        ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
         ...init.headers,
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),

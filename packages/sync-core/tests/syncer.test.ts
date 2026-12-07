@@ -17,7 +17,7 @@ function fakeServer() {
     if (offline) throw new TypeError('Network request failed');
     const u = new URL(url);
     const body = init.body ? JSON.parse(init.body) : {};
-    const uid = users.get(init.headers.Authorization.replace('Bearer ', ''));
+    const uid = users.get((init.headers.Authorization ?? '').replace('Bearer ', ''));
     const ok = (j: unknown) => new Response(JSON.stringify(j), { status: 200 });
     const err = (status: number, message: string) => new Response(JSON.stringify({ message }), { status });
     const p = u.pathname;
