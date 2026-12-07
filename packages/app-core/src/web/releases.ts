@@ -63,22 +63,32 @@ export function parsePreviewNotes(x: unknown): PreviewNotes | null {
   };
 }
 
-export async function fetchPreviewNotes(previewUrl: string): Promise<PreviewNotes | null> {
-  try {
-    const res = await fetch(`${previewUrl}release-notes.json?t=${Date.now()}`, { cache: 'no-store' });
-    if (!res.ok) return null;
-    return parsePreviewNotes(await res.json());
-  } catch {
-    return null;
+/** 느린 인터넷에서도 멈추지 않게: 8초 제한, 1번 더 시도. 실패하면 null */
+async function getJson(url: string): Promise<unknown | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const res = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store', signal: ctl.signal });
+      if (res.status === 404) return null;
+      if (res.ok) return await res.json();
+    } catch {
+      // 다음 시도
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  return undefined;
 }
 
+/** null = 없음(아직 안 올라감), undefined = 연결 실패 */
+export async function fetchPreviewNotes(previewUrl: string): Promise<PreviewNotes | null | undefined> {
+  const j = await getJson(`${previewUrl}release-notes.json`);
+  return j === undefined ? undefined : parsePreviewNotes(j);
+}
+
+/** null = 연결 실패 */
 export async function fetchReleaseLog(productionUrl: string): Promise<ReleaseLog | null> {
-  try {
-    const res = await fetch(`${productionUrl}releases.json?t=${Date.now()}`, { cache: 'no-store' });
-    if (!res.ok) return null;
-    return parseReleaseLog(await res.json());
-  } catch {
-    return null;
-  }
+  const j = await getJson(`${productionUrl}releases.json`);
+  return j === undefined ? null : parseReleaseLog(j ?? {});
 }

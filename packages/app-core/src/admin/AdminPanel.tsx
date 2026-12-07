@@ -146,19 +146,35 @@ function PreviewCheck({ onTest }: { onTest: boolean }) {
   const t = useTheme();
   const dialog = useDialog();
   const w = webInfo();
-  const [notes, setNotes] = useState<PreviewNotes | null | undefined>(undefined);
+  // loading → 불러오는 중, failed → 연결 실패(다시 시도), null → 올라온 배포 전 버전 없음
+  const [notes, setNotes] = useState<PreviewNotes | null | 'loading' | 'failed'>('loading');
   const [official, setOfficial] = useState<string | null>(null);
   const [done, setDone] = useState<Record<number, boolean>>({});
-  useEffect(() => {
+  const load = () => {
     if (!isHostedWeb() || !w) return;
-    fetchPreviewNotes(webUrl(w, 'preview')).then(setNotes);
+    setNotes('loading');
+    fetchPreviewNotes(webUrl(w, 'preview')).then((n) => setNotes(n === undefined ? 'failed' : n));
     fetchReleaseLog(webUrl(w, 'production')).then((log) => {
       const cur = log?.releases.find((r) => `r${r.n}` === log.current);
       setOfficial(cur?.build ?? null);
     });
-  }, [w]);
-  if (!isHostedWeb() || notes === undefined) return null;
-  if (!notes) return null;
+  };
+  useEffect(load, [w]);
+  if (!isHostedWeb() || notes === null) return null;
+  if (notes === 'loading' || notes === 'failed') {
+    return (
+      <View style={[s.release, { marginTop: 14, borderColor: '#5B3CC4', padding: 12 }]}>
+        <Text style={{ color: '#5B3CC4', fontWeight: '700' }}>🧪 배포 전 버전</Text>
+        {notes === 'loading' ? (
+          <Text style={[s.hint, { color: t.sub }]}>수정 사항 불러오는 중…</Text>
+        ) : (
+          <Pressable onPress={load} style={{ paddingVertical: 8 }} accessibilityRole="button">
+            <Text style={{ color: t.warn }}>인터넷이 느려 불러오지 못했어요. 눌러서 다시 시도</Text>
+          </Pressable>
+        )}
+      </View>
+    );
+  }
   const confirmed = official === notes.build;
   const checked = notes.tests.filter((_, i) => done[i]).length;
   const allChecked = checked === notes.tests.length;
@@ -217,13 +233,24 @@ function PreviewCheck({ onTest }: { onTest: boolean }) {
 /** 공식 버전 기록 (형상관리): 번호·날짜·변경 내용, 지금 공식 표시 */
 function ReleaseHistory() {
   const t = useTheme();
-  const [log, setLog] = useState<ReleaseLog | null>(null);
+  const [log, setLog] = useState<ReleaseLog | null | 'failed'>(null);
   const [open, setOpen] = useState(false);
   const w = webInfo();
-  useEffect(() => {
-    if (isHostedWeb() && w) fetchReleaseLog(webUrl(w, 'production')).then(setLog);
-  }, [w]);
+  const load = () => {
+    if (!isHostedWeb() || !w) return;
+    setLog(null);
+    fetchReleaseLog(webUrl(w, 'production')).then((l) => setLog(l ?? 'failed'));
+  };
+  useEffect(load, [w]);
   if (!isHostedWeb()) return null;
+  if (log === 'failed') {
+    return (
+      <Pressable onPress={load} style={{ marginTop: 14, paddingVertical: 8 }} accessibilityRole="button">
+        <Text style={[s.key, { color: t.text, fontWeight: '700' }]}>공식 버전 기록</Text>
+        <Text style={{ color: t.warn, marginTop: 4 }}>인터넷이 느려 불러오지 못했어요. 눌러서 다시 시도 (기록은 서버에 그대로 있어요)</Text>
+      </Pressable>
+    );
+  }
   const list = log?.releases ?? [];
   const shown = open ? list : list.slice(0, 3);
   const date = (iso: string) => {
