@@ -221,9 +221,9 @@ function PreviewCheck({ onTest }: { onTest: boolean }) {
           ))}
           {!onTest && <Text style={[s.hint, { color: t.warn }]}>먼저 위의 '🧪 배포 전 버전 확인하기'로 바꿔서 테스트해 주세요.</Text>}
           <Pressable style={[s.btn, { backgroundColor: t.primary, marginTop: 10 }]} onPress={approve} accessibilityRole="button">
-            <Text style={s.btnText}>✅ 이 버전으로 확정하기</Text>
+            <Text style={s.btnText}>🚀 최신본 반영하기 (모든 사용자)</Text>
           </Pressable>
-          <Text style={[s.hint, { color: t.sub, marginTop: 4 }]}>확정하면 이 버전이 다음 공식 버전(r번호)이 되고, 문제가 있으면 언제든 이전 버전으로 되돌릴 수 있어요.</Text>
+          <Text style={[s.hint, { color: t.sub, marginTop: 4 }]}>반영하면 이 버전이 다음 공식 버전(r번호)이 되고, 사용자는 앱을 켜면 바로 업데이트돼요. 문제가 있으면 언제든 이전 버전으로 되돌릴 수 있어요.</Text>
         </>
       )}
     </View>

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { formatDateTime, PrimaryButton, toDateKey } from '@daro/app-core';
+import { formatDateTime, PrimaryButton, toDateKey, SyncNowChip } from '@daro/app-core';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
 import { overallLevel, statusItems, todayTasks } from '../logic/dashboard.ts';
 import { daySummary, recommendedWaterMl } from '../logic/logs.ts';
@@ -65,6 +65,7 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
   return (
     <Screen>
       <PetSwitcher onAdd={() => setPetForm('new')} />
+      <SyncNowChip />
 
       {/* 프로필 */}
       <Card>

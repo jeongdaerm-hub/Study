@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../ui/theme.tsx';
 import { useDialog } from '../ui/Dialog.tsx';
-import { useFamily } from './FamilySync.tsx';
+import { useFamily, useFamilyOptional } from './FamilySync.tsx';
 
 /**
  * 설정 화면의 '가족 공유' 영역 (이메일 없이 초대 코드 방식)
@@ -237,3 +237,28 @@ const s = StyleSheet.create({
   invite: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 12, padding: 12, alignItems: 'center', gap: 4 },
   code: { fontSize: 28, fontWeight: '800', letterSpacing: 4, fontVariant: ['tabular-nums'] },
 });
+
+/** 어느 화면에나 둘 수 있는 작은 [🔄 지금 동기화] (가족에 들어가 있을 때만 보임) */
+export function SyncNowChip() {
+  const t = useTheme();
+  const f = useFamilyOptional();
+  const [busy, setBusy] = useState(false);
+  if (!f?.status.family) return null;
+  const st = f.status;
+  const label = busy || st.syncing ? '주고받는 중…' : st.error ? '⚠️ 동기화 실패 · 다시' : `🔄 지금 동기화${st.lastSyncedAt ? ` · ${when(st.lastSyncedAt)}` : ''}`;
+  return (
+    <Pressable
+      onPress={async () => {
+        if (busy) return;
+        setBusy(true);
+        await f.syncNow().catch(() => undefined);
+        setBusy(false);
+      }}
+      style={{ alignSelf: 'flex-end', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: st.error ? t.danger : t.line, backgroundColor: '#fff', marginBottom: 8 }}
+      accessibilityRole="button"
+      accessibilityLabel="가족 기록 지금 동기화"
+    >
+      <Text style={{ color: st.error ? t.danger : t.sub, fontSize: 12 }}>{label}</Text>
+    </Pressable>
+  );
+}

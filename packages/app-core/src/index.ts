@@ -48,7 +48,7 @@ export { WebShell } from './shell/WebShell.tsx';
 
 // family (가족 공유: 같은 기록 함께 보기)
 export { FamilySyncProvider, useFamily, useFamilyOptional, type FamilySource } from './family/FamilySync.tsx';
-export { FamilyPanel } from './family/FamilyPanel.tsx';
+export { FamilyPanel, SyncNowChip } from './family/FamilyPanel.tsx';
 
 // admin (나만 보는 관리자 영역)
 export { AppInfoAndAdmin } from './admin/AdminPanel.tsx';
