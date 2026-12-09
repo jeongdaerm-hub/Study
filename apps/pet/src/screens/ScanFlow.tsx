@@ -48,6 +48,8 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
   const [syncHistory, setSyncHistory] = useState(true);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<string>('');
+  /** 고른 사진을 준비(축소·위치정보 제거) 중인 장수 — 0 이면 없음 */
+  const [preparing, setPreparing] = useState(0);
   const ctl = useRef<AbortController | null>(null);
   const insets = useSafeAreaInsets();
   const today = toDateKey(new Date());
@@ -63,11 +65,14 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
   const max = engine?.maxImages ?? 3;
 
   const add = async (source: 'library' | 'camera') => {
+    if (preparing) return; // 준비 중에는 추가 안 받음
     try {
-      const picked = await pickImagesForUpload(source, max - images.length);
+      const picked = await pickImagesForUpload(source, max - images.length, { onPicked: setPreparing });
       if (picked.length) setImages((p) => [...p, ...picked].slice(0, max));
     } catch (e) {
       await notify('사진', e instanceof Error ? e.message : '사진을 불러오지 못했어요.');
+    } finally {
+      setPreparing(0);
     }
   };
 
@@ -202,23 +207,31 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
                       </Pressable>
                     </View>
                   ))}
-                  {images.length < max && (
+                  {Array.from({ length: preparing }, (_, i) => (
+                    <PreparingTile key={`preparing-${i}`} />
+                  ))}
+                  {!preparing && images.length < max && (
                     <>
                       <AddTile icon="📷" label="촬영" onPress={() => add('camera')} />
                       <AddTile icon="🖼️" label="앨범" onPress={() => add('library')} />
                     </>
                   )}
                 </ScrollView>
+                {preparing > 0 && (
+                  <Text style={[s.hint, { color: color.primary }]} accessibilityLiveRegion="polite">
+                    사진 {preparing}장을 불러오는 중이에요… 잠시만 기다려 주세요
+                  </Text>
+                )}
                 <Text style={s.hint}>팁: 밝은 곳에서 한 페이지가 화면에 꽉 차게, 글자가 흔들리지 않게 찍어 주세요.</Text>
 
                 <View style={{ height: 20 }} />
                 <PrimaryButton
                   label={engine?.kind === 'demo' && !images.length ? '예시 결과로 체험하기' : '분석 시작'}
                   onPress={analyze}
-                  disabled={!engine}
+                  disabled={!engine || preparing > 0}
                 />
                 {images.length > 0 && (
-                  <Pressable onPress={savePhotosOnly} disabled={saving} style={{ padding: 14, alignItems: 'center' }} accessibilityRole="button">
+                  <Pressable onPress={savePhotosOnly} disabled={saving || preparing > 0} style={{ padding: 14, alignItems: 'center' }} accessibilityRole="button">
                     <Text style={{ color: color.primary, fontWeight: '700' }}>분석 없이 사진만 기록으로 저장</Text>
                     <Text style={s.hint}>검진 결과지를 보관만 할 때 (검사 탭에 저장)</Text>
                   </Pressable>
@@ -328,6 +341,19 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
         <DialogHost />
       </View>
     </Modal>
+  );
+}
+
+/** 고른 사진을 준비하는 동안 사진 자리에 보이는 로딩 칸 */
+export function PreparingTile() {
+  return (
+    <View
+      style={{ width: 96, height: 128, borderRadius: 10, backgroundColor: '#F0F0F3', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+      accessibilityLabel="사진 불러오는 중"
+    >
+      <ActivityIndicator color={color.primary} />
+      <Text style={{ color: color.sub, fontSize: 12 }}>불러오는 중</Text>
+    </View>
   );
 }
 

@@ -24,6 +24,7 @@ function useDelete(collection: 'visits' | 'labs', id: string | undefined, onClos
 
 /* ───────── 진료 ───────── */
 export function VisitEditor({ petId, initial, onClose }: { petId: string; initial?: VisitRecord; onClose: () => void }) {
+  const [photosLoading, setPhotosLoading] = useState(false);
   const { upsert } = useAppData();
   const { notify } = useDialog();
   const [date, setDate] = useState(initial ? dateFromKey(initial.date) : new Date());
@@ -55,7 +56,7 @@ export function VisitEditor({ petId, initial, onClose }: { petId: string; initia
   };
 
   return (
-    <FormModal title={initial ? '진료 기록 수정' : '진료 기록'} onClose={onClose} onSave={save} onDelete={del}>
+    <FormModal photosLoading={photosLoading} title={initial ? '진료 기록 수정' : '진료 기록'} onClose={onClose} onSave={save} onDelete={del}>
       <Label>진료일</Label>
       <DateTimeField value={date} onChange={setDate} modes={['date']} maximumDate={new Date()} />
       <Field label="병원" value={hospital} onChangeText={setHospital} placeholder="예) 다로동물병원" maxLength={LIMITS.short} />
@@ -63,7 +64,7 @@ export function VisitEditor({ petId, initial, onClose }: { petId: string; initia
       <Field label="진단" value={diagnosis} onChangeText={setDiagnosis} placeholder="예) 외이염" multiline maxLength={LIMITS.text} />
       <Field label="처치·처방" value={treatment} onChangeText={setTreatment} placeholder="예) 귀 세정, 연고 7일" multiline maxLength={LIMITS.text} />
       <Field label="진료비 (원)" value={cost} onChangeText={setCost} keyboardType="number-pad" placeholder="예) 45000" maxLength={11} />
-      <PhotoField label="영수증·처방전 사진" photos={photos} onChange={setPhotos} />
+      <PhotoField label="영수증·처방전 사진" photos={photos} onChange={setPhotos} onLoadingChange={setPhotosLoading} />
     </FormModal>
   );
 }
@@ -85,6 +86,7 @@ const toRow = (i: LabResult['items'][number]): Row => ({
 });
 
 export function LabEditor({ petId, initial, onClose }: { petId: string; initial?: LabResult; onClose: () => void }) {
+  const [photosLoading, setPhotosLoading] = useState(false);
   const { upsert } = useAppData();
   const { notify } = useDialog();
   const [date, setDate] = useState(initial ? dateFromKey(initial.date) : new Date());
@@ -121,7 +123,7 @@ export function LabEditor({ petId, initial, onClose }: { petId: string; initial?
 
   const used = new Set(rows.map((r) => r.name));
   return (
-    <FormModal title={initial ? '검사 결과 수정' : '검사 결과'} onClose={onClose} onSave={save} onDelete={del}>
+    <FormModal photosLoading={photosLoading} title={initial ? '검사 결과 수정' : '검사 결과'} onClose={onClose} onSave={save} onDelete={del}>
       <Label>검사일</Label>
       <DateTimeField value={date} onChange={setDate} modes={['date']} maximumDate={new Date()} />
       <Field label="검사명" value={title} onChangeText={setTitle} maxLength={LIMITS.short} />
@@ -154,7 +156,7 @@ export function LabEditor({ petId, initial, onClose }: { petId: string; initial?
         <Text style={{ color: color.primary, fontWeight: '700' }}>＋ 직접 항목 추가</Text>
       </Pressable>
       <Field label="메모" value={memo} onChangeText={setMemo} multiline maxLength={LIMITS.text} placeholder="예) 1개월 후 재검" />
-      <PhotoField label="검사지·검진 결과지 사진" photos={photos} onChange={setPhotos} />
+      <PhotoField label="검사지·검진 결과지 사진" photos={photos} onChange={setPhotos} onLoadingChange={setPhotosLoading} />
     </FormModal>
   );
 }

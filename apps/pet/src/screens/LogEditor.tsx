@@ -24,6 +24,7 @@ export function LogEditor({
   initial?: DailyLog;
   onClose: () => void;
 }) {
+  const [photosLoading, setPhotosLoading] = useState(false);
   const { upsert, remove } = useAppData();
   const { notify, confirm } = useDialog();
   const now = new Date();
@@ -82,7 +83,7 @@ export function LogEditor({
     : undefined;
 
   return (
-    <FormModal title={initial ? '기록 수정' : `${LOG_LABEL[kind]} 기록`} onClose={onClose} onSave={save} onDelete={del}>
+    <FormModal photosLoading={photosLoading} title={initial ? '기록 수정' : `${LOG_LABEL[kind]} 기록`} onClose={onClose} onSave={save} onDelete={del}>
       <Label>종류</Label>
       <SelectChips
         value={kind}
@@ -112,7 +113,7 @@ export function LogEditor({
         </>
       )}
       <Field label={kind === 'note' ? '메모 (일기)' : '메모 (선택)'} value={memo} onChangeText={setMemo} multiline maxLength={LIMITS.text} placeholder="특이사항을 적어 주세요" />
-      <PhotoField photos={photos} onChange={setPhotos} />
+      <PhotoField photos={photos} onChange={setPhotos} onLoadingChange={setPhotosLoading} />
     </FormModal>
   );
 }

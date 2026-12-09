@@ -10,6 +10,11 @@ const MAX_EDGE = 1280; // 긴 변 최대 픽셀 (용량 절감)
 export interface PickPhotoMessages {
   cameraDenied?: string;
   libraryDenied?: string;
+  /**
+   * 사진을 고른 직후(축소·위치정보 제거 처리 전) 호출 — 고른 장수
+   * 처리에 몇 초 걸릴 수 있어 화면에 '사진 준비 중' 표시를 띄우는 데 사용
+   */
+  onPicked?: (count: number) => void;
 }
 
 const isWeb = Platform.OS === 'web';
@@ -136,7 +141,9 @@ async function launch(
     source === 'camera'
       ? await ImagePicker.launchCameraAsync(isWeb ? { ...options, cameraType: ImagePicker.CameraType.back } : options)
       : await ImagePicker.launchImageLibraryAsync(options);
-  return result.canceled ? null : result;
+  if (result.canceled || !result.assets?.length) return null;
+  msg.onPicked?.(Math.min(result.assets.length, remain));
+  return result;
 }
 
 /** 앱 전용 사진 폴더 안의 파일만 삭제 (경로 조작 방지) */
