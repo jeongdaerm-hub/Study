@@ -20,6 +20,40 @@ const TAPS_TO_UNLOCK = 7;
  *  - 관리자: 버전을 7번 누르고 코드 입력 → 맨 아래 '나(관리자)' 영역이 나타남
  *    → [배포 전 버전 확인하기] 로 앱 재설치 없이 테스트 버전을 받아 바로 확인
  */
+
+/** 바깥(폰 브라우저/GitHub 앱)으로 주소 열기: 앱 기능 → 새 창 → 페이지 이동 순서로 시도 */
+async function openOutside(url: string): Promise<boolean> {
+  if (hasNativeBridge()) {
+    try {
+      await callNative('open.external', { url });
+      return true;
+    } catch {
+      // 옛날 껍데기 앱이거나 응답 없음 → 아래 방법으로
+    }
+    // 껍데기 앱은 우리 앱 밖 주소로 이동하려 하면 폰 브라우저로 넘겨 줘요
+    const loc = (globalThis as { location?: { assign?: (u: string) => void } }).location;
+    if (loc?.assign) {
+      loc.assign(url);
+      return true;
+    }
+    return false;
+  }
+  const w = globalThis as { open?: (u: string, target?: string) => unknown };
+  if (typeof w.open === 'function') {
+    try {
+      if (w.open(url, '_blank')) return true;
+    } catch {
+      // 팝업 차단 → 아래 방법으로
+    }
+  }
+  try {
+    await Linking.openURL(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function AppInfoAndAdmin() {
   const t = useTheme();
   const dialog = useDialog();
@@ -189,12 +223,11 @@ function PreviewCheck({ onTest }: { onTest: boolean }) {
       if (!go) return;
     }
     await dialog.notify('GitHub 에서 마지막 한 번', "열리는 페이지에서 'Review deployments' → production 체크 → 'Approve and deploy' 를 누르면 공식 버전으로 확정돼요. 몇 분 뒤 모든 사용자에게 '업데이트 중 N%'로 적용돼요.");
-    try {
-      if (hasNativeBridge()) await callNative('open.external', { url: notes.approveUrl });
-      else await Linking.openURL(notes.approveUrl);
-    } catch {
-      await dialog.notify('열기 실패', notes.approveUrl);
-    }
+    if (await openOutside(notes.approveUrl)) return;
+    await dialog.notify(
+      '직접 열어 주세요',
+      `자동으로 못 열었어요. 폰의 GitHub 앱이나 브라우저에서 아래 주소를 열어 주세요.\n\n${notes.approveUrl}\n\n또는 GitHub → Study → Actions → Web Deploy → 맨 위 실행 → Review deployments → Approve`,
+    );
   };
 
   return (
