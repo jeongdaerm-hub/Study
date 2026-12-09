@@ -50,11 +50,15 @@ export interface CloudScan {
   token: () => Promise<string | null>;
 }
 
-function apiEngine(endpoint: string, auth?: { anonKey: string; token: () => Promise<string | null> }): ScanEngine {
+const PRIVACY_DEFAULT = '사진은 분석에만 쓰이고 서버에 저장되지 않아요.';
+/** Google Gemini 무료 등급: Google 이 입력을 서비스 개선에 쓸 수 있음 → 사용자에게 알림 */
+const PRIVACY_GEMINI = '사진은 분석에만 쓰이고 우리 서버에 저장되지 않아요. 무료 AI(Google Gemini)로 분석해서 Google 이 서비스 개선에 사진 내용을 쓸 수 있어요.';
+
+function apiEngine(endpoint: string, auth?: { anonKey: string; token: () => Promise<string | null> }, privacy = PRIVACY_DEFAULT): ScanEngine {
   return {
     kind: 'api',
     label: 'AI 분석',
-    privacy: '사진은 분석에만 쓰이고 서버에 저장되지 않아요.',
+    privacy,
     maxImages: 3,
     run: async (images, todayKey, signal) => {
       let headers: Record<string, string> | undefined;
@@ -152,17 +156,18 @@ function demoEngine(): ScanEngine {
   };
 }
 
-/** 서버에 scan 함수가 있고 AI 키가 등록됐는지 (4초 안에 확인, 실패하면 없음으로) */
-async function cloudReady(c: CloudScan): Promise<boolean> {
+/** 서버에 scan 함수가 있고 AI 키가 등록됐는지 (4초 안에 확인, 실패하면 없음으로). 준비됐으면 엔진 이름 */
+async function cloudReady(c: CloudScan): Promise<string | null> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 4000);
   try {
     const res = await fetch(`${c.url}/functions/v1/scan/health`, { headers: { apikey: c.anonKey }, signal: ctl.signal });
-    if (!res.ok) return false;
-    const j = (await res.json()) as { ok?: boolean; ready?: boolean };
-    return j.ok === true && j.ready === true;
+    if (!res.ok) return null;
+    const j = (await res.json()) as { ok?: boolean; ready?: boolean; engine?: unknown };
+    if (j.ok !== true || j.ready !== true) return null;
+    return typeof j.engine === 'string' ? j.engine : 'claude';
   } catch {
-    return false;
+    return null;
   } finally {
     clearTimeout(t);
   }
@@ -170,6 +175,9 @@ async function cloudReady(c: CloudScan): Promise<boolean> {
 
 export async function detectEngine(cloud?: CloudScan | null): Promise<ScanEngine> {
   if (API_URL) return apiEngine(`${API_URL}/v1/scan`);
-  if (cloud && (await cloudReady(cloud))) return apiEngine(`${cloud.url}/functions/v1/scan`, cloud);
+  if (cloud) {
+    const engine = await cloudReady(cloud);
+    if (engine) return apiEngine(`${cloud.url}/functions/v1/scan`, cloud, engine === 'gemini' ? PRIVACY_GEMINI : PRIVACY_DEFAULT);
+  }
   return (await previewEngine()) ?? demoEngine();
 }

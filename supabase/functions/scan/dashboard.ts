@@ -3,6 +3,7 @@
 import { z } from 'npm:zod@4.6.7';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.6.0';
 import { betaZodOutputFormat } from 'npm:@anthropic-ai/sdk@1.6.0/helpers/beta/zod';
+import { GoogleGenAI, ApiError, FinishReason } from 'npm:@google/genai@3.8.0';
 
 // ───── packages/health-scan/src/types.ts ─────
 /**
@@ -541,6 +542,84 @@ export function claudeExtractor(client: Anthropic, model = DEFAULT_MODEL): Extra
   };
 }
 
+// ───── services/scan-api/src/gemini.ts ─────
+
+
+
+
+
+/**
+ * Google Gemini 로 사진 판독 (무료 등급으로 쓸 수 있는 엔진)
+ * - Claude 엔진과 같은 지시문·같은 결과 모양(JSON 스키마)을 사용
+ * - 받은 결과는 handler 에서 sanitizeScan 으로 다시 검증 (AI 출력은 믿지 않음)
+ * - 무료 등급은 Google 이 서비스 개선에 입력을 쓸 수 있음 → 앱 안내 문구에 표시
+ */
+export const GEMINI_DEFAULT_MODEL = 'gemini-3.8-flash';
+
+/** Gemini 가 받는 JSON 스키마 ($schema 같은 메타 키는 빼고 보냄) */
+export function scanJsonSchema(): Record<string, unknown> {
+  const { $schema: _drop, ...schema } = z.toJSONSchema(ScanSchema) as Record<string, unknown>;
+  return schema;
+}
+
+const REFUSED = new Set<string>([
+  FinishReason.SAFETY,
+  FinishReason.PROHIBITED_CONTENT,
+  FinishReason.BLOCKLIST,
+  FinishReason.SPII,
+  FinishReason.RECITATION,
+  FinishReason.IMAGE_SAFETY,
+  FinishReason.IMAGE_PROHIBITED_CONTENT,
+]);
+
+export function geminiExtractor(client: GoogleGenAI, model = GEMINI_DEFAULT_MODEL): Extractor {
+  const schema = scanJsonSchema();
+  return async (images, { todayKey, signal }) => {
+    let res;
+    try {
+      res = await client.models.generateContent({
+        model,
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              ...images.map((img) => ({ inlineData: { mimeType: img.mediaType, data: img.data } })),
+              { text: '첨부한 반려동물 건강 서류 사진을 규칙에 따라 기록으로 변환해 주세요.' },
+            ],
+          },
+        ],
+        config: {
+          systemInstruction: scanInstructions(todayKey),
+          responseMimeType: 'application/json',
+          responseJsonSchema: schema,
+          maxOutputTokens: 16000,
+          abortSignal: signal,
+          httpOptions: { timeout: 120_000 },
+        },
+      });
+    } catch (e) {
+      if (e instanceof ApiError) throw new ScanError(e.status === 429 || e.status === 503 ? 'upstream_busy' : 'upstream_error');
+      throw e;
+    }
+    if (res.promptFeedback?.blockReason) throw new ScanError('refused');
+    const reason = res.candidates?.[0]?.finishReason;
+    if (reason && REFUSED.has(reason)) throw new ScanError('refused');
+    if (reason === FinishReason.MAX_TOKENS) throw new ScanError('too_long');
+    const text = (res.text ?? '').trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+    if (!text) throw new ScanError('unreadable');
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      throw new ScanError('unreadable');
+    }
+  };
+}
+
+/** API 키 → Gemini 판독기 (호출하는 쪽이 SDK 를 직접 가져오지 않아도 되게) */
+export function geminiExtractorFromKey(apiKey: string, model = GEMINI_DEFAULT_MODEL): Extractor {
+  return geminiExtractor(new GoogleGenAI({ apiKey }), model);
+}
+
 // ───── services/scan-api/src/handler.ts ─────
 /**
  * 사진 인식 API (웹 표준 Request/Response → Node·Cloudflare Workers 공용)
@@ -724,7 +803,7 @@ function json(status: number, body: unknown, extra: Record<string, string> = {})
  *   POST /functions/v1/scan         → services/scan-api 와 같은 요청·응답
  *
  * 보안
- *  - Anthropic API 키는 Supabase 함수 비밀값(ANTHROPIC_API_KEY)에만. 앱·저장소에 없음
+ *  - AI 키는 Supabase 함수 비밀값(ANTHROPIC_API_KEY / GEMINI_API_KEY)에만. 앱·저장소에 없음
  *  - 앱 로그인(익명 포함) 토큰을 Supabase 인증 서버에 확인한 사용자만 사용 가능
  *  - 사용자 ID 기준 분당·일간 요청 제한 + IP 기준 제한 (인스턴스 메모리 기준)
  *  - 허용된 웹 출처(GitHub Pages)만 브라우저 호출 허용
@@ -734,10 +813,13 @@ function json(status: number, body: unknown, extra: Record<string, string> = {})
 
 
 
+
 const env = (k: string) => Deno.env.get(k) ?? '';
 const int = (v: string, d: number) => (/^\d+$/.test(v) ? Number(v) : d);
 
 const KEY = env('ANTHROPIC_API_KEY');
+const GEMINI_KEY = env('GEMINI_API_KEY');
+const ENGINE = KEY ? 'claude' : GEMINI_KEY ? 'gemini' : 'none';
 const SUPABASE_URL = env('SUPABASE_URL').replace(/\/$/, '');
 
 const ORIGINS = (env('ALLOWED_ORIGINS') || 'https://jeongdaerm-hub.github.io')
@@ -746,14 +828,17 @@ const ORIGINS = (env('ALLOWED_ORIGINS') || 'https://jeongdaerm-hub.github.io')
   .filter(Boolean);
 
 const handle = createHandler({
-  extractor: KEY
-    ? claudeExtractor(new Anthropic({ apiKey: KEY }), env('SCAN_MODEL') || DEFAULT_MODEL)
-    : () => Promise.reject(new ScanError('upstream_error')),
+  extractor:
+    ENGINE === 'claude'
+      ? claudeExtractor(new Anthropic({ apiKey: KEY }), env('SCAN_MODEL') || DEFAULT_MODEL)
+      : ENGINE === 'gemini'
+        ? geminiExtractorFromKey(GEMINI_KEY, env('SCAN_MODEL') || GEMINI_DEFAULT_MODEL)
+        : () => Promise.reject(new ScanError('upstream_error')),
   allowedOrigins: ORIGINS,
   allowHeaders: ['Authorization', 'apikey', 'x-client-info'],
   perMinute: int(env('RATE_PER_MINUTE'), 5),
   perDay: int(env('RATE_PER_DAY'), 30),
-  health: () => ({ ready: !!KEY }),
+  health: () => ({ ready: ENGINE !== 'none', engine: ENGINE }),
   log: (e) => console.info(JSON.stringify(e)),
 });
 

@@ -12,6 +12,7 @@ FILES=(
   supabase/functions/scan/index.ts
   supabase/functions/scan/deno.json
   services/scan-api/src/extract.ts
+  services/scan-api/src/gemini.ts
   services/scan-api/src/handler.ts
   services/scan-api/src/rateLimit.ts
   services/scan-api/src/schema.ts

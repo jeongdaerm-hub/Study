@@ -5,7 +5,7 @@
  *   POST /functions/v1/scan         → services/scan-api 와 같은 요청·응답
  *
  * 보안
- *  - Anthropic API 키는 Supabase 함수 비밀값(ANTHROPIC_API_KEY)에만. 앱·저장소에 없음
+ *  - AI 키는 Supabase 함수 비밀값(ANTHROPIC_API_KEY / GEMINI_API_KEY)에만. 앱·저장소에 없음
  *  - 앱 로그인(익명 포함) 토큰을 Supabase 인증 서버에 확인한 사용자만 사용 가능
  *  - 사용자 ID 기준 분당·일간 요청 제한 + IP 기준 제한 (인스턴스 메모리 기준)
  *  - 허용된 웹 출처(GitHub Pages)만 브라우저 호출 허용
@@ -14,12 +14,15 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { claudeExtractor, DEFAULT_MODEL, ScanError } from '../../../services/scan-api/src/extract.ts';
+import { GEMINI_DEFAULT_MODEL, geminiExtractorFromKey } from '../../../services/scan-api/src/gemini.ts';
 import { createHandler } from '../../../services/scan-api/src/handler.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
 const int = (v: string, d: number) => (/^\d+$/.test(v) ? Number(v) : d);
 
 const KEY = env('ANTHROPIC_API_KEY');
+const GEMINI_KEY = env('GEMINI_API_KEY');
+const ENGINE = KEY ? 'claude' : GEMINI_KEY ? 'gemini' : 'none';
 const SUPABASE_URL = env('SUPABASE_URL').replace(/\/$/, '');
 
 const ORIGINS = (env('ALLOWED_ORIGINS') || 'https://jeongdaerm-hub.github.io')
@@ -28,14 +31,17 @@ const ORIGINS = (env('ALLOWED_ORIGINS') || 'https://jeongdaerm-hub.github.io')
   .filter(Boolean);
 
 const handle = createHandler({
-  extractor: KEY
-    ? claudeExtractor(new Anthropic({ apiKey: KEY }), env('SCAN_MODEL') || DEFAULT_MODEL)
-    : () => Promise.reject(new ScanError('upstream_error')),
+  extractor:
+    ENGINE === 'claude'
+      ? claudeExtractor(new Anthropic({ apiKey: KEY }), env('SCAN_MODEL') || DEFAULT_MODEL)
+      : ENGINE === 'gemini'
+        ? geminiExtractorFromKey(GEMINI_KEY, env('SCAN_MODEL') || GEMINI_DEFAULT_MODEL)
+        : () => Promise.reject(new ScanError('upstream_error')),
   allowedOrigins: ORIGINS,
   allowHeaders: ['Authorization', 'apikey', 'x-client-info'],
   perMinute: int(env('RATE_PER_MINUTE'), 5),
   perDay: int(env('RATE_PER_DAY'), 30),
-  health: () => ({ ready: !!KEY }),
+  health: () => ({ ready: ENGINE !== 'none', engine: ENGINE }),
   log: (e) => console.info(JSON.stringify(e)),
 });
 

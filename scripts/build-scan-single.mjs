@@ -11,6 +11,7 @@ const order = [
   'services/scan-api/src/schema.ts',
   'services/scan-api/src/rateLimit.ts',
   'services/scan-api/src/extract.ts',
+  'services/scan-api/src/gemini.ts',
   'services/scan-api/src/handler.ts',
   'supabase/functions/scan/index.ts',
 ];
@@ -18,6 +19,7 @@ const NPM = {
   '@anthropic-ai/sdk': 'npm:@anthropic-ai/sdk@1.6.0',
   '@anthropic-ai/sdk/helpers/beta/zod': 'npm:@anthropic-ai/sdk@1.6.0/helpers/beta/zod',
   zod: 'npm:zod@4.6.7',
+  '@google/genai': 'npm:@google/genai@3.8.0',
 };
 const external = new Map();
 const IMPORT = /^import\s+(type\s+)?([\s\S]*?)\s+from\s+'([^']+)';\s*$/gm;
