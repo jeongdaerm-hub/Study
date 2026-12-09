@@ -9,6 +9,7 @@ import { PetSwitcher } from '../components/PetSwitcher.tsx';
 import { Check } from './HomeScreen.tsx';
 import { ScheduleEditor } from './ScheduleEditor.tsx';
 import { color } from '../theme.ts';
+import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
 
 type Filter = 'todo' | 'done';
 
@@ -17,6 +18,7 @@ export function ScheduleScreen({ onAddPet }: { onAddPet: () => void }) {
   const pet = useCurrentPet();
   const [filter, setFilter] = useState<Filter>('todo');
   const [editing, setEditing] = useState<Schedule | 'new' | null>(null);
+  const quickDelete = useQuickDelete();
   if (!pet) return null;
 
   const mine = db.schedules.filter((x) => x.petId === pet.id);
@@ -43,6 +45,7 @@ export function ScheduleScreen({ onAddPet }: { onAddPet: () => void }) {
           { value: 'done', label: `완료 ${mine.filter((x) => x.done).length}` },
         ]}
       />
+      {list.length > 0 && <Text style={[s.hint, { marginTop: 0, marginBottom: 6 }]}>💡 눌러서 수정 · 꾹 눌러서 삭제</Text>}
       {list.length === 0 && (
         <Card>
           <EmptyState icon="🔔" text={filter === 'todo' ? '예정된 일정이 없어요.\n투약·접종·병원 방문을 등록하면 알림으로 알려드려요.' : '완료한 일정이 없어요.'} />
@@ -66,7 +69,13 @@ export function ScheduleScreen({ onAddPet }: { onAddPet: () => void }) {
                 >
                   <Check on={x.done} />
                 </Pressable>
-                <Pressable style={{ flex: 1 }} onPress={() => setEditing(x)} accessibilityRole="button" accessibilityLabel={`${x.title} 수정`}>
+                <Pressable
+                  style={[{ flex: 1 }, noSelect]}
+                  onPress={() => setEditing(x)}
+                  {...longPressDelete(() => void quickDelete('schedules', x.id, '일정', `'${x.title}' 일정과 알림을 삭제할까요?`))}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${x.title} 수정`}
+                >
                   <Text style={[s.title, x.done && { textDecorationLine: 'line-through', color: color.sub }]}>
                     {SCHEDULE_EMOJI[x.type]} {x.title}
                   </Text>

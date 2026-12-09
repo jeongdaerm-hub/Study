@@ -13,6 +13,7 @@ import { PetAvatar, PetSwitcher } from '../components/PetSwitcher.tsx';
 import { PetForm } from './PetForm.tsx';
 import { LogEditor } from './LogEditor.tsx';
 import { color } from '../theme.ts';
+import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
 
 const QUICK: LogKind[] = ['meal', 'water', 'poop', 'vomit'];
 
@@ -21,6 +22,7 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
   const pet = useCurrentPet();
   const [petForm, setPetForm] = useState<'new' | 'edit' | null>(null);
   const [quick, setQuick] = useState<LogKind | null>(null);
+  const quickDelete = useQuickDelete();
   const now = new Date();
   const today = toDateKey(now);
 
@@ -113,8 +115,9 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
             return (
               <Pressable
                 key={t.id}
-                style={s.rowItem}
+                style={[s.rowItem, noSelect]}
                 onPress={() => toggleScheduleDone(t.id)}
+                {...longPressDelete(() => void quickDelete('schedules', t.id, '일정', `'${t.title}' 일정과 알림을 삭제할까요?`))}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: t.done }}
                 accessibilityLabel={`${t.title} 완료 표시`}

@@ -32,6 +32,16 @@ test('normalizeVaccineName', () => {
   assert.equal(normalizeVaccineName('Rabies'), '광견병');
   assert.equal(normalizeVaccineName('켄넬코프(KC)'), '켄넬코프');
   assert.equal(normalizeVaccineName('심장사상충 검사'), '심장사상충 검사');
+  // 동물병원 수첩의 예방(구충) 기록
+  assert.equal(normalizeVaccineName('심장사상충 예방약'), '심장사상충 예방');
+  assert.equal(normalizeVaccineName('하트가드 플러스'), '심장사상충 예방');
+  assert.equal(normalizeVaccineName('레볼루션'), '심장사상충 예방');
+  assert.equal(normalizeVaccineName('넥스가드 스펙트라'), '심장사상충 예방');
+  assert.equal(normalizeVaccineName('넥스가드'), '외부기생충 예방');
+  assert.equal(normalizeVaccineName('외부 구충'), '외부기생충 예방');
+  assert.equal(normalizeVaccineName('진드기 예방'), '외부기생충 예방');
+  assert.equal(normalizeVaccineName('내부 구충제'), '내부 구충');
+  assert.equal(normalizeVaccineName('드론탈'), '내부 구충');
 });
 
 test('addMonthsKey: 말일 보정', () => {

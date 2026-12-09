@@ -18,6 +18,11 @@ const DEFS: VaccineDef[] = [
   { name: '켄넬코프', match: /kennel|켄넬|기관지염|bordetella/i, intervalMonths: 12 },
   { name: '인플루엔자', match: /influenza|인플루엔자|신종플루/i, intervalMonths: 12 },
   { name: '백혈병(FeLV)', match: /felv|백혈병/i, intervalMonths: 12 },
+  // 동물병원 수첩의 '예방(구충)' 기록 — 접종과 같은 '예방 기록'으로 관리
+  // 순서 중요: 외부기생충 → 심장사상충 → 내부 구충 ('외부 구충'이 내부 구충으로 잡히지 않게)
+  { name: '외부기생충 예방', match: /외부\s*(기생충|구충)|진드기|벼룩|flea|tick|프론트라인|frontline|넥스가드(?!\s*스펙트라)|nexgard(?!\s*spectra)|브라벡토|bravecto|심파리카|simparica/i, intervalMonths: 1 },
+  { name: '심장사상충 예방', match: /심장사상충\s*(예방|약|투약|투여)|하트가드|heartgard|레볼루션|revolution|애드보킷|advocate|넥스가드\s*스펙트라|nexgard\s*spectra|밀베마이신|milbemycin/i, intervalMonths: 1 },
+  { name: '내부 구충', match: /구충|deworm|드론탈|drontal|파나쿠어|panacur|프라지콴텔|praziquantel/i, intervalMonths: 3 },
 ];
 
 export function normalizeVaccineName(raw: string): string {

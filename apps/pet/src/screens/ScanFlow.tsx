@@ -27,7 +27,7 @@ import { color } from '../theme.ts';
 
 type Step = 'pick' | 'analyzing' | 'review' | 'done';
 
-const KIND_LABEL: Record<ImportItem['kind'], string> = { vaccine: '💉 예방접종', visit: '🏥 진료', lab: '🧪 검사 수치', weight: '⚖️ 몸무게', followUp: '🔔 다음 일정' };
+const KIND_LABEL: Record<ImportItem['kind'], string> = { vaccine: '💉 예방접종·구충', visit: '🏥 진료', lab: '🧪 검사 수치', weight: '⚖️ 몸무게', followUp: '🔔 다음 일정' };
 const KIND_ORDER: ImportItem['kind'][] = ['vaccine', 'visit', 'lab', 'weight', 'followUp'];
 const FOLLOW_LABEL = { vaccine: '접종', medicine: '투약', hospital: '병원 방문', etc: '기타' } as const;
 
@@ -132,10 +132,17 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
     try {
       const photoUris = await Promise.all(images.map((i) => photoForRecord(i.uri)));
       const sum = await importScan(pet.id, items, { syncHistory, photoUris });
+      // 어느 화면(탭)에 저장됐는지 함께 안내
       setResult(
-        [sum.vaccines && `예방접종 ${sum.vaccines}건`, sum.visits && `진료 ${sum.visits}건`, sum.labs && `검사 ${sum.labs}건`, sum.weights && `몸무게 ${sum.weights}건`, sum.schedules && `일정 ${sum.schedules}건`]
+        [
+          sum.vaccines && `🩺 건강수첩 › 예방접종·구충  ${sum.vaccines}건`,
+          sum.visits && `🩺 건강수첩 › 진료  ${sum.visits}건`,
+          sum.labs && `🩺 건강수첩 › 검사 수치  ${sum.labs}건`,
+          sum.weights && `⚖️ 체중  ${sum.weights}건`,
+          sum.schedules && `🔔 일정 (알림)  ${sum.schedules}건`,
+        ]
           .filter(Boolean)
-          .join(' · '),
+          .join('\n'),
       );
       setStep('done');
     } finally {
@@ -177,7 +184,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
                 <Card>
                   <Text style={s.title}>📷 {pet.name}의 건강 서류를 찍어 주세요</Text>
                   <Text style={[s.hint, { fontSize: 13 }]}>
-                    예방접종 수첩 · 진료비 영수증 · 혈액검사지 · 건강검진 결과지{'\n'}AI가 접종일·몸무게·검사 수치를 읽어 정리하고, 저장 전에 확인·수정할 수 있어요.
+                    동물병원 건강수첩 · 진료비 영수증 · 혈액검사지 · 건강검진 결과지{'\n'}AI가 접종·구충·진료·몸무게·검사 수치를 알맞은 화면(탭)에 나눠 정리하고, 저장 전에 확인·수정할 수 있어요.
                   </Text>
                   {engine && (
                     <View style={{ marginTop: 10, gap: 4 }}>
@@ -329,7 +336,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
               <Card style={{ alignItems: 'center', paddingVertical: 32, gap: 8 }}>
                 <Text style={{ fontSize: 44 }}>✅</Text>
                 <Text style={s.title}>저장했어요</Text>
-                <Text style={s.sub}>{result || '저장된 항목이 없어요'}</Text>
+                <Text style={[s.sub, { textAlign: 'center', lineHeight: 22 }]}>{result || '저장된 항목이 없어요'}</Text>
                 <Text style={[s.hint, { textAlign: 'center' }]}>다음 접종·내원 일정은 일정 탭에서 알림으로 알려드려요.</Text>
                 <View style={{ alignSelf: 'stretch', marginTop: 12 }}>
                   <PrimaryButton label="확인" onPress={onClose} />

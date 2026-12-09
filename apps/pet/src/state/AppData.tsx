@@ -15,6 +15,7 @@ import {
 } from '@daro/app-core';
 import type { Collection, FeederPlan, PetDb, Schedule, ScheduleType, Vaccination } from '../types.ts';
 import { feederReminders, runFeeders } from '../logic/feeder.ts';
+import { preventionSchedule } from '../logic/health.ts';
 import type { ImportItem } from '@daro/health-scan';
 import { diffList, mergeLocal, type OutboxOp, type RemoteChange, type Row } from '@daro/sync-core';
 import { isFeeder, isLab, isLog, isPet, isSchedule, isVaccine, isVisit, isWeight } from '../logic/validate.ts';
@@ -243,8 +244,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         await saveSchedule({
           id: scheduleId,
           petId: v.petId,
-          type: 'vaccine',
-          title: `${v.name} 접종`,
+          ...preventionSchedule(v.name),
           memo: v.hospital ? `병원: ${v.hospital}` : '',
           dateTime: new Date(y, m - 1, d, 10, 0).toISOString(),
           remindBefore: 1440,
@@ -352,7 +352,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           await saveVaccine({ id: newId(), petId, name: v.name, date: v.date, nextDate: v.nextDate ?? undefined, hospital: v.hospital });
           sum.vaccines++;
           if (v.nextDate) sum.schedules++;
-          history.push({ id: newId(), petId, type: 'vaccine', title: `${v.name} 접종`, memo: v.hospital, dateTime: at10(v.date), remindBefore: 0, repeat: 'none', done: true });
+          history.push({ id: newId(), petId, ...preventionSchedule(v.name), memo: v.hospital, dateTime: at10(v.date), remindBefore: 0, repeat: 'none', done: true });
         } else if (it.kind === 'visit') {
           const v = it.data;
           await upsert('visits', {

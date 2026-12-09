@@ -10,11 +10,13 @@ import { PetSwitcher } from '../components/PetSwitcher.tsx';
 import { WeightChart } from '../components/WeightChart.tsx';
 import { dateFromKey } from '../components/OptionalDate.tsx';
 import { color } from '../theme.ts';
+import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
 
 export function WeightScreen({ onAddPet }: { onAddPet: () => void }) {
   const { db } = useAppData();
   const pet = useCurrentPet();
   const [editing, setEditing] = useState<WeightEntry | 'new' | null>(null);
+  const quickDelete = useQuickDelete();
   if (!pet) return null;
   const entries = db.weights.filter((w) => w.petId === pet.id);
   const sorted = sortByDate(entries);
@@ -54,13 +56,21 @@ export function WeightScreen({ onAddPet }: { onAddPet: () => void }) {
       </Card>
 
       <SectionTitle title="기록" />
+      {sorted.length > 0 && <Text style={[s.hint, { marginTop: 0, marginBottom: 6 }]}>💡 눌러서 수정 · 꾹 눌러서 삭제</Text>}
       <Card>
         {sorted.length === 0 && <Text style={s.sub}>아직 기록이 없어요.</Text>}
         {[...sorted].reverse().map((w, i, arr) => {
           const prev = arr[i + 1];
           const diff = prev ? round(w.kg - prev.kg) : undefined;
           return (
-            <Pressable key={w.id} style={s.rowItem} onPress={() => setEditing(w)} accessibilityRole="button" accessibilityLabel={`${w.date} ${w.kg}kg 수정`}>
+            <Pressable
+              key={w.id}
+              style={[s.rowItem, noSelect]}
+              onPress={() => setEditing(w)}
+              {...longPressDelete(() => void quickDelete('weights', w.id, '체중 기록', `${w.date} ${w.kg}kg 기록을 삭제할까요?`))}
+              accessibilityRole="button"
+              accessibilityLabel={`${w.date} ${w.kg}kg 수정`}
+            >
               <Text style={{ flex: 1, color: color.text }}>{w.date}</Text>
               <Text style={{ width: 72, textAlign: 'right', color: color.sub, fontSize: 13 }}>
                 {diff === undefined ? '' : `${diff > 0 ? '▲' : diff < 0 ? '▼' : '−'} ${Math.abs(diff)}`}

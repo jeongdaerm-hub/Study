@@ -62,3 +62,13 @@ export function latestVaccines(list: Vaccination[]): Vaccination[] {
   }
   return [...map.values()];
 }
+
+/** 구충·기생충 예방약인지 (예방접종 탭에 함께 기록하지만 일정은 '투약'으로) */
+export function isParasitePrevention(name: string): boolean {
+  return /구충|기생충|심장사상충\s*예방/.test(name);
+}
+
+/** 접종·예방 기록 → 일정 제목·종류 ('광견병 접종' / '심장사상충 예방 투약') */
+export function preventionSchedule(name: string): { title: string; type: 'vaccine' | 'medicine' } {
+  return isParasitePrevention(name) ? { title: `${name} 투약`, type: 'medicine' } : { title: `${name} 접종`, type: 'vaccine' };
+}

@@ -177,7 +177,7 @@ function Mini({ value, onChange, placeholder, numeric, flex }: { value: string; 
 }
 
 /* ───────── 예방접종 ───────── */
-const VACCINE_PRESETS = ['종합백신(DHPPL)', '종합백신(FVRCP)', '광견병', '코로나 장염', '켄넬코프', '인플루엔자', '심장사상충 검사'];
+const VACCINE_PRESETS = ['종합백신(DHPPL)', '종합백신(FVRCP)', '광견병', '코로나 장염', '켄넬코프', '인플루엔자', '심장사상충 예방', '내부 구충', '외부기생충 예방', '심장사상충 검사'];
 
 export function VaccineEditor({ petId, initial, onClose }: { petId: string; initial?: Vaccination; onClose: () => void }) {
   const { saveVaccine, remove } = useAppData();
