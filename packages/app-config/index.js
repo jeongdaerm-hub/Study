@@ -121,7 +121,9 @@ function createAppConfig(o) {
     },
     ios: { bundleIdentifier: bundleId, supportsTablet: false },
     // 웹 미리보기 (기획·QA 확인용 정적 빌드)
-    web: { bundler: 'metro', output: 'single', name: appName, themeColor: o.brandColor },
+    web: { bundler: 'metro', output: 'single', name: appName, themeColor: o.brandColor, ...(o.icons?.favicon ? { favicon: o.icons.favicon } : {}) },
+    // 앱 아이콘 (홈 화면). 바뀌면 새 APK 설치가 필요 (OTA·웹 배포로는 안 바뀜)
+    ...(o.icons?.icon ? { icon: o.icons.icon } : {}),
     android: {
       package: bundleId,
       permissions: androidPermissions,
@@ -136,6 +138,16 @@ function createAppConfig(o) {
         'android.permission.WRITE_EXTERNAL_STORAGE',
       ],
       allowBackup: false,
+      // 안드로이드 적응형 아이콘 (원·둥근 사각 등 기기 모양에 맞춰 잘림) + 테마(단색) 아이콘
+      ...(o.icons?.adaptiveForeground
+        ? {
+            adaptiveIcon: {
+              foregroundImage: o.icons.adaptiveForeground,
+              ...(o.icons.adaptiveBackground ? { backgroundImage: o.icons.adaptiveBackground } : { backgroundColor: o.brandColor || '#FFFFFF' }),
+              ...(o.icons.monochrome ? { monochromeImage: o.icons.monochrome } : {}),
+            },
+          }
+        : {}),
     },
     plugins,
     ...(web.baseUrl ? { experiments: { baseUrl: web.baseUrl } } : {}),

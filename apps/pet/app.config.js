@@ -9,6 +9,14 @@ module.exports = createAppConfig({
   brandColor: '#FF8A00',
   easProjectId: process.env.EAS_PROJECT_ID_PET, // `eas init` 후 값 입력 또는 환경변수
   features: ['notifications', 'photos', 'camera'],
+  // 앱 아이콘: 주황 배경 + 크림색 고양이 얼굴 + 하트 (scripts 없이 assets/ PNG 직접 관리)
+  icons: {
+    icon: './assets/icon.png',
+    adaptiveForeground: './assets/adaptive-foreground.png',
+    adaptiveBackground: './assets/adaptive-background.png',
+    monochrome: './assets/monochrome.png',
+    favicon: './assets/favicon.png',
+  },
   // 건강수첩 사진 인식 서버 (services/scan-api 배포 주소, https)
   apiUrl: process.env.DARO_SCAN_API_URL,
   // 가족 공유 서버 (Supabase). 공개 주소·공개(publishable) 키라 코드에 둬도 안전 — 데이터는 로그인 + RLS 로 보호
