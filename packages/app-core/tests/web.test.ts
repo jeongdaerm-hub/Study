@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTime, readWebInfo, webUrl } from '../src/web/info.ts';
+import { buildTime, readWebInfo, shouldReturnToOfficial, webUrl } from '../src/web/info.ts';
 import { isAllowedAppUrl, parseBridgeRequest, replyScript, sanitizeReminder } from '../src/web/bridge.ts';
 
 const extra = { web: { origin: 'https://jeongdaerm-hub.github.io', productionPath: '/Study/pet', previewPath: '/Study/pet/preview', channel: 'preview', buildId: 'abc1234-202612061430' } };
@@ -88,4 +88,16 @@ test('parsePreviewNotes: 수정 사항·테스트·확정 링크 검증', async 
   assert.equal(parsePreviewNotes({ notes: 'x' }), null);
   // 예전 releases.json(테스트 항목 없음)도 읽힘
   assert.deepEqual(parseReleaseLog({ current: 'r1', releases: [{ n: 1, build: 'b' }] }).releases[0].tests, []);
+});
+
+test('확정된 배포 전 버전 → 공식 버전으로 자동 복귀', () => {
+  const base = { channel: 'preview' as const, previewLatest: 'b2', officialLatest: 'b2', manualOfficial: null };
+  assert.equal(shouldReturnToOfficial(base), true, '승인돼서 둘이 같음 → 돌아감');
+  assert.equal(shouldReturnToOfficial({ ...base, officialLatest: 'b1' }), false, '새로 확인할 버전 있음 → 그대로');
+  assert.equal(shouldReturnToOfficial({ ...base, channel: 'production' }), false, '이미 공식');
+  assert.equal(shouldReturnToOfficial({ ...base, channel: null }), false);
+  assert.equal(shouldReturnToOfficial({ ...base, previewLatest: null }), false, '서버 확인 실패 → 그대로');
+  assert.equal(shouldReturnToOfficial({ ...base, officialLatest: null }), false, '서버 확인 실패 → 그대로');
+  assert.equal(shouldReturnToOfficial({ ...base, manualOfficial: 'b2' }), false, '같은 상태에서 직접 고름 → 그대로');
+  assert.equal(shouldReturnToOfficial({ ...base, manualOfficial: 'b1' }), true, '직접 고른 뒤 승인됨 → 돌아감');
 });

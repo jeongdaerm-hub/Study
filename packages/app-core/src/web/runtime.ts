@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { readWebInfo, webUrl, type WebChannel, type WebInfo } from './info.ts';
 
-export { readWebInfo, webUrl, buildTime, type WebChannel, type WebInfo } from './info.ts';
+export { readWebInfo, webUrl, buildTime, shouldReturnToOfficial, type WebChannel, type WebInfo } from './info.ts';
 
 /**
  * 호스팅된 웹 앱 정보 (앱 껍데기가 여는 웹 화면)
@@ -29,6 +29,8 @@ export function isHostedWeb(): boolean {
 }
 
 const CHOICE_KEY = 'daro:web-channel';
+/** 관리자가 직접 '배포 전'을 고른 표시: 'pending' → 첫 확인 때 그 시점의 공식 빌드 ID 로 바뀜 */
+const MANUAL_KEY = 'daro:web-channel-manual';
 
 /** 관리자가 고른 채널 (같은 주소라 공식·배포 전이 저장소를 함께 씀) */
 export function readChoice(): WebChannel | null {
@@ -42,10 +44,33 @@ export function readChoice(): WebChannel | null {
 
 export function saveChoice(ch: WebChannel) {
   try {
-    if (ch === 'production') globalThis.localStorage?.removeItem(CHOICE_KEY);
-    else globalThis.localStorage?.setItem(CHOICE_KEY, ch);
+    if (ch === 'production') {
+      globalThis.localStorage?.removeItem(CHOICE_KEY);
+      globalThis.localStorage?.removeItem(MANUAL_KEY);
+    } else {
+      globalThis.localStorage?.setItem(CHOICE_KEY, ch);
+      globalThis.localStorage?.setItem(MANUAL_KEY, 'pending');
+    }
   } catch {
     // 저장 불가 → 이번 이동만
+  }
+}
+
+/** 직접 고른 표시 읽기 ('pending' | 공식 빌드 ID | null) */
+export function readManualMark(): string | null {
+  try {
+    const v = globalThis.localStorage?.getItem(MANUAL_KEY) ?? null;
+    return v === 'pending' || (v && /^[A-Za-z0-9._-]{1,64}$/.test(v)) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeManualMark(officialBuildId: string) {
+  try {
+    globalThis.localStorage?.setItem(MANUAL_KEY, officialBuildId);
+  } catch {
+    // 무시
   }
 }
 

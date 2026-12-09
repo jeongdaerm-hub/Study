@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isHostedWeb, webInfo, webUrl } from './runtime.ts';
+import { isHostedWeb, readManualMark, saveChoice, shouldReturnToOfficial, webInfo, webUrl, writeManualMark } from './runtime.ts';
 
 /**
  * 웹 앱 인앱 업데이트
@@ -91,6 +91,21 @@ export function useWebUpdate() {
     if (!hosted || !w?.channel) return;
     lastCheck.current = Date.now();
     const latest = await fetchLatestBuild(`${webUrl(w, w.channel)}version.json`);
+    // 배포 전 버전을 보는 중인데 그 버전이 이미 공식으로 확정됐으면 → 공식 버전으로 돌아감 (보라 띠 사라짐)
+    if (opening && w.channel === 'preview') {
+      const official = await fetchLatestBuild(`${webUrl(w, 'production')}version.json`);
+      let mark = readManualMark();
+      if (mark === 'pending' && official) {
+        writeManualMark(official); // 직접 고른 시점의 공식 버전 기억
+        mark = official;
+      }
+      const manualOfficial = mark === 'pending' ? official : mark;
+      if (shouldReturnToOfficial({ channel: w.channel, previewLatest: latest, officialLatest: official, manualOfficial })) {
+        saveChoice('production');
+        location.replace(`${webUrl(w, 'production')}?t=${Date.now()}`);
+        return;
+      }
+    }
     if (!latest || latest === w.buildId) return;
     let tried: string | null = null;
     try {
