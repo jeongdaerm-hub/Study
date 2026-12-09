@@ -46,6 +46,9 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
           <Text style={{ fontSize: 48 }}>🐾</Text>
           <Text style={[s.title, { fontSize: 20, marginTop: 8 }]}>반려동물을 등록해 주세요</Text>
           <Text style={[s.hint, { textAlign: 'center' }]}>여러 마리를 등록하고 건강·체중·생활·일정을 한곳에서 관리해요.</Text>
+          <Text style={[s.hint, { textAlign: 'center', color: color.primary, fontWeight: '700' }]}>
+            👪 가족이 이미 다로펫을 쓰고 있다면 등록하지 말고{'\n'}아래 [설정] → 가족 공유 → 초대 코드로 참여하기를 먼저 해 주세요
+          </Text>
           <View style={{ alignSelf: 'stretch', marginTop: 16, gap: 8 }}>
             <PrimaryButton label="반려동물 등록하기" onPress={() => setPetForm('new')} />
             <Pressable onPress={loadSample} style={{ padding: 12, alignItems: 'center' }} accessibilityRole="button">

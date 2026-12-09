@@ -42,6 +42,15 @@ const CURRENT_KEY = storageKey('pet', 'current', 2);
 /** 다른 폰에서 받은 기록에 없는 '기기 전용' 값의 기본값 (사진은 각 폰에만) */
 const REMOTE_DEFAULTS: Partial<Record<Collection, Record<string, unknown>>> = { visits: { photos: [] }, logs: { photos: [] } };
 
+/** 반려동물별 기록 수 (건강·체중·생활·일정·급식기) */
+function recordCounts(db: PetDb): Map<string, number> {
+  const m = new Map<string, number>(db.pets.map((p) => [p.id, 0]));
+  for (const c of ['visits', 'labs', 'vaccines', 'weights', 'logs', 'schedules', 'feeders'] as const) {
+    for (const x of db[c] as { petId: string }[]) if (m.has(x.petId)) m.set(x.petId, m.get(x.petId)! + 1);
+  }
+  return m;
+}
+
 /** 가족 공유 동기화가 쓰는 연결점 */
 export interface SyncSource {
   /** 이 폰의 기록 전체 (처음 가족에 들어갈 때 업로드) */
@@ -448,9 +457,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         }
         await persist(c, list as unknown as PetDb[typeof c], true);
       }
-      if (!ref.current.pets.some((p) => p.id === currentPetId)) {
-        const first = ref.current.pets[0]?.id;
+      const db = ref.current;
+      const gotNewPet = (byCol.get('pets') ?? []).some((ch) => ch.data !== null);
+      const counts = recordCounts(db);
+      if (!db.pets.some((p) => p.id === currentPetId)) {
+        const first = db.pets[0]?.id;
         if (first) setCurrentPetId(first);
+      } else if (gotNewPet && currentPetId && !counts.get(currentPetId)) {
+        // 가족에 처음 들어간 폰: 기록 없는 내 반려동물 대신 가족 기록이 있는 반려동물을 보여 줌
+        const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+        if (best && best[1] > 0) setCurrentPetId(best[0]);
       }
     },
     [persist, currentPetId, setCurrentPetId],
