@@ -10,7 +10,15 @@ export { readWebInfo, webUrl, buildTime, type WebChannel, type WebInfo } from '.
  *  - preview   : https://<id>.github.io/<repo>/<앱>/preview/  ← 나(관리자)가 배포 전에 확인
  * 값은 빌드 때 app.config 의 extra.web 에 들어감
  */
-export const webInfo = (): WebInfo | null => readWebInfo(Constants.expoConfig?.extra);
+/**
+ * 빌드 정보는 앱이 켜져 있는 동안 바뀌지 않으므로 한 번만 읽어 같은 객체를 돌려줌
+ * (매번 새 객체를 만들면 화면의 useEffect 가 끝없이 다시 실행돼 버벅임 · '불러오는 중' 고정)
+ */
+let cached: WebInfo | null | undefined;
+export const webInfo = (): WebInfo | null => {
+  if (cached === undefined) cached = readWebInfo(Constants.expoConfig?.extra);
+  return cached;
+};
 
 
 /** 지금 이 웹 화면이 우리 주소에서 돌고 있나 (로컬 미리보기·테스트 서버 제외) */
