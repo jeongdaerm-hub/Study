@@ -56,6 +56,49 @@ function at(dateKey: string, time: string): Date {
   return new Date(y, m - 1, d, hh, mm, 0, 0);
 }
 
+/** 급식 1회 → 식사 기록 (ID 가 정해져 있어 여러 번 만들어도 하나) */
+export function feederLog(p: FeederPlan, dateKey: string, slot: FeederSlot, override?: FeederOverride): DailyLog {
+  return {
+    id: feederLogId(p.id, dateKey, slot.time),
+    petId: p.petId,
+    date: dateKey,
+    time: slot.time,
+    kind: 'meal',
+    amount: slot.grams,
+    food: slot.food || p.food || undefined,
+    memo: override ? `🤖 ${p.name} · 예외: ${override.note || `${override.from}~${override.to}`}` : `🤖 ${p.name}`,
+    photos: [],
+    feederId: p.id,
+  };
+}
+
+export interface FeederGap {
+  /** 그 급식으로 만들 식사 기록 */
+  log: DailyLog;
+  /** upcoming: 아직 시간 전 · missed: 시간이 지났는데 기록 없음(급식기 등록·수정 전 시간 등) */
+  state: 'upcoming' | 'missed';
+}
+
+/**
+ * 그날 켜진 급식기의 급식 중 '식사 기록이 없는 것' (생활일지에 회색으로 보여 주기)
+ *  - 아직 시간 전 → '예정'
+ *  - 시간이 지났는데 없음 → 등록·수정 전 시간이라 자동 기록이 안 된 것 → 눌러서 추가
+ */
+export function feederGaps(plans: readonly FeederPlan[], logs: readonly DailyLog[], petId: string, dateKey: string, now: Date): FeederGap[] {
+  const have = new Set(logs.map((l) => l.id));
+  const out: FeederGap[] = [];
+  for (const p of plans) {
+    if (!p.enabled || p.petId !== petId) continue;
+    const { slots, override } = slotsForDay(p, dateKey);
+    for (const slot of slots) {
+      const log = feederLog(p, dateKey, slot, override);
+      if (have.has(log.id)) continue;
+      out.push({ log, state: at(dateKey, slot.time) > now ? 'upcoming' : 'missed' });
+    }
+  }
+  return out;
+}
+
 export interface FeederRun {
   /** 새로 만든 식사 기록 */
   logs: DailyLog[];
@@ -82,18 +125,7 @@ export function runFeeders(plans: readonly FeederPlan[], existing: readonly Dail
         const id = feederLogId(p.id, key, slot.time);
         if (have.has(id)) continue;
         have.add(id);
-        out.logs.push({
-          id,
-          petId: p.petId,
-          date: key,
-          time: slot.time,
-          kind: 'meal',
-          amount: slot.grams,
-          food: slot.food || p.food || undefined,
-          memo: override ? `🤖 ${p.name} · 예외: ${override.note || `${override.from}~${override.to}`}` : `🤖 ${p.name}`,
-          photos: [],
-          feederId: p.id,
-        });
+        out.logs.push(feederLog(p, key, slot, override));
       }
     }
     // 급식이 있었던 마지막 시각까지만 표시 (매분 바뀌지 않게 → 가족 동기화가 조용함)

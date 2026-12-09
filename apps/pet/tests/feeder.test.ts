@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dailyGrams, daysLabel, feederLogId, feederReminders, runFeeders } from '../src/logic/feeder.ts';
+import { dailyGrams, daysLabel, feederGaps, feederLogId, feederReminders, runFeeders } from '../src/logic/feeder.ts';
 import { isFeeder } from '../src/logic/validate.ts';
 import type { FeederPlan } from '../src/types.ts';
 
@@ -116,4 +116,15 @@ test('요일 표시·형식 검사', () => {
   assert.equal(isFeeder(plan({ slots: [{ time: '08:00', grams: 10, days: [] }] })), false);
   assert.equal(isFeeder(plan({ overrides: [{ id: 'o', from: '2026-12-09', to: '2026-12-08', note: '', slots: [] }] })), false, '기간 거꾸로');
   assert.equal(isFeeder(plan({ overrides: [{ id: 'o', from: '2026-12-08', to: '2026-12-09', note: '여행', slots: [] }] })), true);
+});
+
+test('생활일지: 기록 없는 급식은 예정/빠짐으로 구분, 기록된 건 제외', () => {
+  const p = plan({ slots: [...plan().slots, { time: '06:00', grams: 10 }] }); // 4회
+  const now = new Date(2026, 11, 7, 14, 0);
+  const r = runFeeders([p], [], now); // 07시 이후만 자동 기록 → 08·13시
+  const gaps = feederGaps([p], r.logs, 'p1', '2026-12-07', now);
+  assert.deepEqual(gaps.map((g) => `${g.log.time} ${g.state}`), ['06:00 missed', '19:00 upcoming']);
+  assert.equal(gaps[0].log.id, feederLogId('f1', '2026-12-07', '06:00')); // 눌러서 추가해도 중복 없음
+  assert.equal(feederGaps([p], r.logs, 'other', '2026-12-07', now).length, 0);
+  assert.equal(feederGaps([{ ...p, enabled: false }], [], 'p1', '2026-12-07', now).length, 0);
 });
