@@ -94,7 +94,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
           schedules: db.schedules.filter((x) => x.petId === pet.id),
           weights: db.weights.filter((x) => x.petId === pet.id),
         },
-        { todayKey: today, petName: pet.name },
+        { todayKey: today, petName: pet.name, species: pet.species },
       );
       const w = [...clean.result.warnings];
       if (clean.dropped) w.push(`형식이 맞지 않는 ${clean.dropped}건은 제외했어요.`);

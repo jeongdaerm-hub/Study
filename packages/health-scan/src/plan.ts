@@ -7,7 +7,7 @@
  */
 import type { Confidence, ScanResult, ScannedFollowUp, ScannedLab, ScannedVaccine, ScannedVisit, ScannedWeight } from './types.ts';
 import { addMonthsKey } from './dates.ts';
-import { normalizeVaccineName, vaccineIntervalMonths } from './vaccines.ts';
+import { normalizeVaccineName, vaccineForSpecies, vaccineIntervalMonths } from './vaccines.ts';
 
 export interface ExistingRecords {
   visits: { date: string; hospital: string; reason: string }[];
@@ -51,8 +51,11 @@ const dayOf = (iso: string) => {
 export function buildImportPlan(
   scan: ScanResult,
   existing: ExistingRecords,
-  opts: { todayKey: string; petName?: string },
+  opts: { todayKey: string; petName?: string; species?: 'dog' | 'cat' | 'other' },
 ): ImportPlan {
+  // '종합백신'만 적힌 수첩 → 반려동물 종류에 맞는 이름으로
+  const vacName = (n: string) => vaccineForSpecies(normalizeVaccineName(n), opts.species);
+  scan = { ...scan, vaccines: scan.vaccines.map((v) => ({ ...v, name: vacName(v.name) })) };
   const items: ImportItem[] = [];
   let seq = 0;
   const key = (k: string) => `${k}-${seq++}`;
@@ -60,11 +63,11 @@ export function buildImportPlan(
   // ── 예방접종
   const latestByName = new Map<string, string>();
   for (const v of [...existing.vaccines, ...scan.vaccines]) {
-    const n = normalizeVaccineName(v.name);
+    const n = vacName(v.name);
     if (!latestByName.has(n) || v.date > latestByName.get(n)!) latestByName.set(n, v.date);
   }
   for (const v of scan.vaccines) {
-    const dup = existing.vaccines.some((e) => normalizeVaccineName(e.name) === v.name && e.date === v.date);
+    const dup = existing.vaccines.some((e) => vacName(e.name) === v.name && e.date === v.date);
     const isLatest = latestByName.get(v.name) === v.date;
     let nextDate = isLatest ? v.nextDate : null;
     let nextEstimated = false;
