@@ -1,1 +1,1 @@
-{"build": "5ced269-202612090125", "notes": "fix(admin): 최신본 반영하기 버튼이 GitHub 승인 페이지를 확실히 열도록", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/48204620110"}
+{"build": "39e9643-202612090513", "notes": "✅ 확정(승인)한 뒤 앱을 다시 켜면 보라 띠 없이 공식 버전으로 자동으로 돌아가요", "tests": ["배포 전 버전을 보는 중(보라 띠) → GitHub 에서 Approve → 앱을 완전히 껐다 켜면 보라 띠가 사라진다", "새 배포 전 버전이 올라와 있으면(아직 승인 전) 껐다 켜도 보라 띠가 그대로 있다", "관리자 → '배포 전 버전 확인하기'를 직접 누르면 바로 튕기지 않고 배포 전 버전이 열린다"], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/48234274593"}
