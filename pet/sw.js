@@ -2,7 +2,7 @@
  * 다로 웹 앱 오프라인 지원 (서비스 워커)
  *  - 첫 화면(index.html): 인터넷 우선 → 안 되면 저장해 둔 화면
  *  - 스크립트·그림(이름에 해시가 있어 바뀌지 않음): 저장본 우선
- *  - version.json: 항상 인터넷 (새 버전 확인용)
+ *  - .json (version·버전 기록·수정 사항): 항상 인터넷, 저장 안 함
  *  - 공식 주소의 워커는 배포 전(/preview/) 요청을 건드리지 않음
  */
 const SCOPE = self.registration.scope; // 예: https://x.github.io/Study/pet/
@@ -32,7 +32,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || !mine(req.url)) return;
   const url = new URL(req.url);
-  if (url.pathname.endsWith('/version.json') || url.pathname.endsWith('/sw.js')) return;
+  if (url.pathname.endsWith('.json') || url.pathname.endsWith('/sw.js')) return;
 
   if (req.mode === 'navigate') {
     event.respondWith(

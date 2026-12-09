@@ -1,5 +1,5 @@
 {
- "current": "r4",
+ "current": "r5",
  "releases": [
   {
    "n": 1,
@@ -36,6 +36,16 @@
    "notes": "자동 급식기 — 요일별 시간·그램·사료, 🔔 알림, 여행·맡길 때 예외 일정",
    "at": "2026-12-07T13:07:22Z",
    "archived": true
+  },
+  {
+   "n": 5,
+   "build": "5ced269-202612090125",
+   "commit": "5ced269290abfd7c98d22e6b31781cd6305f0ed7",
+   "tree": "5eab1a25afb20d2e7e8cc7d938b0a6530fa2f0cd",
+   "notes": "fix(admin): 최신본 반영하기 버튼이 GitHub 승인 페이지를 확실히 열도록",
+   "tests": [],
+   "at": "2026-12-09T04:59:31Z",
+   "archived": true
   }
  ],
  "events": [
@@ -58,6 +68,11 @@
    "type": "release",
    "to": "r4",
    "at": "2026-12-07T13:07:22Z"
+  },
+  {
+   "type": "release",
+   "to": "r5",
+   "at": "2026-12-09T04:59:31Z"
   }
  ]
 }
