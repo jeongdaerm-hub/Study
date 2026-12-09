@@ -4,7 +4,7 @@ const { createAppConfig } = require('@daro/app-config');
 module.exports = createAppConfig({
   name: '다로펫',
   slug: 'pet',
-  version: '1.1.0',
+  version: '1.2.0',
   bundleId: 'com.daro.pet',
   brandColor: '#FF8A00',
   easProjectId: process.env.EAS_PROJECT_ID_PET, // `eas init` 후 값 입력 또는 환경변수

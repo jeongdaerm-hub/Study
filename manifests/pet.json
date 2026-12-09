@@ -1,8 +1,9 @@
 {
-  "latestVersion": "1.1.0",
+  "latestVersion": "1.2.0",
   "minSupportedVersion": "1.0.0",
   "releaseNotes": [
-    "앱이 웹 화면을 여는 방식으로 바뀌어, 새 기능이 설치 없이 바로 반영돼요"
+    "🐱 앱 아이콘이 귀여운 고양이로 바뀌었어요",
+    "[업데이트] → 다운로드 페이지에서 APK 를 눌러 기존 앱 위에 설치 (기록은 그대로)"
   ],
   "storeUrl": {
     "android": "https://github.com/jeongdaerm-hub/Study/releases/tag/pet-android",

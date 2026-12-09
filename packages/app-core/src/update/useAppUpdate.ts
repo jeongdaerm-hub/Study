@@ -11,6 +11,7 @@ import {
   type StoreUpdateLevel,
   type VersionManifest,
 } from './policy.ts';
+import { callNative, shellInfo } from '../web/bridge.ts';
 
 /**
  * 인앱 업데이트 2-트랙 구조 — 사용 중 끊김 없이
@@ -52,8 +53,11 @@ const FETCH_TIMEOUT_MS = 5000; // 버전 서버가 느려도 앱이 멈추지 �
 const LAUNCH_INSTALL_TIMEOUT_MS = 45 * 1000;
 
 export function useAppUpdate({ installOnLaunch = true }: UseAppUpdateOptions = {}) {
-  // 웹 미리보기에는 네이티브 버전이 없음 → app.config 의 version 사용
-  const currentVersion = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '0.0.0';
+  // 앱 껍데기 안의 웹 화면이면 '설치된 껍데기 앱' 버전으로 비교 (아이콘 등 새 APK 안내)
+  // 그냥 웹 미리보기에는 네이티브 버전이 없음 → app.config 의 version 사용
+  // 앱이 켜져 있는 동안 바뀌지 않으므로 한 번만 읽음 (매번 새 객체면 화면 갱신이 반복됨)
+  const [shell] = useState(() => (Platform.OS === 'web' ? shellInfo() : null));
+  const currentVersion = shell?.version ?? Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '0.0.0';
   const [state, setState] = useState<AppUpdateState>({
     status: 'idle',
     otaReady: false,
@@ -73,8 +77,9 @@ export function useAppUpdate({ installOnLaunch = true }: UseAppUpdateOptions = {
     launched.current = true;
     setState((s) => ({ ...s, status: 'checking', error: null }));
     try {
-      // 웹은 스토어/OTA 개념이 없으므로 확인 생략
-      const [manifest, ota] = Platform.OS === 'web' ? [null, false] : await Promise.all([fetchManifest(), checkOta()]);
+      // 웹: OTA 는 없음(웹 배포가 대신함). 껍데기 앱 안이면 새 APK 안내(매니페스트)만 확인
+      const [manifest, ota] =
+        Platform.OS === 'web' ? [shell ? await fetchManifest(true) : null, false] : await Promise.all([fetchManifest(), checkOta()]);
       const storeLevel = manifest ? decideStoreUpdate(currentVersion, manifest) : 'none';
       setState((s) => ({ ...s, manifest, storeLevel, status: storeLevel !== 'none' ? 'available' : 'idle' }));
       if (ota && !otaReadyRef.current) {
@@ -113,9 +118,18 @@ export function useAppUpdate({ installOnLaunch = true }: UseAppUpdateOptions = {
   const applyUpdate = useCallback(async () => {
     // 네이티브 변경이 필요한 버전이면 스토어로 이동 (OTA보다 우선)
     if (state.storeLevel !== 'none' && state.manifest) {
-      const url = Platform.OS === 'ios' ? state.manifest.storeUrl.ios : state.manifest.storeUrl.android;
+      const os = shell ? shell.platform : Platform.OS;
+      const url = os === 'ios' ? state.manifest.storeUrl.ios : state.manifest.storeUrl.android;
       // 허용된 스토어 주소만 열기 (변조된 매니페스트 방어)
-      if (isSafeStoreUrl(url)) await Linking.openURL(url);
+      if (!isSafeStoreUrl(url)) return;
+      if (shell) {
+        // 껍데기 안의 웹 화면: 폰 브라우저로 열기 (안 되면 주소 이동 → 껍데기가 바깥 링크를 폰 브라우저로 넘김)
+        await callNative('open.external', { url }).catch(() => {
+          location.href = url;
+        });
+        return;
+      }
+      await Linking.openURL(url);
       return;
     }
     // 이미 내려받은 업데이트를 지금 적용 (사용자가 직접 누른 경우에만)
@@ -125,7 +139,7 @@ export function useAppUpdate({ installOnLaunch = true }: UseAppUpdateOptions = {
     } catch (e) {
       setState((s) => ({ ...s, status: 'error', error: toMessage(e) }));
     }
-  }, [state.storeLevel, state.manifest, state.otaReady]);
+  }, [state.storeLevel, state.manifest, state.otaReady, shell]);
 
   // 앱 시작 시 + 백그라운드→포그라운드 복귀 시 자동 확인
   useEffect(() => {
@@ -139,12 +153,15 @@ export function useAppUpdate({ installOnLaunch = true }: UseAppUpdateOptions = {
   return { ...state, check, applyUpdate };
 }
 
-async function fetchManifest(): Promise<VersionManifest | null> {
+async function fetchManifest(web = false): Promise<VersionManifest | null> {
   if (!MANIFEST_URL || !isSecureManifestUrl(MANIFEST_URL)) return null;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(MANIFEST_URL, { headers: { 'Cache-Control': 'no-cache' }, signal: ctrl.signal });
+    // 웹: 다른 주소 요청이라 사용자 지정 헤더를 빼야 사전 확인(preflight) 없이 바로 받음
+    const res = web
+      ? await fetch(MANIFEST_URL, { cache: 'no-store', signal: ctrl.signal })
+      : await fetch(MANIFEST_URL, { headers: { 'Cache-Control': 'no-cache' }, signal: ctrl.signal });
     if (!res.ok) return null;
     const text = await res.text();
     if (text.length > 10_000) return null; // 비정상적으로 큰 응답 거부

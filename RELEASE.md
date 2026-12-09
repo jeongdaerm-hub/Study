@@ -59,7 +59,16 @@
 | 바뀐 것 | 재설치 |
 |---|---|
 | 화면·문구·기능·계산 (거의 전부) | ❌ 웹 배포로 끝 |
-| 폰 기능 연결(알림 방식, 새 권한), 앱 아이콘·이름 | ⭕ 새 APK (Android Test APK 가 자동 빌드 → 다운로드 페이지 갱신) |
+| 폰 기능 연결(알림 방식, 새 권한), 앱 아이콘·이름 | ⭕ 새 APK (안드로이드·iOS 모두 홈 화면 아이콘은 설치 파일 안에만 있어 업데이트로 못 바꿈) |
+
+### 새 APK 내보내기 (아이콘 등)
+
+| 단계 | 내용 |
+|---|---|
+| ① 작업 중 | PR 마다 Android Test APK 가 **확인용 페이지**([pet-android-pr](https://github.com/jeongdaerm-hub/Study/releases/tag/pet-android-pr))에만 올림 → 나만 먼저 설치해서 확인 |
+| ② 버전·안내 | `apps/pet/app.config.js` 의 version 을 올리고 `npm run release:manifest -- pet <버전> --note "..."` |
+| ③ 승인(합치기) | main 빌드가 **공식 다운로드 페이지**([pet-android](https://github.com/jeongdaerm-hub/Study/releases/tag/pet-android))를 새 APK 로 바꿈 |
+| ④ 사용자 | 앱을 켜면 상단에 **[업데이트] 배너** → 누르면 다운로드 페이지 → APK 설치(기존 앱 위에, 기록 그대로) |
 
 ## 6. 안전장치
 
