@@ -1,16 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import {
   Chip,
   ChipRow,
   DateTimeField,
   DialogHost,
   Label,
+  newId,
+  photoForRecord,
   pickImagesForUpload,
   PrimaryButton,
   toDateKey,
   useDialog,
   type PickedImage,
+  useFamilyOptional,
 } from '@daro/app-core';
 import { buildImportPlan, sanitizeScan, summarize, type ImportItem, type ImportPlan } from '@daro/health-scan';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
@@ -24,8 +27,8 @@ import { color } from '../theme.ts';
 
 type Step = 'pick' | 'analyzing' | 'review' | 'done';
 
-const KIND_LABEL: Record<ImportItem['kind'], string> = { vaccine: '💉 예방접종', visit: '🏥 진료', lab: '🧪 검사 수치', followUp: '🔔 다음 일정' };
-const KIND_ORDER: ImportItem['kind'][] = ['vaccine', 'visit', 'lab', 'followUp'];
+const KIND_LABEL: Record<ImportItem['kind'], string> = { vaccine: '💉 예방접종·구충', visit: '🏥 진료', lab: '🧪 검사 수치', weight: '⚖️ 몸무게', followUp: '🔔 다음 일정' };
+const KIND_ORDER: ImportItem['kind'][] = ['vaccine', 'visit', 'lab', 'weight', 'followUp'];
 const FOLLOW_LABEL = { vaccine: '접종', medicine: '투약', hospital: '병원 방문', etc: '기타' } as const;
 
 /**
@@ -33,7 +36,7 @@ const FOLLOW_LABEL = { vaccine: '접종', medicine: '투약', hospital: '병원 
  */
 export function ScanFlow({ onClose }: { onClose: () => void }) {
   const pet = useCurrentPet();
-  const { db, importScan } = useAppData();
+  const { db, importScan, upsert } = useAppData();
   const { notify, confirm } = useDialog();
   const [engine, setEngine] = useState<ScanEngine | null>(null);
   const [step, setStep] = useState<Step>('pick');
@@ -45,12 +48,16 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
   const [syncHistory, setSyncHistory] = useState(true);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<string>('');
+  /** 고른 사진을 준비(축소·위치정보 제거) 중인 장수 — 0 이면 없음 */
+  const [preparing, setPreparing] = useState(0);
   const ctl = useRef<AbortController | null>(null);
   const insets = useSafeAreaInsets();
   const today = toDateKey(new Date());
 
+  const family = useFamilyOptional();
   useEffect(() => {
-    void detectEngine().then(setEngine);
+    const server = family?.server;
+    void detectEngine(server ? { ...server, token: family.accessToken } : null).then(setEngine);
     return () => ctl.current?.abort();
   }, []);
 
@@ -58,11 +65,14 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
   const max = engine?.maxImages ?? 3;
 
   const add = async (source: 'library' | 'camera') => {
+    if (preparing) return; // 준비 중에는 추가 안 받음
     try {
-      const picked = await pickImagesForUpload(source, max - images.length);
+      const picked = await pickImagesForUpload(source, max - images.length, { onPicked: setPreparing });
       if (picked.length) setImages((p) => [...p, ...picked].slice(0, max));
     } catch (e) {
       await notify('사진', e instanceof Error ? e.message : '사진을 불러오지 못했어요.');
+    } finally {
+      setPreparing(0);
     }
   };
 
@@ -82,8 +92,9 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
           labs: db.labs.filter((x) => x.petId === pet.id),
           vaccines: db.vaccines.filter((x) => x.petId === pet.id),
           schedules: db.schedules.filter((x) => x.petId === pet.id),
+          weights: db.weights.filter((x) => x.petId === pet.id),
         },
-        { todayKey: today, petName: pet.name },
+        { todayKey: today, petName: pet.name, species: pet.species },
       );
       const w = [...clean.result.warnings];
       if (clean.dropped) w.push(`형식이 맞지 않는 ${clean.dropped}건은 제외했어요.`);
@@ -105,7 +116,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
     setItems((list) => list.map((i) => (i.key === key ? ({ ...i, data, lowConfidence: false } as ImportItem) : i)));
 
   const counts = summarize(items);
-  const total = counts.vaccine + counts.visit + counts.lab + counts.followUp;
+  const total = counts.vaccine + counts.visit + counts.lab + counts.weight + counts.followUp;
 
   const save = async () => {
     if (!total) return notify('선택 없음', '저장할 항목을 선택해 주세요.');
@@ -119,12 +130,34 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
     }
     setSaving(true);
     try {
-      const sum = await importScan(pet.id, items, { syncHistory, photoUri: images[0]?.uri });
+      const photoUris = await Promise.all(images.map((i) => photoForRecord(i.uri)));
+      const sum = await importScan(pet.id, items, { syncHistory, photoUris });
+      // 어느 화면(탭)에 저장됐는지 함께 안내
       setResult(
-        [sum.vaccines && `예방접종 ${sum.vaccines}건`, sum.visits && `진료 ${sum.visits}건`, sum.labs && `검사 ${sum.labs}건`, sum.schedules && `일정 ${sum.schedules}건`]
+        [
+          sum.vaccines && `🩺 건강수첩 › 예방접종·구충  ${sum.vaccines}건`,
+          sum.visits && `🩺 건강수첩 › 진료  ${sum.visits}건`,
+          sum.labs && `🩺 건강수첩 › 검사 수치  ${sum.labs}건`,
+          sum.weights && `⚖️ 체중  ${sum.weights}건`,
+          sum.schedules && `🔔 일정 (알림)  ${sum.schedules}건`,
+        ]
           .filter(Boolean)
-          .join(' · '),
+          .join('\n'),
       );
+      setStep('done');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /** AI 분석 없이 결과지 사진만 '검사' 기록으로 저장 (건강검진 결과지 보관용) */
+  const savePhotosOnly = async () => {
+    if (!images.length) return notify('사진', '저장할 사진을 1장 이상 골라 주세요.');
+    setSaving(true);
+    try {
+      const photos = await Promise.all(images.map((i) => photoForRecord(i.uri)));
+      await upsert('labs', { id: newId(), petId: pet.id, date: today, title: '검진 결과지', items: [], memo: '사진으로 저장', photos });
+      setResult(`검사 탭에 사진 ${photos.length}장 저장 (날짜·제목은 눌러서 수정)`);
       setStep('done');
     } finally {
       setSaving(false);
@@ -151,7 +184,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
                 <Card>
                   <Text style={s.title}>📷 {pet.name}의 건강 서류를 찍어 주세요</Text>
                   <Text style={[s.hint, { fontSize: 13 }]}>
-                    예방접종 수첩 · 진료비 영수증/세부내역서 · 혈액검사 결과지{'\n'}AI가 읽어서 기록과 일정으로 정리하고, 저장 전에 확인할 수 있어요.
+                    동물병원 건강수첩 · 진료비 영수증 · 혈액검사지 · 건강검진 결과지{'\n'}AI가 접종·구충·진료·몸무게·검사 수치를 알맞은 화면(탭)에 나눠 정리하고, 저장 전에 확인·수정할 수 있어요.
                   </Text>
                   {engine && (
                     <View style={{ marginTop: 10, gap: 4 }}>
@@ -181,21 +214,35 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
                       </Pressable>
                     </View>
                   ))}
-                  {images.length < max && (
+                  {Array.from({ length: preparing }, (_, i) => (
+                    <PreparingTile key={`preparing-${i}`} />
+                  ))}
+                  {!preparing && images.length < max && (
                     <>
-                      {Platform.OS !== 'web' && <AddTile icon="📷" label="촬영" onPress={() => add('camera')} />}
+                      <AddTile icon="📷" label="촬영" onPress={() => add('camera')} />
                       <AddTile icon="🖼️" label="앨범" onPress={() => add('library')} />
                     </>
                   )}
                 </ScrollView>
+                {preparing > 0 && (
+                  <Text style={[s.hint, { color: color.primary }]} accessibilityLiveRegion="polite">
+                    사진 {preparing}장을 불러오는 중이에요… 잠시만 기다려 주세요
+                  </Text>
+                )}
                 <Text style={s.hint}>팁: 밝은 곳에서 한 페이지가 화면에 꽉 차게, 글자가 흔들리지 않게 찍어 주세요.</Text>
 
                 <View style={{ height: 20 }} />
                 <PrimaryButton
                   label={engine?.kind === 'demo' && !images.length ? '예시 결과로 체험하기' : '분석 시작'}
                   onPress={analyze}
-                  disabled={!engine}
+                  disabled={!engine || preparing > 0}
                 />
+                {images.length > 0 && (
+                  <Pressable onPress={savePhotosOnly} disabled={saving || preparing > 0} style={{ padding: 14, alignItems: 'center' }} accessibilityRole="button">
+                    <Text style={{ color: color.primary, fontWeight: '700' }}>분석 없이 사진만 기록으로 저장</Text>
+                    <Text style={s.hint}>검진 결과지를 보관만 할 때 (검사 탭에 저장)</Text>
+                  </Pressable>
+                )}
               </>
             )}
 
@@ -289,7 +336,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
               <Card style={{ alignItems: 'center', paddingVertical: 32, gap: 8 }}>
                 <Text style={{ fontSize: 44 }}>✅</Text>
                 <Text style={s.title}>저장했어요</Text>
-                <Text style={s.sub}>{result || '저장된 항목이 없어요'}</Text>
+                <Text style={[s.sub, { textAlign: 'center', lineHeight: 22 }]}>{result || '저장된 항목이 없어요'}</Text>
                 <Text style={[s.hint, { textAlign: 'center' }]}>다음 접종·내원 일정은 일정 탭에서 알림으로 알려드려요.</Text>
                 <View style={{ alignSelf: 'stretch', marginTop: 12 }}>
                   <PrimaryButton label="확인" onPress={onClose} />
@@ -301,6 +348,19 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
         <DialogHost />
       </View>
     </Modal>
+  );
+}
+
+/** 고른 사진을 준비하는 동안 사진 자리에 보이는 로딩 칸 */
+export function PreparingTile() {
+  return (
+    <View
+      style={{ width: 96, height: 128, borderRadius: 10, backgroundColor: '#F0F0F3', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+      accessibilityLabel="사진 불러오는 중"
+    >
+      <ActivityIndicator color={color.primary} />
+      <Text style={{ color: color.sub, fontSize: 12 }}>불러오는 중</Text>
+    </View>
   );
 }
 
@@ -336,6 +396,8 @@ function titleOf(it: ImportItem): string {
       return it.data.reason;
     case 'lab':
       return `${it.data.title} (${it.data.items.length}항목)`;
+    case 'weight':
+      return `${it.data.kg}kg`;
     case 'followUp':
       return it.data.title;
   }
@@ -349,6 +411,8 @@ function detailOf(it: ImportItem): string {
       return [it.data.date, it.data.hospital, it.data.diagnosis, it.data.cost ? `${it.data.cost.toLocaleString('ko-KR')}원` : ''].filter(Boolean).join(' · ');
     case 'lab':
       return `${it.data.date} · ${it.data.items.map((i) => `${i.name} ${i.value}`).join(', ')}`;
+    case 'weight':
+      return it.data.date;
     case 'followUp':
       return `${it.data.date} · ${FOLLOW_LABEL[it.data.type]}`;
   }
@@ -428,6 +492,19 @@ function ItemEditor({ item, onChange }: { item: ImportItem; onChange: (d: Import
             }, { numeric: true, max: 9 })}
           </View>
         ))}
+      </View>
+    );
+  }
+  if (item.kind === 'weight') {
+    const d = item.data;
+    return (
+      <View style={box}>
+        {date('측정일', d.date, (k) => onChange({ ...d, date: k }))}
+        {field('몸무게 (kg)', String(d.kg), (v) => {
+          const n = parseNumber(v);
+          if (n === null || n <= 0 || n > 150) return;
+          onChange({ ...d, kg: Math.round(n * 100) / 100 });
+        }, { numeric: true, max: 6 })}
       </View>
     );
   }

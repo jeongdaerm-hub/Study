@@ -10,6 +10,7 @@ import { PhotoField } from '../components/PhotoField.tsx';
 import { cleanText, LIMITS, validateRequired } from '../logic/validate.ts';
 
 export function PetForm({ initial, onClose }: { initial?: Pet; onClose: () => void }) {
+  const [photosLoading, setPhotosLoading] = useState(false);
   const { upsert, removePet, setCurrentPetId } = useAppData();
   const { confirm, notify } = useDialog();
   const [name, setName] = useState(initial?.name ?? '');
@@ -56,8 +57,8 @@ export function PetForm({ initial, onClose }: { initial?: Pet; onClose: () => vo
   };
 
   return (
-    <FormModal title={initial ? '반려동물 정보' : '반려동물 등록'} onClose={onClose} onSave={save} onDelete={initial ? del : undefined} saving={saving}>
-      <PhotoField label="프로필 사진" photos={photos} onChange={(p) => setPhotos(p.slice(-1))} max={1} />
+    <FormModal photosLoading={photosLoading} title={initial ? '반려동물 정보' : '반려동물 등록'} onClose={onClose} onSave={save} onDelete={initial ? del : undefined} saving={saving}>
+      <PhotoField label="프로필 사진" photos={photos} onChange={(p) => setPhotos(p.slice(-1))} max={1} onLoadingChange={setPhotosLoading} />
       <Field label="이름 *" value={name} onChangeText={setName} placeholder="예) 다로" maxLength={LIMITS.name} />
       <Label>종류</Label>
       <SelectChips

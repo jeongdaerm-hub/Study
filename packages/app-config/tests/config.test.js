@@ -112,3 +112,32 @@ test('웹 앱 주소: 공식 /Study/<앱>, 배포 전 /Study/<앱>/preview', () 
   delete process.env.WEB_CHANNEL;
   delete process.env.WEB_BUILD_ID;
 });
+
+test('앱 아이콘: 지정하면 아이콘·적응형·테마·웹 아이콘, 없으면 기본 그대로', () => {
+  const none = createAppConfig(base);
+  assert.equal(none.icon, undefined);
+  assert.equal(none.android.adaptiveIcon, undefined);
+  const c = createAppConfig({
+    ...base,
+    icons: { icon: './assets/icon.png', adaptiveForeground: './assets/fg.png', adaptiveBackground: './assets/bg.png', monochrome: './assets/mono.png', favicon: './assets/fav.png' },
+  });
+  assert.equal(c.icon, './assets/icon.png');
+  assert.deepEqual(c.android.adaptiveIcon, { foregroundImage: './assets/fg.png', backgroundImage: './assets/bg.png', monochromeImage: './assets/mono.png' });
+  assert.equal(c.web.favicon, './assets/fav.png');
+  assert.deepEqual(createAppConfig({ ...base, brandColor: '#FF8A00', icons: { adaptiveForeground: './fg.png' } }).android.adaptiveIcon, { foregroundImage: './fg.png', backgroundColor: '#FF8A00' });
+});
+
+test('다로펫: 아이콘 파일이 실제로 있고 1024×1024 PNG', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = path.resolve(__dirname, '../../../apps/pet');
+  const cfg = require(path.join(dir, 'app.config.js'));
+  const files = [cfg.icon, cfg.android.adaptiveIcon.foregroundImage, cfg.android.adaptiveIcon.backgroundImage, cfg.android.adaptiveIcon.monochromeImage, cfg.web.favicon];
+  for (const f of files) {
+    const buf = fs.readFileSync(path.join(dir, f));
+    assert.equal(buf.subarray(1, 4).toString(), 'PNG', f);
+    const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
+    assert.equal(w, h, `${f} 정사각형`);
+    assert.ok(w >= 512, `${f} 512px 이상`);
+  }
+});

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Label, MAX_PHOTOS, pickPhotos, useDialog } from '@daro/app-core';
 import { color } from '../theme.ts';
 
@@ -9,19 +9,33 @@ export function PhotoField({
   photos,
   onChange,
   max = MAX_PHOTOS,
+  onLoadingChange,
 }: {
   label?: string;
   photos: string[];
   onChange: (p: string[]) => void;
   max?: number;
+  /** 사진 준비 중 여부 → 화면의 저장 버튼을 잠시 막는 데 사용 */
+  onLoadingChange?: (loading: boolean) => void;
 }) {
   const { notify } = useDialog();
+  /** 고른 사진을 준비(축소·위치정보 제거) 중인 장수 */
+  const [preparing, setPreparing] = useState(0);
   const add = async (source: 'library' | 'camera') => {
+    if (preparing) return; // 준비 중에는 추가 안 받음
     try {
-      const uris = await pickPhotos(source, max - photos.length);
+      const uris = await pickPhotos(source, max - photos.length, {
+        onPicked: (n) => {
+          setPreparing(n);
+          onLoadingChange?.(true);
+        },
+      });
       if (uris.length) onChange([...photos, ...uris]);
     } catch (e) {
       await notify('사진', e instanceof Error ? e.message : '사진을 불러오지 못했어요.');
+    } finally {
+      setPreparing(0);
+      onLoadingChange?.(false);
     }
   };
   return (
@@ -43,16 +57,20 @@ export function PhotoField({
             </Pressable>
           </View>
         ))}
-        {photos.length < max && (
+        {Array.from({ length: preparing }, (_, i) => (
+          <View key={`preparing-${i}`} style={[st.thumb, st.add]} accessibilityLabel="사진 불러오는 중">
+            <ActivityIndicator color={color.primary} />
+            <Text style={[st.addText, { fontSize: 11, marginTop: 4 }]}>불러오는 중</Text>
+          </View>
+        ))}
+        {!preparing && photos.length < max && (
           <>
             <Pressable style={[st.thumb, st.add]} onPress={() => add('library')} accessibilityLabel="앨범에서 선택">
               <Text style={st.addText}>🖼️{'\n'}앨범</Text>
             </Pressable>
-            {Platform.OS !== 'web' && (
-              <Pressable style={[st.thumb, st.add]} onPress={() => add('camera')} accessibilityLabel="사진 촬영">
-                <Text style={st.addText}>📷{'\n'}촬영</Text>
-              </Pressable>
-            )}
+            <Pressable style={[st.thumb, st.add]} onPress={() => add('camera')} accessibilityLabel="사진 촬영">
+              <Text style={st.addText}>📷{'\n'}촬영</Text>
+            </Pressable>
           </>
         )}
       </ScrollView>

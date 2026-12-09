@@ -21,6 +21,17 @@ export interface DaroAppOptions {
   variant?: 'production' | 'preview';
   versionManifestUrl?: string;
   plugins?: unknown[];
+  /** 앱 아이콘 파일 경로 (앱 폴더 기준, 1024×1024 PNG). 바꾸면 새 APK 설치 필요 */
+  icons?: {
+    icon?: string;
+    /** 안드로이드 적응형 아이콘 전경 (투명 배경, 가운데 66% 안에 그림) */
+    adaptiveForeground?: string;
+    adaptiveBackground?: string;
+    /** 안드로이드 13+ 테마 아이콘 (흰색 실루엣) */
+    monochrome?: string;
+    /** 웹 앱 탭·홈 화면 아이콘 */
+    favicon?: string;
+  };
   extra?: Record<string, unknown>;
 }
 

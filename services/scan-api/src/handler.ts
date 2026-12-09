@@ -26,6 +26,10 @@ export interface HandlerConfig {
   /** 이미지 1장 최대 바이트 (디코딩 후) */
   maxImageBytes?: number;
   now?: () => Date;
+  /** CORS 로 허용할 요청 헤더 (로그인 토큰을 보내는 배포면 Authorization 등 추가) */
+  allowHeaders?: string[];
+  /** GET /health 응답에 덧붙일 정보 (예: AI 키 등록 여부) */
+  health?: () => Record<string, string | number | boolean>;
   /** 운영 지표 로그 (본문·사진 내용은 절대 포함하지 않음) */
   log?: (event: Record<string, string | number>) => void;
 }
@@ -91,7 +95,10 @@ export function createHandler(cfg: HandlerConfig) {
   const ipMinute = new RateLimiter((cfg.perMinute ?? 5) * 4, 60_000, () => now().getTime());
   const log = cfg.log ?? (() => {});
 
-  return async function handle(req: Request, clientIp: string): Promise<Response> {
+  /**
+   * @param rateKey 요청 제한 기준 (로그인 사용자 ID 등). 없으면 본문의 installId
+   */
+  return async function handle(req: Request, clientIp: string, rateKey?: string): Promise<Response> {
     const url = new URL(req.url);
     const origin = req.headers.get('origin');
     const cors: Record<string, string> = {};
@@ -105,10 +112,10 @@ export function createHandler(cfg: HandlerConfig) {
     if (req.method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
-        headers: { ...cors, 'Access-Control-Allow-Methods': 'POST, GET', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' },
+        headers: { ...cors, 'Access-Control-Allow-Methods': 'POST, GET', 'Access-Control-Allow-Headers': ['Content-Type', ...(cfg.allowHeaders ?? [])].join(', '), 'Access-Control-Max-Age': '600' },
       });
     }
-    if (url.pathname === '/health' && req.method === 'GET') return reply(200, { ok: true });
+    if (url.pathname === '/health' && req.method === 'GET') return reply(200, { ...cfg.health?.(), ok: true });
     if (url.pathname !== '/v1/scan') return reply(404, { ok: false, error: 'not_found' });
     if (req.method !== 'POST') return reply(405, { ok: false, error: 'method_not_allowed' });
     if (!(req.headers.get('content-type') ?? '').startsWith('application/json')) return reply(415, { ok: false, error: 'bad_request' });
@@ -128,7 +135,8 @@ export function createHandler(cfg: HandlerConfig) {
     if (!Array.isArray(images) || images.length === 0 || images.length > maxImages) return reply(400, { ok: false, error: 'bad_request' });
 
     // 요청 제한: 설치 ID 기준 + IP 기준
-    const wait = Math.max(minute.take(installId), day.take(installId), ipMinute.take(clientIp));
+    const who = rateKey ?? installId;
+    const wait = Math.max(minute.take(who), day.take(who), ipMinute.take(clientIp));
     if (wait > 0) return reply(429, { ok: false, error: 'rate_limited' }, { 'Retry-After': String(wait) });
 
     const inputs: ImageInput[] = [];

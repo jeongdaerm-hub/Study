@@ -9,6 +9,7 @@ import { PetSwitcher } from '../components/PetSwitcher.tsx';
 import { LabEditor, VaccineEditor, VisitEditor } from './HealthEditors.tsx';
 import { ScanFlow } from './ScanFlow.tsx';
 import { color } from '../theme.ts';
+import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
 
 type Tab = 'visit' | 'lab' | 'vaccine';
 type Editing = { tab: 'visit'; item?: VisitRecord } | { tab: 'lab'; item?: LabResult } | { tab: 'vaccine'; item?: Vaccination } | null;
@@ -21,6 +22,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
   const pet = useCurrentPet();
   const [tab, setTab] = useState<Tab>('visit');
   const [editing, setEditing] = useState<Editing>(null);
+  const quickDelete = useQuickDelete();
   const [scan, setScan] = useState(false);
   if (!pet) return null;
 
@@ -53,15 +55,22 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
         options={[
           { value: 'visit', label: `진료 ${visits.length}` },
           { value: 'lab', label: `검사 수치 ${labs.length}` },
-          { value: 'vaccine', label: `예방접종 ${vaccines.length}` },
+          { value: 'vaccine', label: `예방접종·구충 ${vaccines.length}` },
         ]}
       />
+      <Text style={[s.hint, { marginTop: 0, marginBottom: 6 }]}>💡 눌러서 수정 · 꾹 눌러서 삭제</Text>
 
       {tab === 'visit' && (
         <Card>
           {visits.length === 0 && <EmptyState icon="🏥" text="진료 기록이 없어요." />}
           {visits.map((v) => (
-            <Pressable key={v.id} style={s.rowItem} onPress={() => setEditing({ tab: 'visit', item: v })} accessibilityRole="button">
+            <Pressable
+              key={v.id}
+              style={[s.rowItem, noSelect]}
+              onPress={() => setEditing({ tab: 'visit', item: v })}
+              {...longPressDelete(() => void quickDelete('visits', v.id, '진료 기록', `${v.date} '${v.reason}' 진료 기록을 삭제할까요? 첨부 사진도 함께 지워져요.`))}
+              accessibilityRole="button"
+            >
               <View style={{ flex: 1 }}>
                 <Text style={s.sub}>{v.date} · {v.hospital || '병원 미입력'}</Text>
                 <Text style={s.title}>{v.reason}</Text>
@@ -82,13 +91,18 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
             const bad = abnormalItems(l).length;
             return (
               <Card key={l.id}>
-                <Pressable onPress={() => setEditing({ tab: 'lab', item: l })} accessibilityRole="button">
+                <Pressable
+                  style={noSelect}
+                  onPress={() => setEditing({ tab: 'lab', item: l })}
+                  {...longPressDelete(() => void quickDelete('labs', l.id, '검사 결과', `${l.date} '${l.title || '검사'}' 결과를 삭제할까요? 첨부 사진도 함께 지워져요.`))}
+                  accessibilityRole="button"
+                >
                   <View style={[s.row, { justifyContent: 'space-between', marginBottom: 8 }]}>
                     <View>
                       <Text style={s.sub}>{l.date}</Text>
                       <Text style={s.title}>{l.title || '검사'}</Text>
                     </View>
-                    <LevelBadge level={bad ? 'watch' : 'ok'} />
+                    {l.items.length > 0 && <LevelBadge level={bad ? 'watch' : 'ok'} />}
                   </View>
                   {l.items.map((i) => {
                     const f = labFlag(i);
@@ -108,6 +122,13 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
                     );
                   })}
                   {!!l.memo && <Text style={s.hint}>메모: {l.memo}</Text>}
+                  {!!l.photos?.length && (
+                    <View style={[s.row, { gap: 6, marginTop: 8, flexWrap: 'wrap' }]}>
+                      {l.photos.map((p) => (
+                        <Image key={p} source={{ uri: p }} style={{ width: 64, height: 64, borderRadius: 8 }} />
+                      ))}
+                    </View>
+                  )}
                 </Pressable>
               </Card>
             );
@@ -122,7 +143,13 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
             const st = latest.has(v.id) ? vaccineStatus(v) : 'none';
             const d = v.nextDate ? daysUntil(v.nextDate) : 0;
             return (
-              <Pressable key={v.id} style={s.rowItem} onPress={() => setEditing({ tab: 'vaccine', item: v })} accessibilityRole="button">
+              <Pressable
+                key={v.id}
+                style={[s.rowItem, noSelect]}
+                onPress={() => setEditing({ tab: 'vaccine', item: v })}
+                {...longPressDelete(() => void quickDelete('vaccines', v.id, '접종 기록', `${v.date} '${v.name}' 기록을 삭제할까요? 연결된 접종 일정·알림도 함께 삭제돼요.`))}
+                accessibilityRole="button"
+              >
                 <View style={{ flex: 1 }}>
                   <Text style={s.title}>{v.name}</Text>
                   <Text style={s.sub}>접종 {v.date}{v.hospital ? ` · ${v.hospital}` : ''}</Text>

@@ -10,6 +10,11 @@ const MAX_EDGE = 1280; // 긴 변 최대 픽셀 (용량 절감)
 export interface PickPhotoMessages {
   cameraDenied?: string;
   libraryDenied?: string;
+  /**
+   * 사진을 고른 직후(축소·위치정보 제거 처리 전) 호출 — 고른 장수
+   * 처리에 몇 초 걸릴 수 있어 화면에 '사진 준비 중' 표시를 띄우는 데 사용
+   */
+  onPicked?: (count: number) => void;
 }
 
 const isWeb = Platform.OS === 'web';
@@ -65,6 +70,25 @@ export async function pickImagesForUpload(
   );
 }
 
+/**
+ * 문서 사진을 기록에 첨부할 형태로
+ *  - 앱: 이미 앱 사진 폴더에 있으므로 그대로
+ *  - 웹: 브라우저 저장 공간 한도 대비 긴 변 1280px·압축 0.6 으로 줄임 (글자는 읽히는 정도)
+ */
+export async function photoForRecord(uri: string): Promise<string> {
+  if (!isWeb) return uri;
+  try {
+    const probe = await ImageManipulator.manipulate(uri).renderAsync();
+    const edge = 1280;
+    const ctx = ImageManipulator.manipulate(uri);
+    if (Math.max(probe.width, probe.height) > edge) ctx.resize(probe.width >= probe.height ? { width: edge } : { height: edge });
+    const out = await (await ctx.renderAsync()).saveAsync({ compress: 0.6, format: SaveFormat.JPEG, base64: true });
+    return out.base64 ? `data:image/jpeg;base64,${out.base64}` : uri;
+  } catch {
+    return uri;
+  }
+}
+
 /** 재인코딩 = 메타데이터(EXIF·GPS) 제거 + 축소, 앱 사진 폴더에 저장 */
 async function processAsset(
   asset: ImagePicker.ImagePickerAsset,
@@ -112,11 +136,14 @@ async function launch(
     allowsMultipleSelection: source === 'library',
     selectionLimit: remain,
   };
+  // 웹(앱 껍데기 안 포함)은 capture 속성으로 휴대폰 카메라를 바로 염
   const result =
-    source === 'camera' && !isWeb
-      ? await ImagePicker.launchCameraAsync(options)
+    source === 'camera'
+      ? await ImagePicker.launchCameraAsync(isWeb ? { ...options, cameraType: ImagePicker.CameraType.back } : options)
       : await ImagePicker.launchImageLibraryAsync(options);
-  return result.canceled ? null : result;
+  if (result.canceled || !result.assets?.length) return null;
+  msg.onPicked?.(Math.min(result.assets.length, remain));
+  return result;
 }
 
 /** 앱 전용 사진 폴더 안의 파일만 삭제 (경로 조작 방지) */

@@ -16,6 +16,7 @@ on:
       - 'apps/*/app.config.js'
       - 'apps/*/package.json'
       - 'apps/*/eas.json'
+      - 'apps/*/assets/**'
       - 'package-lock.json'
       - 'packages/app-config/**'
       - 'packages/app-core/src/shell/**'
@@ -29,6 +30,7 @@ on:
       - 'apps/*/app.config.js'
       - 'apps/*/package.json'
       - 'apps/*/eas.json'
+      - 'apps/*/assets/**'
       - 'package-lock.json'
       - 'packages/app-config/**'
       - 'packages/app-core/src/shell/**'
@@ -155,6 +157,10 @@ jobs:
           if [ "$APP_VARIANT" = preview ]; then
             TAG="$APP-android-test"; TITLE="다로 $APP 테스트 앱 ($SHORT)"
             LINE1="**테스트 앱** (커밋 \`$SHORT\`, $SIZE) — 실제 앱과 나란히 설치, 맨 위에 보라색 '🧪 배포 전 버전' 띠"
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # 승인 전(작업 중) 앱: 공식 다운로드 페이지(pet-android)는 건드리지 않고 확인용 페이지에만
+            TAG="$APP-android-pr"; TITLE="다로 $APP 앱 · 승인 전 확인용 ($SHORT)"
+            LINE1="**승인 전 확인용 앱** (커밋 \`$SHORT\`, $SIZE) — 나(관리자)만 먼저 설치해서 확인. 다른 사람에게는 승인(합치기) 후 공식 다운로드 페이지로 나가요"
           else
             TAG="$APP-android"; TITLE="다로 $APP 앱 ($SHORT)"
             LINE1="**다로 $APP 앱** (커밋 \`$SHORT\`, $SIZE) — 설치 한 번이면 끝. 새 기능은 앱을 켤 때 자동으로 받아요 ('업데이트 중 N%')"

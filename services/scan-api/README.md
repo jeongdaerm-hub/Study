@@ -30,11 +30,12 @@ Cloudflare Workers: `src/worker.ts` 진입점, `wrangler secret put ANTHROPIC_AP
 
 | 이름 | 필수 | 기본값 | 설명 |
 |---|---|---|---|
-| `ANTHROPIC_API_KEY` | ✅ | — | 없으면 서버가 시작하지 않음 |
+| `ANTHROPIC_API_KEY` | 둘 중 하나 ✅ | — | Claude (유료, 정확도 최우선). 있으면 이걸 사용 |
+| `GEMINI_API_KEY` | 둘 중 하나 ✅ | — | Google Gemini `gemini-3.8-flash` (무료 등급 가능, 카드 불필요). 무료 등급은 Google 이 입력을 서비스 개선에 쓸 수 있음 → 앱에 안내 표시. 둘 다 없으면 서버가 시작하지 않음 |
 | `ALLOWED_ORIGINS` | | (없음) | 브라우저 호출 허용 출처, 쉼표 구분. 네이티브 앱은 해당 없음 |
 | `RATE_PER_MINUTE` | | 5 | 설치 ID 당 분당 요청 수 |
 | `RATE_PER_DAY` | | 50 | 설치 ID 당 하루 요청 수 |
-| `SCAN_MODEL` | | `claude-opus-5-5` | 사용할 모델 |
+| `SCAN_MODEL` | | `claude-opus-5-5` / `gemini-3.8-flash` | 사용할 모델 (엔진별 기본값) |
 | `PORT` | | 8787 | |
 | `TRUST_PROXY` | | — | `1` 이면 X-Forwarded-For 첫 IP 사용 (프록시 뒤일 때만) |
 

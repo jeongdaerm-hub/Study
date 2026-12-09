@@ -8,7 +8,7 @@ import { readSyncConfig, Syncer, type KeyValue, type OutboxOp, type RemoteChange
  * 가족 공유: 같은 가족끼리 기록을 함께 봄 (모든 다로 앱 공용)
  *  - 앱 데이터는 지금처럼 폰에 저장 (인터넷이 없어도 기록 가능)
  *  - 가족에 들어가 있으면 바뀐 기록을 서버(Supabase)와 주고받음
- *  - 언제: 앱을 켤 때, 앞으로 돌아올 때, 기록을 저장한 직후, 켜져 있는 동안 1분마다
+ *  - 언제: 앱을 켤 때, 앞으로 돌아올 때, 기록을 저장한 직후, 켜져 있는 동안 5분마다, [지금 동기화] 버튼
  */
 export interface FamilySource {
   snapshot: () => OutboxOp[];
@@ -23,9 +23,15 @@ interface FamilyApi {
   createFamily: (familyName: string, myName: string) => Promise<void>;
   joinFamily: (code: string, myName: string) => Promise<void>;
   createInvite: () => Promise<string>;
+  revokeInvites: () => Promise<number>;
+  removeMember: (userId: string) => Promise<void>;
   leaveFamily: () => Promise<void>;
   logout: () => Promise<void>;
   syncNow: () => Promise<void>;
+  /** 서버 기능 호출용 로그인 토큰 (서버 미설정이면 null) */
+  accessToken: () => Promise<string | null>;
+  /** 서버 주소·공개 키 (서버 미설정이면 null) */
+  server: { url: string; anonKey: string } | null;
 }
 
 const Ctx = createContext<FamilyApi | null>(null);
@@ -36,7 +42,7 @@ const kv: KeyValue = {
   remove: (k) => AsyncStorage.removeItem(k),
 };
 
-const AUTO_SYNC_MS = 60_000;
+const AUTO_SYNC_MS = 5 * 60_000;
 const AFTER_CHANGE_MS = 1500;
 
 export function FamilySyncProvider({ appSlug, source, children }: { appSlug: string; source: FamilySource; children: React.ReactNode }) {
@@ -87,7 +93,7 @@ export function FamilySyncProvider({ appSlug, source, children }: { appSlug: str
     };
   }, [source, syncer]);
 
-  // 앞으로 돌아올 때 + 켜져 있는 동안 1분마다
+  // 앞으로 돌아올 때 + 켜져 있는 동안 5분마다
   useEffect(() => {
     const tick = setInterval(() => {
       if (AppState.currentState === 'active') void syncer.sync();
@@ -114,11 +120,15 @@ export function FamilySyncProvider({ appSlug, source, children }: { appSlug: str
       createFamily: (f, m) => syncer.createFamily(f, m),
       joinFamily: (c, m) => syncer.joinFamily(c, m),
       createInvite: () => syncer.createInvite(),
+      revokeInvites: () => syncer.revokeInvites(),
+      removeMember: (id) => syncer.removeMember(id),
       leaveFamily: () => syncer.leaveFamily(),
       logout: () => syncer.logout(),
       syncNow,
+      accessToken: () => (config ? syncer.accessToken() : Promise.resolve(null)),
+      server: config,
     }),
-    [status, syncer, syncNow],
+    [status, syncer, syncNow, config],
   );
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

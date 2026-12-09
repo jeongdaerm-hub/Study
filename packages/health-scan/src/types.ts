@@ -2,7 +2,7 @@
  * 건강수첩 사진 인식 결과 (AI 가 돌려주는 형식)
  * 서버·앱·웹 미리보기 모두 이 형식을 사용
  */
-export type DocumentType = 'vaccination_record' | 'vet_receipt' | 'lab_report' | 'prescription' | 'other';
+export type DocumentType = 'vaccination_record' | 'vet_receipt' | 'lab_report' | 'checkup' | 'prescription' | 'other';
 export type Confidence = 'high' | 'medium' | 'low';
 export type FollowUpType = 'vaccine' | 'medicine' | 'hospital' | 'etc';
 
@@ -50,6 +50,14 @@ export interface ScannedFollowUp {
   confidence: Confidence;
 }
 
+/** 문서에 적힌 몸무게 (건강검진·진료 기록) */
+export interface ScannedWeight {
+  date: string;
+  /** kg (g·lb 표기는 kg 로 변환) */
+  kg: number;
+  confidence: Confidence;
+}
+
 export interface ScanResult {
   documentType: DocumentType;
   /** 문서에 적힌 반려동물 이름 (선택한 펫과 다른지 확인용) */
@@ -58,6 +66,7 @@ export interface ScanResult {
   labs: ScannedLab[];
   vaccines: ScannedVaccine[];
   followUps: ScannedFollowUp[];
+  weights: ScannedWeight[];
   /** 읽기 어려웠던 부분 등 안내 */
   warnings: string[];
 }

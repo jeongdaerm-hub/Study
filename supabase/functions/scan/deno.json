@@ -1,0 +1,9 @@
+{
+  "imports": {
+    "@anthropic-ai/sdk": "npm:@anthropic-ai/sdk@1.6.0",
+    "@anthropic-ai/sdk/": "npm:/@anthropic-ai/sdk@1.6.0/",
+    "zod": "npm:zod@4.6.7",
+    "@google/genai": "npm:@google/genai@3.8.0",
+    "@daro/health-scan": "../../../packages/health-scan/src/index.ts"
+  }
+}

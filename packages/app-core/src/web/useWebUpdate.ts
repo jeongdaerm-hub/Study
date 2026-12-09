@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isHostedWeb, webInfo, webUrl } from './runtime.ts';
+import { isHostedWeb, readManualMark, saveChoice, shouldReturnToOfficial, webInfo, webUrl, writeManualMark } from './runtime.ts';
 
 /**
  * 웹 앱 인앱 업데이트
- *  - 앱을 켤 때 새 버전이 있으면: '업데이트 중 N%' (새 파일 미리 받기) → 새 버전으로 다시 시작
- *  - 쓰는 도중 새 버전이 나오면: 화면을 막지 않고 배너 → [지금 적용] 또는 다음에 켤 때 적용
+ *  - 앱을 켤 때 / 2분 넘게 다른 앱에 있다가 다시 열 때 새 버전이 있으면: 바로 '업데이트 중 N%' → 새 버전으로 다시 시작
+ *  - 쓰는 도중(30분마다 확인) 새 버전이 나오면: 화면을 막지 않고 배너 → [지금 적용] 또는 다음에 열 때 적용
  */
-const LAUNCH_WINDOW_MS = 8_000; // 켠 직후 이 시간 안에 찾으면 바로 설치
 const RECHECK_MS = 30 * 60 * 1000;
+const REOPEN_MS = 2 * 60 * 1000; // 이만큼 떠나 있다가 돌아오면 '다시 켠 것'으로 봄
 const TRIED_KEY = 'daro:web-update-tried';
 
 export interface WebUpdateState {
@@ -19,13 +19,17 @@ export interface WebUpdateState {
 }
 
 async function fetchLatestBuild(versionUrl: string): Promise<string | null> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 15_000);
   try {
-    const res = await fetch(`${versionUrl}?t=${Date.now()}`, { cache: 'no-store' });
+    const res = await fetch(`${versionUrl}?t=${Date.now()}`, { cache: 'no-store', signal: ctl.signal });
     if (!res.ok) return null;
     const j = (await res.json()) as { buildId?: unknown };
     return typeof j.buildId === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(j.buildId) ? j.buildId : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -61,8 +65,8 @@ async function prefetch(pageUrl: string, onProgress: (p: number | null) => void)
 
 export function useWebUpdate() {
   const [state, setState] = useState<WebUpdateState>({ installing: false, progress: null, ready: null });
-  const startedAt = useRef(Date.now());
   const lastCheck = useRef(0);
+  const hiddenAt = useRef<number | null>(null);
   const w = webInfo();
   const hosted = isHostedWeb();
 
@@ -82,10 +86,26 @@ export function useWebUpdate() {
     [w],
   );
 
-  const check = useCallback(async () => {
+  /** opening = 앱을 켜거나 다시 연 순간 → 새 버전이면 바로 설치 */
+  const check = useCallback(async (opening: boolean) => {
     if (!hosted || !w?.channel) return;
     lastCheck.current = Date.now();
     const latest = await fetchLatestBuild(`${webUrl(w, w.channel)}version.json`);
+    // 배포 전 버전을 보는 중인데 그 버전이 이미 공식으로 확정됐으면 → 공식 버전으로 돌아감 (보라 띠 사라짐)
+    if (opening && w.channel === 'preview') {
+      const official = await fetchLatestBuild(`${webUrl(w, 'production')}version.json`);
+      let mark = readManualMark();
+      if (mark === 'pending' && official) {
+        writeManualMark(official); // 직접 고른 시점의 공식 버전 기억
+        mark = official;
+      }
+      const manualOfficial = mark === 'pending' ? official : mark;
+      if (shouldReturnToOfficial({ channel: w.channel, previewLatest: latest, officialLatest: official, manualOfficial })) {
+        saveChoice('production');
+        location.replace(`${webUrl(w, 'production')}?t=${Date.now()}`);
+        return;
+      }
+    }
     if (!latest || latest === w.buildId) return;
     let tried: string | null = null;
     try {
@@ -93,19 +113,26 @@ export function useWebUpdate() {
     } catch {
       tried = null;
     }
-    // 켠 직후이고, 이번에 이미 시도한 버전이 아니면 바로 설치 (무한 반복 방지)
-    if (Date.now() - startedAt.current < LAUNCH_WINDOW_MS && tried !== latest) await install(latest);
+    // 켜거나 다시 연 순간이고, 이번에 이미 시도한 버전이 아니면 바로 설치 (무한 반복 방지)
+    if (opening && tried !== latest) await install(latest);
     else setState((s) => ({ ...s, ready: latest }));
   }, [hosted, w, install]);
 
   useEffect(() => {
     if (!hosted) return;
-    void check();
+    void check(true);
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && Date.now() - lastCheck.current > RECHECK_MS) void check();
+      if (document.visibilityState === 'hidden') {
+        hiddenAt.current = Date.now();
+        return;
+      }
+      const away = hiddenAt.current ? Date.now() - hiddenAt.current : 0;
+      hiddenAt.current = null;
+      if (away > REOPEN_MS) void check(true);
+      else if (Date.now() - lastCheck.current > RECHECK_MS) void check(false);
     };
     document.addEventListener('visibilitychange', onVisible);
-    const timer = setInterval(() => void check(), RECHECK_MS);
+    const timer = setInterval(() => void check(false), RECHECK_MS);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
       clearInterval(timer);

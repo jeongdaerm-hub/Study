@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { isEmail } from '@daro/sync-core';
 import { useTheme } from '../ui/theme.tsx';
 import { useDialog } from '../ui/Dialog.tsx';
-import { useFamily } from './FamilySync.tsx';
+import { useFamily, useFamilyOptional } from './FamilySync.tsx';
 
 /**
- * 설정 화면의 '가족 공유' 영역
- *  ① 로그인(이메일로 받은 코드) → ② 가족 만들기 / 초대 코드로 참여 → ③ 함께 보기
+ * 설정 화면의 '가족 공유' 영역 (이메일 없이 초대 코드 방식)
+ *  ① 가족 만들기 또는 초대 코드로 참여 (이때 이 폰 전용 계정이 자동으로 생김) → ② 함께 보기
  */
 export function FamilyPanel({ examplePet = '다로' }: { examplePet?: string }) {
   const t = useTheme();
@@ -20,8 +19,6 @@ export function FamilyPanel({ examplePet = '다로' }: { examplePet?: string }) 
       <View style={s.card}>
         {!st.configured ? (
           <Text style={[s.hint, { color: t.sub }]}>가족 공유 서버가 아직 연결되지 않았어요. 준비되면 여기서 가족과 기록을 함께 볼 수 있어요.</Text>
-        ) : !st.session ? (
-          <Login />
         ) : !st.family ? (
           <NoFamily examplePet={examplePet} />
         ) : (
@@ -48,54 +45,6 @@ function useRun() {
   return { busy, run, dialog };
 }
 
-function Login() {
-  const t = useTheme();
-  const f = useFamily();
-  const { busy, run } = useRun();
-  const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
-  const [code, setCode] = useState('');
-  return (
-    <View style={{ gap: 10 }}>
-      <Text style={[s.hint, { color: t.sub }]}>로그인하면 가족과 같은 기록을 함께 보고 함께 적을 수 있어요. 비밀번호 없이 이메일로 받은 코드로 로그인해요.</Text>
-      <TextInput
-        value={email}
-        onChangeText={setEmail}
-        placeholder="이메일"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoCorrect={false}
-        editable={!sent}
-        style={[s.input, { borderColor: t.line, color: t.text }]}
-        accessibilityLabel="이메일"
-      />
-      {sent && (
-        <TextInput
-          value={code}
-          onChangeText={setCode}
-          placeholder="메일로 받은 인증 코드"
-          keyboardType="number-pad"
-          maxLength={10}
-          style={[s.input, { borderColor: t.line, color: t.text }]}
-          accessibilityLabel="인증 코드"
-        />
-      )}
-      {busy ? (
-        <ActivityIndicator color={t.primary} />
-      ) : !sent ? (
-        <Btn label="인증 코드 받기" disabled={!isEmail(email)} onPress={() => run(async () => { await f.sendCode(email); setSent(true); })} />
-      ) : (
-        <>
-          <Btn label="로그인" disabled={code.trim().length < 6} onPress={() => run(() => f.verifyCode(email, code))} />
-          <Pressable onPress={() => { setSent(false); setCode(''); }} style={s.link} accessibilityRole="button">
-            <Text style={{ color: t.sub }}>이메일 다시 입력</Text>
-          </Pressable>
-        </>
-      )}
-    </View>
-  );
-}
-
 function NoFamily({ examplePet }: { examplePet: string }) {
   const t = useTheme();
   const f = useFamily();
@@ -114,7 +63,7 @@ function NoFamily({ examplePet }: { examplePet: string }) {
 
   return (
     <View style={{ gap: 10 }}>
-      <Text style={[s.hint, { color: t.sub }]}>{f.status.session?.email} 로 로그인했어요. 가족을 만들거나, 받은 초대 코드로 들어가세요.</Text>
+      <Text style={[s.hint, { color: t.sub }]}>가족과 같은 기록을 함께 보고 함께 적어요. 이메일·비밀번호 없이, 가족이 만든 초대 코드만 있으면 돼요.</Text>
       {mode === null && (
         <>
           <Btn label="👨‍👩‍👧 새 가족 만들기" onPress={() => setMode('create')} />
@@ -144,7 +93,6 @@ function NoFamily({ examplePet }: { examplePet: string }) {
           <Text style={{ color: t.sub }}>뒤로</Text>
         </Pressable>
       )}
-      {mode === null && <Logout />}
     </View>
   );
 }
@@ -164,14 +112,37 @@ function InFamily() {
   const st = f.status;
   const fam = st.family!;
   const meId = st.session?.userId;
+  const iAmOwner = fam.members.some((m) => m.userId === meId && m.role === 'owner');
   return (
     <View style={{ gap: 8 }}>
       <Text style={[s.title, { color: t.text }]}>🏠 {fam.name}</Text>
       {fam.members.map((m) => (
-        <Text key={m.userId} style={{ color: t.text }}>
-          {m.role === 'owner' ? '👑' : '🙂'} {m.name}
-          {m.userId === meId ? ' (나)' : ''}
-        </Text>
+        <View key={m.userId} style={[s.row, { alignItems: 'center' }]}>
+          <Text style={{ color: t.text, flex: 1 }}>
+            {m.role === 'owner' ? '👑' : '🙂'} {m.name}
+            {m.userId === meId ? ' (나)' : ''}
+          </Text>
+          {iAmOwner && m.userId !== meId && !busy && (
+            <Pressable
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`${m.name} 내보내기`}
+              onPress={() =>
+                run(async () => {
+                  const ok = await dialog.confirm({
+                    title: `${m.name} 님을 내보낼까요?`,
+                    message: '그 폰은 더 이상 가족 기록을 보거나 적을 수 없어요. 다시 들어오려면 새 초대 코드가 필요해요.',
+                    confirmText: '내보내기',
+                    destructive: true,
+                  });
+                  if (ok) await f.removeMember(m.userId);
+                })
+              }
+            >
+              <Text style={{ color: t.danger, fontSize: 13 }}>내보내기</Text>
+            </Pressable>
+          )}
+        </View>
       ))}
       <View style={[s.row, { marginTop: 6 }]}>
         <Text style={{ color: t.sub }}>동기화</Text>
@@ -179,12 +150,13 @@ function InFamily() {
           {st.syncing ? '주고받는 중…' : st.error ? st.error : `마지막 ${when(st.lastSyncedAt)}${st.pending ? ` · 보낼 기록 ${st.pending}건` : ''}`}
         </Text>
       </View>
+      <Text style={[s.hint, { color: t.sub }]}>앱을 지우면 이 폰은 가족에서 빠져요. 다시 들어오려면 가족에게 초대 코드를 받아 주세요 (기록은 서버에 그대로 있어요).</Text>
       {st.conflicts > 0 && (
         <Text style={[s.hint, { color: t.warn }]}>같은 기록을 가족이 먼저 고쳐서, 가족이 저장한 내용으로 맞췄어요 ({st.conflicts}건).</Text>
       )}
       {invite && (
         <View style={[s.invite, { borderColor: t.primary }]}>
-          <Text style={{ color: t.sub, fontSize: 13 }}>초대 코드 (24시간 · 한 번만 사용)</Text>
+          <Text style={{ color: t.sub, fontSize: 13 }}>초대 코드 (7일 동안 · 여러 명 사용 가능)</Text>
           <Text selectable style={[s.code, { color: t.text }]}>{invite}</Text>
           <Text style={{ color: t.sub, fontSize: 12 }}>가족의 폰: 설정 → 가족 공유 → 로그인 → 초대 코드로 참여하기</Text>
         </View>
@@ -195,6 +167,26 @@ function InFamily() {
         <View style={{ gap: 8, marginTop: 6 }}>
           <Btn label="✉️ 가족 초대 코드 만들기" onPress={() => run(async () => setInvite(await f.createInvite()))} />
           <Btn label="🔄 지금 동기화" outline onPress={() => run(f.syncNow)} />
+          <Pressable
+            style={s.link}
+            accessibilityRole="button"
+            onPress={() =>
+              run(async () => {
+                const ok = await dialog.confirm({
+                  title: '초대 코드를 모두 중지할까요?',
+                  message: '코드가 모르는 사람에게 퍼졌을 때 써요. 이미 들어온 가족은 그대로예요. 필요하면 새 코드를 만들면 돼요.',
+                  confirmText: '중지',
+                  destructive: true,
+                });
+                if (!ok) return;
+                const n = await f.revokeInvites();
+                setInvite(null);
+                await dialog.notify('중지했어요', n > 0 ? `초대 코드 ${n}개를 더 이상 쓸 수 없어요.` : '쓸 수 있는 초대 코드가 없었어요.');
+              })
+            }
+          >
+            <Text style={{ color: t.sub }}>🚫 초대 코드 사용 중지</Text>
+          </Pressable>
           <Pressable
             style={s.link}
             accessibilityRole="button"
@@ -215,16 +207,6 @@ function InFamily() {
         </View>
       )}
     </View>
-  );
-}
-
-function Logout() {
-  const t = useTheme();
-  const f = useFamily();
-  return (
-    <Pressable onPress={() => void f.logout()} style={s.link} accessibilityRole="button">
-      <Text style={{ color: t.sub }}>로그아웃</Text>
-    </Pressable>
   );
 }
 
@@ -255,3 +237,28 @@ const s = StyleSheet.create({
   invite: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 12, padding: 12, alignItems: 'center', gap: 4 },
   code: { fontSize: 28, fontWeight: '800', letterSpacing: 4, fontVariant: ['tabular-nums'] },
 });
+
+/** 어느 화면에나 둘 수 있는 작은 [🔄 지금 동기화] (가족에 들어가 있을 때만 보임) */
+export function SyncNowChip() {
+  const t = useTheme();
+  const f = useFamilyOptional();
+  const [busy, setBusy] = useState(false);
+  if (!f?.status.family) return null;
+  const st = f.status;
+  const label = busy || st.syncing ? '주고받는 중…' : st.error ? '⚠️ 동기화 실패 · 다시' : `🔄 지금 동기화${st.lastSyncedAt ? ` · ${when(st.lastSyncedAt)}` : ''}`;
+  return (
+    <Pressable
+      onPress={async () => {
+        if (busy) return;
+        setBusy(true);
+        await f.syncNow().catch(() => undefined);
+        setBusy(false);
+      }}
+      style={{ alignSelf: 'flex-end', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: st.error ? t.danger : t.line, backgroundColor: '#fff', marginBottom: 8 }}
+      accessibilityRole="button"
+      accessibilityLabel="가족 기록 지금 동기화"
+    >
+      <Text style={{ color: st.error ? t.danger : t.sub, fontSize: 12 }}>{label}</Text>
+    </Pressable>
+  );
+}

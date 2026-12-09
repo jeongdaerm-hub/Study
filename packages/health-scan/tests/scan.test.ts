@@ -32,6 +32,17 @@ test('normalizeVaccineName', () => {
   assert.equal(normalizeVaccineName('Rabies'), '광견병');
   assert.equal(normalizeVaccineName('켄넬코프(KC)'), '켄넬코프');
   assert.equal(normalizeVaccineName('심장사상충 검사'), '심장사상충 검사');
+  // 동물병원 수첩의 예방(구충) 기록
+  assert.equal(normalizeVaccineName('심장사상충 예방약'), '심장사상충 예방');
+  assert.equal(normalizeVaccineName('하트가드 플러스'), '심장사상충 예방');
+  assert.equal(normalizeVaccineName('레볼루션'), '심장사상충 예방');
+  assert.equal(normalizeVaccineName('넥스가드 스펙트라'), '심장사상충 예방');
+  assert.equal(normalizeVaccineName('넥스가드'), '외부기생충 예방');
+  assert.equal(normalizeVaccineName('외부 구충'), '외부기생충 예방');
+  assert.equal(normalizeVaccineName('진드기 예방'), '외부기생충 예방');
+  assert.equal(normalizeVaccineName('내부 구충제'), '내부 구충');
+  assert.equal(normalizeVaccineName('드론탈'), '내부 구충');
+  assert.equal(normalizeVaccineName('종합백신'), '종합백신', '종을 모르면 그대로 → 가져올 때 결정');
 });
 
 test('addMonthsKey: 말일 보정', () => {
@@ -148,7 +159,7 @@ test('buildImportPlan: 중복 해제, 최신 접종에만 다음 일정, 추정 
   assert.equal(plan.items.filter((i) => i.kind === 'followUp').length, 1);
   assert.equal(plan.skippedPastFollowUps, 1);
   assert.equal(plan.petNameMismatch, '초코');
-  assert.deepEqual(summarize(plan.items), { vaccine: 3, visit: 0, lab: 0, followUp: 1 }); // 4건 중 중복 1건 해제
+  assert.deepEqual(summarize(plan.items), { vaccine: 3, visit: 0, lab: 0, followUp: 1, weight: 0 }); // 4건 중 중복 1건 해제
 });
 
 test('demoScanResult 는 검증을 통과', () => {
@@ -156,4 +167,52 @@ test('demoScanResult 는 검증을 통과', () => {
   assert.ok(out);
   assert.equal(out.dropped, 0);
   assert.equal(out.result.vaccines.length, 4);
+});
+
+test('몸무게: g·범위·미래·중복 정제, 같은 날 기록은 중복 표시', () => {
+  const out = sanitizeScan(
+    {
+      documentType: 'checkup',
+      weights: [
+        { date: '2026-10-01', kg: 4.256, confidence: 'high' },
+        { date: '2026-10-01', kg: 4.3, confidence: 'high' }, // 같은 날 → 하나만
+        { date: '2026-12-01', kg: 4, confidence: 'high' }, // 미래 → 버림
+        { date: '2026-09-01', kg: 0, confidence: 'high' }, // 0 → 버림
+        { date: '2026-09-02', kg: 999, confidence: 'high' }, // 범위 밖 → 버림
+        { date: '2026-08-01', kg: '3.9', confidence: 'weird' },
+      ],
+    },
+    TODAY,
+  );
+  assert.ok(out);
+  assert.equal(out.result.documentType, 'checkup');
+  assert.deepEqual(out.result.weights, [
+    { date: '2026-10-01', kg: 4.26, confidence: 'high' },
+    { date: '2026-08-01', kg: 3.9, confidence: 'low' },
+  ]);
+  assert.equal(out.dropped, 3);
+
+  const plan = buildImportPlan(out.result, { ...empty, weights: [{ date: '2026-10-01', kg: 4.2 }] }, { todayKey: TODAY });
+  const w = plan.items.filter((i) => i.kind === 'weight');
+  assert.equal(w.length, 2);
+  assert.equal(w[0].duplicate, true);
+  assert.equal(w[0].selected, false);
+  assert.equal(w[1].lowConfidence, true);
+  assert.equal(summarize(plan.items).weight, 1);
+});
+
+test('weights 가 없는 예전 결과도 통과', () => {
+  const out = sanitizeScan({ documentType: 'vet_receipt' }, TODAY);
+  assert.deepEqual(out?.result.weights, []);
+});
+
+test('수첩의 그냥 \'종합백신\' → 고양이는 FVRCP, 개는 DHPPL', () => {
+  const scan = { documentType: 'vaccination_record', petName: null, visits: [], labs: [], followUps: [], weights: [], warnings: [],
+    vaccines: [{ name: '종합백신', date: '2026-10-05', nextDate: null, hospital: '', confidence: 'high' }] } as any;
+  const none = { visits: [], labs: [], vaccines: [], schedules: [], weights: [] } as any;
+  const cat = buildImportPlan(scan, none, { todayKey: '2026-12-09', species: 'cat' }).items[0];
+  const dog = buildImportPlan(scan, none, { todayKey: '2026-12-09', species: 'dog' }).items[0];
+  assert.equal(cat.kind === 'vaccine' && cat.data.name, '종합백신(FVRCP)');
+  assert.equal(dog.kind === 'vaccine' && dog.data.name, '종합백신(DHPPL)');
+  assert.equal(cat.kind === 'vaccine' && cat.data.nextDate, '2027-10-05', '다음 접종일 추정(12개월)');
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diffList, enqueue, EMPTY_STATE, initialUpload, mergeLocal, planPull, pullFrom, sanitizeState, stripLocal } from '../src/engine.ts';
+import { sameShared, diffList, enqueue, EMPTY_STATE, initialUpload, mergeLocal, planPull, pullFrom, sanitizeState, stripLocal } from '../src/engine.ts';
 
 test('기기 전용 값(사진 경로·알림 번호)은 보내지 않음', () => {
   assert.deepEqual(stripLocal({ id: 'a', name: '다로', photo: 'file:///x.jpg', photos: ['file:///y'], notificationId: 'n1' }), { id: 'a', name: '다로' });
@@ -67,4 +67,11 @@ test('저장된 상태 복원: 깨진 값은 버림', () => {
   assert.deepEqual(sanitizeState(null), EMPTY_STATE);
   const s = sanitizeState({ familyId: 'f', cursor: -1, revs: { a: 2, b: 'x', c: 0 }, outbox: [{ collection: 'pets', id: 'a', data: null }, { bad: true }] });
   assert.deepEqual(s, { familyId: 'f', cursor: 0, revs: { a: 2 }, outbox: [{ collection: 'pets', id: 'a', data: null }] });
+});
+
+test('같은 내용인지: 키 순서·기기 전용 값 무시', () => {
+  assert.equal(sameShared({ id: 'a', x: 1, y: 2, photos: ['p'] }, { y: 2, id: 'a', x: 1 }), true);
+  assert.equal(sameShared({ id: 'a', x: 1 }, { id: 'a', x: 2 }), false);
+  assert.equal(sameShared(null, null), true);
+  assert.equal(sameShared(null, { id: 'a' }), false);
 });

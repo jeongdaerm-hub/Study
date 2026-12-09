@@ -5,15 +5,17 @@
  *  - 다음 접종일이 없으면 일반 간격으로 '추정' 제안
  *  - 지난 날짜의 예정 일정은 제외
  */
-import type { Confidence, ScanResult, ScannedFollowUp, ScannedLab, ScannedVaccine, ScannedVisit } from './types.ts';
+import type { Confidence, ScanResult, ScannedFollowUp, ScannedLab, ScannedVaccine, ScannedVisit, ScannedWeight } from './types.ts';
 import { addMonthsKey } from './dates.ts';
-import { normalizeVaccineName, vaccineIntervalMonths } from './vaccines.ts';
+import { normalizeVaccineName, vaccineForSpecies, vaccineIntervalMonths } from './vaccines.ts';
 
 export interface ExistingRecords {
   visits: { date: string; hospital: string; reason: string }[];
   labs: { date: string; items: { name: string }[] }[];
   vaccines: { name: string; date: string }[];
   schedules: { dateTime: string; title: string; type: string }[];
+  /** 없으면 몸무게 중복 검사 생략 (이전 버전 호환) */
+  weights?: { date: string; kg: number }[];
 }
 
 interface Base {
@@ -28,7 +30,8 @@ export type ImportItem =
   | (Base & { kind: 'vaccine'; data: ScannedVaccine; nextEstimated: boolean })
   | (Base & { kind: 'visit'; data: ScannedVisit })
   | (Base & { kind: 'lab'; data: ScannedLab })
-  | (Base & { kind: 'followUp'; data: ScannedFollowUp });
+  | (Base & { kind: 'followUp'; data: ScannedFollowUp })
+  | (Base & { kind: 'weight'; data: ScannedWeight });
 
 export interface ImportPlan {
   items: ImportItem[];
@@ -48,8 +51,11 @@ const dayOf = (iso: string) => {
 export function buildImportPlan(
   scan: ScanResult,
   existing: ExistingRecords,
-  opts: { todayKey: string; petName?: string },
+  opts: { todayKey: string; petName?: string; species?: 'dog' | 'cat' | 'other' },
 ): ImportPlan {
+  // '종합백신'만 적힌 수첩 → 반려동물 종류에 맞는 이름으로
+  const vacName = (n: string) => vaccineForSpecies(normalizeVaccineName(n), opts.species);
+  scan = { ...scan, vaccines: scan.vaccines.map((v) => ({ ...v, name: vacName(v.name) })) };
   const items: ImportItem[] = [];
   let seq = 0;
   const key = (k: string) => `${k}-${seq++}`;
@@ -57,11 +63,11 @@ export function buildImportPlan(
   // ── 예방접종
   const latestByName = new Map<string, string>();
   for (const v of [...existing.vaccines, ...scan.vaccines]) {
-    const n = normalizeVaccineName(v.name);
+    const n = vacName(v.name);
     if (!latestByName.has(n) || v.date > latestByName.get(n)!) latestByName.set(n, v.date);
   }
   for (const v of scan.vaccines) {
-    const dup = existing.vaccines.some((e) => normalizeVaccineName(e.name) === v.name && e.date === v.date);
+    const dup = existing.vaccines.some((e) => vacName(e.name) === v.name && e.date === v.date);
     const isLatest = latestByName.get(v.name) === v.date;
     let nextDate = isLatest ? v.nextDate : null;
     let nextEstimated = false;
@@ -102,6 +108,12 @@ export function buildImportPlan(
     items.push({ kind: 'lab', key: key('lab'), data: l, duplicate: dup, selected: !dup, lowConfidence: low(l.confidence) });
   }
 
+  // ── 몸무게 (같은 날 기록이 있으면 중복)
+  for (const w of scan.weights ?? []) {
+    const dup = (existing.weights ?? []).some((e) => e.date === w.date);
+    items.push({ kind: 'weight', key: key('kg'), data: w, duplicate: dup, selected: !dup, lowConfidence: low(w.confidence) });
+  }
+
   // ── 앞으로의 일정
   let skippedPastFollowUps = 0;
   for (const f of scan.followUps) {
@@ -125,7 +137,7 @@ export function buildImportPlan(
 
 /** 선택된 항목 개수 요약 */
 export function summarize(items: ImportItem[]): Record<ImportItem['kind'], number> {
-  const s = { vaccine: 0, visit: 0, lab: 0, followUp: 0 };
+  const s = { vaccine: 0, visit: 0, lab: 0, followUp: 0, weight: 0 };
   for (const i of items) if (i.selected) s[i.kind]++;
   return s;
 }

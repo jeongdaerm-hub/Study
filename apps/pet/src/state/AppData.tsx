@@ -1,19 +1,24 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import {
   cancelReminder,
   deletePhotos,
+  scheduleReminder,
   initNotifications,
   loadList,
   loadValidList,
+  MAX_PHOTOS,
   newId,
   rollForward,
   saveList,
   storageKey,
 } from '@daro/app-core';
-import type { Collection, PetDb, Schedule, ScheduleType, Vaccination } from '../types.ts';
+import type { Collection, FeederPlan, PetDb, Schedule, ScheduleType, Vaccination } from '../types.ts';
+import { feederReminders, runFeeders } from '../logic/feeder.ts';
+import { preventionSchedule } from '../logic/health.ts';
 import type { ImportItem } from '@daro/health-scan';
 import { diffList, mergeLocal, type OutboxOp, type RemoteChange, type Row } from '@daro/sync-core';
-import { isLab, isLog, isPet, isSchedule, isVaccine, isVisit, isWeight } from '../logic/validate.ts';
+import { isFeeder, isLab, isLog, isPet, isSchedule, isVaccine, isVisit, isWeight } from '../logic/validate.ts';
 import { PET_CHANNEL, schedulePetReminder } from '../notifications.ts';
 import { buildSample } from '../data/sample.ts';
 
@@ -26,8 +31,12 @@ const COLLECTIONS: { [K in Collection]: (x: unknown) => x is PetDb[K][number] } 
   weights: isWeight,
   logs: isLog,
   schedules: isSchedule,
+  feeders: isFeeder,
 };
 const keyOf = (c: Collection) => storageKey('pet', c, 2);
+/** 이 폰에 예약한 급식 알림 번호 (폰마다 다름 → 공유 안 함) */
+const FEEDER_NOTIFS_KEY = storageKey('pet', 'feeder-notifs', 1);
+const REPLAN_MS = 6 * 60 * 60 * 1000;
 const CURRENT_KEY = storageKey('pet', 'current', 2);
 
 /** 다른 폰에서 받은 기록에 없는 '기기 전용' 값의 기본값 (사진은 각 폰에만) */
@@ -43,7 +52,7 @@ export interface SyncSource {
   subscribe: (listener: (ops: OutboxOp[]) => void) => () => void;
 }
 
-const EMPTY: PetDb = { pets: [], visits: [], labs: [], vaccines: [], weights: [], logs: [], schedules: [] };
+const EMPTY: PetDb = { pets: [], visits: [], labs: [], vaccines: [], weights: [], logs: [], schedules: [], feeders: [] };
 type Item<C extends Collection> = PetDb[C][number];
 
 interface AppData {
@@ -59,6 +68,8 @@ interface AppData {
   saveSchedule: (s: Schedule) => Promise<void>;
   toggleScheduleDone: (id: string) => Promise<void>;
   saveVaccine: (v: Vaccination) => Promise<void>;
+  /** 자동 급식기 저장 (지금부터 급식을 기록) */
+  saveFeeder: (f: FeederPlan) => Promise<void>;
   loadSample: () => Promise<void>;
   /** 가족 공유 동기화 연결점 */
   syncSource: SyncSource;
@@ -69,13 +80,14 @@ interface AppData {
 export interface ImportOptions {
   /** 지난 진료·접종을 일정 '완료'로도 기록 */
   syncHistory: boolean;
-  /** 첫 진료 기록에 첨부할 원본 사진 */
-  photoUri?: string;
+  /** 원본 서류 사진 → 첫 진료 기록(없으면 첫 검사 기록)에 첨부 */
+  photoUris?: string[];
 }
 export interface ImportSummary {
   vaccines: number;
   visits: number;
   labs: number;
+  weights: number;
   schedules: number;
 }
 
@@ -232,8 +244,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         await saveSchedule({
           id: scheduleId,
           petId: v.petId,
-          type: 'vaccine',
-          title: `${v.name} 접종`,
+          ...preventionSchedule(v.name),
           memo: v.hospital ? `병원: ${v.hospital}` : '',
           dateTime: new Date(y, m - 1, d, 10, 0).toISOString(),
           remindBefore: 1440,
@@ -249,30 +260,99 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [saveSchedule, remove, upsert],
   );
 
+  /** 자동 급식기: 지난 급식 시간을 식사 기록으로 (앱 켤 때·1분마다·앞으로 돌아올 때) */
+  const tickFeeders = useCallback(async () => {
+    const r = runFeeders(ref.current.feeders, ref.current.logs, new Date());
+    if (r.logs.length) await persist('logs', [...r.logs, ...ref.current.logs]);
+    if (r.plans.length) {
+      const next = new Map(r.plans.map((p) => [p.id, p]));
+      await persist('feeders', ref.current.feeders.map((p) => next.get(p.id) ?? p));
+    }
+  }, [persist]);
+
+  /** 급식 알림 다시 예약: 급식기·예외가 바뀌었거나 6시간이 지났을 때만 (앞으로 7일) */
+  const planned = useRef<{ sig: string; at: number }>({ sig: '', at: 0 });
+  const replanReminders = useCallback(async () => {
+    const plans = ref.current.feeders;
+    const sig = JSON.stringify(plans.map((p) => [p.id, p.enabled, p.slots, p.overrides ?? [], p.food, p.name]));
+    if (sig === planned.current.sig && Date.now() - planned.current.at < REPLAN_MS) return;
+    planned.current = { sig, at: Date.now() };
+    const old = await loadList<string>(FEEDER_NOTIFS_KEY);
+    for (const id of old) await cancelReminder(id);
+    const name = (petId: string) => ref.current.pets.find((p) => p.id === petId)?.name ?? '';
+    const ids: string[] = [];
+    for (const r of feederReminders(plans, name, new Date())) {
+      const id = await scheduleReminder({
+        title: r.title,
+        body: r.body,
+        dateTime: r.at.toISOString(),
+        remindBefore: 0,
+        repeat: 'none',
+        done: false,
+        channelId: PET_CHANNEL,
+      }).catch(() => undefined);
+      if (id) ids.push(id);
+    }
+    await saveList(FEEDER_NOTIFS_KEY, ids);
+  }, []);
+
+  useEffect(() => {
+    if (ready) void replanReminders();
+  }, [ready, db.feeders, db.pets, replanReminders]);
+
+  useEffect(() => {
+    if (!ready) return;
+    void tickFeeders();
+    const timer = setInterval(() => {
+      void tickFeeders();
+      void replanReminders();
+    }, 60_000);
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') void tickFeeders();
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [ready, tickFeeders]);
+
+  const saveFeeder = useCallback(
+    async (f: FeederPlan) => {
+      await tickFeeders(); // 바꾸기 전 급식까지 먼저 기록
+      const saved: FeederPlan = { ...f, generatedUntil: new Date().toISOString() };
+      await persist('feeders', [saved, ...ref.current.feeders.filter((x) => x.id !== f.id)]);
+    },
+    [persist, tickFeeders],
+  );
+
   const loadSample = useCallback(async () => {
     const sample = buildSample(new Date());
     // 일정·접종은 알림 예약 경로를 그대로 타도록 별도 저장
-    for (const c of ['pets', 'visits', 'labs', 'weights', 'logs'] as const) {
+    for (const c of ['pets', 'visits', 'labs', 'weights', 'logs', 'feeders'] as const) {
       await persist(c, [...(sample[c] as never[]), ...(ref.current[c] as never[])] as never);
     }
     for (const s of sample.schedules) await saveSchedule(s);
     for (const v of sample.vaccines) await saveVaccine(v);
     setCurrentPetId(sample.pets[0].id);
-  }, [persist, saveSchedule, saveVaccine, setCurrentPetId]);
+    await tickFeeders();
+  }, [persist, saveSchedule, saveVaccine, setCurrentPetId, tickFeeders]);
 
   const importScan = useCallback(
     async (petId: string, items: ImportItem[], opts: ImportOptions): Promise<ImportSummary> => {
-      const sum: ImportSummary = { vaccines: 0, visits: 0, labs: 0, schedules: 0 };
+      const sum: ImportSummary = { vaccines: 0, visits: 0, labs: 0, weights: 0, schedules: 0 };
       const history: Schedule[] = [];
-      let photoUsed = false;
-      for (const it of items.filter((i) => i.selected)) {
+      const chosen = items.filter((i) => i.selected);
+      // 같은 사진 파일을 여러 기록이 공유하면 삭제 시 함께 지워지므로 한 기록에만 첨부 (진료 우선, 없으면 검사)
+      const photoTarget = chosen.find((i) => i.kind === 'visit') ?? chosen.find((i) => i.kind === 'lab');
+      const photosFor = (it: ImportItem) => (it === photoTarget ? (opts.photoUris ?? []).slice(0, MAX_PHOTOS) : []);
+      for (const it of chosen) {
         if (it.kind === 'vaccine') {
           const v = it.data;
           // 다음 접종일이 있으면 saveVaccine 이 일정·알림을 자동 등록
           await saveVaccine({ id: newId(), petId, name: v.name, date: v.date, nextDate: v.nextDate ?? undefined, hospital: v.hospital });
           sum.vaccines++;
           if (v.nextDate) sum.schedules++;
-          history.push({ id: newId(), petId, type: 'vaccine', title: `${v.name} 접종`, memo: v.hospital, dateTime: at10(v.date), remindBefore: 0, repeat: 'none', done: true });
+          history.push({ id: newId(), petId, ...preventionSchedule(v.name), memo: v.hospital, dateTime: at10(v.date), remindBefore: 0, repeat: 'none', done: true });
         } else if (it.kind === 'visit') {
           const v = it.data;
           await upsert('visits', {
@@ -284,10 +364,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             diagnosis: v.diagnosis,
             treatment: v.treatment,
             cost: v.cost ?? undefined,
-            // 같은 사진 파일을 여러 기록이 공유하면 삭제 시 함께 지워지므로 첫 기록에만 첨부
-            photos: opts.photoUri && !photoUsed ? [opts.photoUri] : [],
+            photos: photosFor(it),
           });
-          photoUsed ||= !!opts.photoUri;
           sum.visits++;
           history.push({ id: newId(), petId, type: 'hospital', title: `${v.reason} (진료)`, memo: v.hospital, dateTime: at10(v.date), remindBefore: 0, repeat: 'none', done: true });
         } else if (it.kind === 'lab') {
@@ -299,8 +377,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             title: l.title,
             memo: '건강수첩 사진에서 가져옴',
             items: l.items.map((i) => ({ name: i.name, value: i.value, unit: i.unit, refMin: i.refMin ?? undefined, refMax: i.refMax ?? undefined })),
+            photos: photosFor(it),
           });
           sum.labs++;
+        } else if (it.kind === 'weight') {
+          await upsert('weights', { id: newId(), petId, date: it.data.date, kg: it.data.kg });
+          sum.weights++;
         } else {
           const f = it.data;
           await saveSchedule({
@@ -400,11 +482,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       saveSchedule,
       toggleScheduleDone,
       saveVaccine,
+      saveFeeder,
       loadSample,
       importScan,
       syncSource,
     }),
-    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, saveSchedule, toggleScheduleDone, saveVaccine, loadSample, importScan, syncSource],
+    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, saveSchedule, toggleScheduleDone, saveVaccine, saveFeeder, loadSample, importScan, syncSource],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

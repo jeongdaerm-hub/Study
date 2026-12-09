@@ -27,6 +27,11 @@ select status = 'ok' and rev = 2 as second_write from public.upsert_item('pets',
 select status = 'conflict' and rev = 2 and data->>'name' = '다로!' as stale_write_conflicts
   from public.upsert_item('pets', 'p1', '{"name":"옛값"}', false, 1);
 select pg_temp.expect_error($q$select * from public.upsert_item('secrets', 'x', '{}', false, 0)$q$, 'check');
+select status = 'ok' as feeders_allowed from public.upsert_item('feeders', 'f1', '{"name":"급식기"}', false, 0);
+-- 여러 개 한 번에: 새 항목 2개 + 버전이 맞지 않는 항목 1개(충돌)
+select string_agg(id || ':' || status, ',' order by id) = 'b1:ok,b2:ok,p1:conflict' as batch_upsert
+  from public.upsert_items('[{"collection":"logs","id":"b1","data":{"n":1}},{"collection":"logs","id":"b2","data":{"n":2}},{"collection":"pets","id":"p1","data":{"name":"x"},"base_rev":1}]');
+select pg_temp.expect_error($q$select * from public.upsert_items('{"not":"array"}')$q$, 'bad_batch');
 -- 직접 쓰기 금지 (RPC 로만)
 select pg_temp.expect_error($q$insert into public.items (family_id, collection, id, seq) values (public.my_family_id(), 'pets', 'p9', 1)$q$, 'permission denied');
 select pg_temp.expect_error($q$update public.items set data = '{}'$q$, 'permission denied');
@@ -53,15 +58,25 @@ select pg_temp.expect_error($q$select public.join_family('AAAAAAAA', '남')$q$, 
 -- 3) 다래: 초대 코드로 합류 → 같은 기록 봄, 함께 씀
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
 select public.join_family(lower(:'code'), '다래') is not null as joined;
-select count(*) = 1 and min(data->>'name') = '다로!' as darae_sees_pet from public.items;
+select count(*) = 1 and min(data->>'name') = '다로!' as darae_sees_pet from public.items where collection = 'pets';
 select status = 'ok' and rev = 3 as darae_edits from public.upsert_item('pets', 'p1', '{"name":"다로♥"}', false, 2);
 select status = 'ok' as darae_deletes from public.upsert_item('logs', 'l1', '{"kind":"meal"}', false, 0);
 select status = 'ok' and deleted as tombstone from public.upsert_item('logs', 'l1', null, true, 1);
 select count(*) = 2 as two_members from public.family_members;
 
--- 4) 남: 이미 쓴 코드 재사용 불가
+-- 4) 같은 코드로 여러 명 참여 (인원 제한 없음) → 방장이 내보내기, 코드 중지 후엔 참여 불가
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
-select pg_temp.expect_error(format($q$select public.join_family(%L, '남')$q$, :'code'), 'invalid_invite');
+select public.join_family(:'code', '셋째') is not null as same_code_reused;
+select count(*) = 3 as three_members from public.family_members;
+select pg_temp.expect_error($q$select public.remove_member('22222222-2222-2222-2222-222222222222')$q$, 'owner_only');
+select public.revoke_invites() >= 1 as revoked;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select pg_temp.expect_error($q$select public.remove_member('11111111-1111-1111-1111-111111111111')$q$, 'cannot_remove_self');
+select public.remove_member('33333333-3333-3333-3333-333333333333')::text = '' as owner_removed_member;
+select count(*) = 2 as two_members_again from public.family_members;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select pg_temp.expect_error(format($q$select public.join_family(%L, '셋째')$q$, :'code'), 'invalid_invite');
+select count(*) = 0 as removed_sees_nothing from public.items;
 
 -- 5) 나: 다래가 바꾼 값과 seq 순서 확인 → 나가기 → 다래가 방장
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');

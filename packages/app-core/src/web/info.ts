@@ -35,3 +35,23 @@ export function buildTime(buildId: string | null): Date | null {
   return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
 }
 
+
+/**
+ * 배포 전 버전을 보던 관리자를 공식 버전으로 자동으로 돌려보낼지 (앱을 켤 때 판단)
+ *  - 배포 전 주소의 최신 빌드 = 공식 주소의 최신 빌드 → 이미 확정(승인)됨 → 확인할 것 없음 → 돌아감
+ *  - 둘이 다르면(새로 확인할 버전이 있음) 그대로 둠
+ *  - 관리자가 직접 '배포 전 버전 확인하기'를 누른 뒤로 공식 버전이 그대로면 그대로 둠
+ *    (manualOfficial = 직접 고를 때의 공식 빌드. 그 뒤 승인으로 공식이 바뀌면 돌아감)
+ *  - 서버 확인 실패(null)면 아무것도 안 함
+ */
+export function shouldReturnToOfficial(o: {
+  channel: WebChannel | null;
+  previewLatest: string | null;
+  officialLatest: string | null;
+  manualOfficial: string | null;
+}): boolean {
+  if (o.channel !== 'preview') return false;
+  if (!o.previewLatest || !o.officialLatest) return false;
+  if (o.manualOfficial && o.manualOfficial === o.officialLatest) return false;
+  return o.previewLatest === o.officialLatest;
+}

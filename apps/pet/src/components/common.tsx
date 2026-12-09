@@ -108,6 +108,7 @@ export function FormModal({
   onSave,
   onDelete,
   saving,
+  photosLoading,
   children,
 }: {
   title: string;
@@ -115,6 +116,8 @@ export function FormModal({
   onSave: () => void;
   onDelete?: () => void;
   saving?: boolean;
+  /** 고른 사진을 아직 준비 중 → 저장을 잠시 막음 (사진이 빠진 채 저장되지 않게) */
+  photosLoading?: boolean;
   children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -132,7 +135,7 @@ export function FormModal({
           <View style={s.inner}>
             {children}
             <View style={{ height: 24 }} />
-            <PrimaryButton label={saving ? '저장 중…' : '저장'} onPress={onSave} disabled={saving} />
+            <PrimaryButton label={saving ? '저장 중…' : photosLoading ? '사진 불러오는 중…' : '저장'} onPress={onSave} disabled={saving || photosLoading} />
             {onDelete && (
               <Pressable onPress={onDelete} style={s.delete} accessibilityRole="button">
                 <Text style={{ color: color.danger, fontWeight: '600' }}>삭제</Text>

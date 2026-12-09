@@ -104,8 +104,18 @@ test('todayTasks / statusItems', () => {
   ], 'p1', today);
   assert.deepEqual(tasks.map((t) => t.id), ['missed', 'today']);
 
-  const db: PetDb = { pets: [], visits: [], labs: [], vaccines: [], weights: [], schedules: [], logs: [poop(0, 'blood')] };
+  const db: PetDb = { pets: [], visits: [], labs: [], vaccines: [], weights: [], schedules: [], feeders: [], logs: [poop(0, 'blood')] };
   const items = statusItems(db, 'p1', today);
   assert.equal(items[0].key, 'poop');
   assert.equal(overallLevel(items), 'vet');
+});
+
+test('예방접종·구충 기록 → 일정 제목·종류', async () => {
+  const { preventionSchedule, isParasitePrevention } = await import('../src/logic/health.ts');
+  assert.deepEqual(preventionSchedule('광견병'), { title: '광견병 접종', type: 'vaccine' });
+  assert.deepEqual(preventionSchedule('종합백신(FVRCP)'), { title: '종합백신(FVRCP) 접종', type: 'vaccine' });
+  assert.deepEqual(preventionSchedule('심장사상충 예방'), { title: '심장사상충 예방 투약', type: 'medicine' });
+  assert.deepEqual(preventionSchedule('내부 구충'), { title: '내부 구충 투약', type: 'medicine' });
+  assert.deepEqual(preventionSchedule('외부기생충 예방'), { title: '외부기생충 예방 투약', type: 'medicine' });
+  assert.equal(isParasitePrevention('심장사상충 검사'), false, '검사는 예방약이 아님');
 });

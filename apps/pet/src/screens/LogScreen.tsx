@@ -9,7 +9,10 @@ import { Card, EmptyState, LevelBadge, Screen, s } from '../components/common.ts
 import { PetSwitcher } from '../components/PetSwitcher.tsx';
 import { dateFromKey } from '../components/OptionalDate.tsx';
 import { LogEditor } from './LogEditor.tsx';
+import { FeederEditor, FeederSummary } from './FeederEditor.tsx';
+import type { FeederPlan } from '../types.ts';
 import { color } from '../theme.ts';
+import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -28,7 +31,10 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
   const today = toDateKey(new Date());
   const [date, setDate] = useState(today);
   const [editing, setEditing] = useState<DailyLog | 'new' | null>(null);
+  const quickDelete = useQuickDelete();
+  const [feeder, setFeeder] = useState<FeederPlan | 'new' | null>(null);
   if (!pet) return null;
+  const plans = db.feeders.filter((f) => f.petId === pet.id);
 
   const d = dateFromKey(date);
   const list = db.logs.filter((l) => l.petId === pet.id && l.date === date).sort((a, b) => (a.time < b.time ? 1 : -1));
@@ -44,6 +50,8 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
     <Screen footer={<Fab label="기록하기" onPress={() => setEditing('new')} />}>
       <PetSwitcher onAdd={onAddPet} />
       <Text style={[s.title, { fontSize: 22, marginBottom: 8 }]}>생활일지</Text>
+
+      <FeederSummary plans={plans} onEdit={setFeeder} onAdd={() => setFeeder('new')} />
 
       <Card style={{ paddingVertical: 10 }}>
         <View style={[s.row, { justifyContent: 'space-between' }]}>
@@ -76,12 +84,20 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
         )}
       </Card>
 
+      {list.length > 0 && <Text style={[s.hint, { marginTop: 0, marginBottom: 6 }]}>💡 눌러서 수정 · 꾹 눌러서 삭제</Text>}
       <Card>
         {list.length === 0 ? (
           <EmptyState icon="📝" text={'이 날 기록이 없어요.\n아래 [기록하기]로 추가해 보세요.'} />
         ) : (
           list.map((l) => (
-            <Pressable key={l.id} style={s.rowItem} onPress={() => setEditing(l)} accessibilityRole="button" accessibilityLabel={`${l.time} ${LOG_LABEL[l.kind]} 수정`}>
+            <Pressable
+              key={l.id}
+              style={[s.rowItem, noSelect]}
+              onPress={() => setEditing(l)}
+              {...longPressDelete(() => void quickDelete('logs', l.id, `${LOG_LABEL[l.kind]} 기록`, `${l.time} ${LOG_LABEL[l.kind]} 기록을 삭제할까요?`))}
+              accessibilityRole="button"
+              accessibilityLabel={`${l.time} ${LOG_LABEL[l.kind]} 수정`}
+            >
               <Text style={{ width: 44, color: color.sub }}>{l.time}</Text>
               <Text style={{ fontSize: 20 }}>{LOG_EMOJI[l.kind]}</Text>
               <View style={{ flex: 1 }}>
@@ -97,6 +113,7 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
         )}
       </Card>
 
+      {feeder && <FeederEditor petId={pet.id} initial={feeder === 'new' ? undefined : feeder} onClose={() => setFeeder(null)} />}
       {editing && (
         <LogEditor petId={pet.id} date={date} initial={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
       )}
