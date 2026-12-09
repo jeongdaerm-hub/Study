@@ -1,1 +1,1 @@
-{"build": "82549ea-202612090117", "notes": "관리자 화면 버벅임·'불러오는 중' 멈춤 고침", "tests": ["설정 → 나(관리자)가 버벅이지 않고 부드럽게 스크롤된다", "'배포 전 버전' 카드에 수정 사항과 테스트 목록이 몇 초 안에 보인다", "'공식 버전 기록'에 r1~r4 가 보인다", "홈 위쪽 '🔄 지금 동기화' 버튼이 동작한다", "건강수첩 → 사진으로 불러오기 → 촬영·사진만 저장이 동작한다", "기존 기록(진료·체중·일지·급식)이 그대로 있다"], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/48203524891"}
+{"build": "5ced269-202612090125", "notes": "fix(admin): 최신본 반영하기 버튼이 GitHub 승인 페이지를 확실히 열도록", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/48204620110"}
