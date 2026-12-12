@@ -10,6 +10,7 @@ import { PetSwitcher } from '../components/PetSwitcher.tsx';
 import { dateFromKey } from '../components/OptionalDate.tsx';
 import { LogEditor } from './LogEditor.tsx';
 import { FeederEditor, FeederSummary } from './FeederEditor.tsx';
+import { feederGaps } from '../logic/feeder.ts';
 import type { FeederPlan } from '../types.ts';
 import { color } from '../theme.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
@@ -26,7 +27,7 @@ function detail(l: DailyLog): string {
 const isAbnormal = (l: DailyLog) => (l.kind === 'poop' && l.poop !== 'normal') || l.kind === 'vomit';
 
 export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
-  const { db } = useAppData();
+  const { db, upsert } = useAppData();
   const pet = useCurrentPet();
   const today = toDateKey(new Date());
   const [date, setDate] = useState(today);
@@ -38,6 +39,11 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
 
   const d = dateFromKey(date);
   const list = db.logs.filter((l) => l.petId === pet.id && l.date === date).sort((a, b) => (a.time < b.time ? 1 : -1));
+  // 급식기 급식 중 아직 기록이 없는 것 (예정 / 등록 전 시간이라 빠진 것)
+  const gaps = feederGaps(plans, db.logs, pet.id, date, new Date());
+  const rows = [...list.map((l) => ({ l, gap: undefined as 'upcoming' | 'missed' | undefined })), ...gaps.map((g) => ({ l: g.log, gap: g.state }))].sort((a, b) =>
+    a.l.time < b.l.time ? 1 : -1,
+  );
   const sum = daySummary(db.logs, pet.id, date);
   const poop = poopSignal(db.logs, pet.id, d);
   const vomit = vomitSignal(db.logs, pet.id, d);
@@ -86,10 +92,32 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
 
       {list.length > 0 && <Text style={[s.hint, { marginTop: 0, marginBottom: 6 }]}>💡 눌러서 수정 · 꾹 눌러서 삭제</Text>}
       <Card>
-        {list.length === 0 ? (
+        {rows.length === 0 ? (
           <EmptyState icon="📝" text={'이 날 기록이 없어요.\n아래 [기록하기]로 추가해 보세요.'} />
         ) : (
-          list.map((l) => (
+          rows.map(({ l, gap }) =>
+            gap ? (
+              <Pressable
+                key={l.id}
+                style={[s.rowItem, noSelect, { opacity: 0.55 }]}
+                disabled={gap === 'upcoming'}
+                onPress={() => void upsert('logs', l)}
+                accessibilityRole="button"
+                accessibilityLabel={gap === 'upcoming' ? `${l.time} 급식 예정` : `${l.time} 급식 기록 추가`}
+              >
+                <Text style={{ width: 44, color: color.sub }}>{l.time}</Text>
+                <Text style={{ fontSize: 20 }}>{gap === 'upcoming' ? '⏰' : '➕'}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.title, { fontSize: 15, color: color.sub }]}>
+                    {gap === 'upcoming' ? '급식 예정' : '기록 안 됨 · 눌러서 추가'}
+                    {detail(l) ? ` · ${detail(l)}` : ''}
+                  </Text>
+                  <Text style={s.sub} numberOfLines={2}>
+                    {gap === 'upcoming' ? `${l.memo} · 시간이 되면 자동으로 기록돼요` : `${l.memo} · 급식기 등록·수정 전 시간이라 자동 기록이 안 됐어요`}
+                  </Text>
+                </View>
+              </Pressable>
+            ) : (
             <Pressable
               key={l.id}
               style={[s.rowItem, noSelect]}
@@ -109,7 +137,8 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
               </View>
               {l.photos[0] && <Image source={{ uri: l.photos[0] }} style={{ width: 40, height: 40, borderRadius: 8 }} />}
             </Pressable>
-          ))
+            ),
+          )
         )}
       </Card>
 
