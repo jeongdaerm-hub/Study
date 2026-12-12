@@ -19,7 +19,7 @@
     "security": "node scripts/security-scan.mjs && npm audit --audit-level=moderate"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
+    "@types/node": "^22.20.7",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   },
