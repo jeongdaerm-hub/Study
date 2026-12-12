@@ -1,1 +1,1 @@
-{"build": "eab4c29-202612120501", "notes": "Merge pull request #17 from jeongdaerm-hub/dependabot/npm_and_yarn/types/node-22.20.7", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/48933894611"}
+{"build": "c73728a-202612120540", "notes": "📷 앱 안에서 사진 촬영 버튼이 다시 동작해요", "tests": ["사진 첨부의 📷 버튼을 처음 누르면 카메라 권한 창이 뜨고, 허용 후 한 번 더 누르면 카메라가 열린다", "그다음부터는 📷 버튼을 누르면 바로 카메라가 열리고, 찍은 사진이 첨부된다", "🖼 앨범 버튼으로 사진을 고르면 첨부된다", "사진으로 불러오기(건강수첩)의 촬영 버튼도 같은 방식으로 동작한다"], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/48937432089"}
