@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.6.0",
+    "@anthropic-ai/sdk": "1.17.0",
     "@daro/health-scan": "*",
     "@google/genai": "3.8.0",
     "zod": "4.6.7"
