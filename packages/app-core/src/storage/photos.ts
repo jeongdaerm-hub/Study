@@ -129,6 +129,9 @@ async function launch(
     }
   }
 
+  // 앱 껍데기(WebView) 안의 카메라: 안드로이드 카메라 권한을 먼저 받아야 촬영 화면이 열림
+  if (isWeb && source === 'camera' && inShell()) await ensureShellCamera(msg);
+
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],
     quality: 1,
@@ -144,6 +147,31 @@ async function launch(
   if (result.canceled || !result.assets?.length) return null;
   msg.onPicked?.(Math.min(result.assets.length, remain));
   return result;
+}
+
+const inShell = () => typeof (globalThis as { ReactNativeWebView?: unknown }).ReactNativeWebView === 'object';
+
+/**
+ * 앱 껍데기 안에서는 카메라 권한이 없으면 촬영 버튼이 아무 반응이 없음
+ * (설치된 앱이 안드로이드 카메라 권한을 따로 묻지 않음)
+ * → 웹 카메라 요청(getUserMedia)으로 안드로이드 권한 창을 띄워 허용받은 뒤 촬영 화면을 엶
+ */
+async function ensureShellCamera(msg: PickPhotoMessages): Promise<void> {
+  const media = (globalThis as { navigator?: { mediaDevices?: { getUserMedia?: (c: { video: boolean }) => Promise<{ getTracks: () => { stop: () => void }[] }> } } })
+    .navigator?.mediaDevices;
+  if (!media?.getUserMedia) return; // 확인할 방법이 없으면 그냥 시도
+  const started = Date.now();
+  try {
+    const stream = await media.getUserMedia({ video: true });
+    stream.getTracks().forEach((t) => t.stop());
+  } catch {
+    throw new Error(
+      msg.cameraDenied ??
+        '카메라 권한이 꺼져 있어요.\n폰 설정 → 애플리케이션 → 다로펫 → 권한 → 카메라를 허용한 뒤 다시 눌러 주세요.',
+    );
+  }
+  // 권한 창이 떠서 허용하느라 시간이 걸렸으면, 브라우저가 '버튼 누른 직후'로 보지 않아 촬영 화면이 안 열림
+  if (Date.now() - started > 1500) throw new Error('카메라 권한을 허용했어요 👍\n📷 버튼을 한 번 더 눌러 주세요.');
 }
 
 /** 앱 전용 사진 폴더 안의 파일만 삭제 (경로 조작 방지) */
