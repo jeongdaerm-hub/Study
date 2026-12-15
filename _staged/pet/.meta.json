@@ -1,1 +1,1 @@
-{"commit": "987588dca57755d2eac224e02ba8c0e4ca89dfe3", "tree": "f5883eeca982bfafef4ae2e60184e7d76bef59fe", "branch": "claude/pet-backup-progress", "notes": "fix(pet): 백업 내보내기에 진행 표시·크기 안내·기록만 백업 추가", "tests": []}
+{"commit": "00adb9d5abca24ab22b16f353d98486b94be2764", "tree": "2951dbb9ce7a3d3baebcc5a1eb41a30e6042d506", "branch": "claude/pet-backup-chunked", "notes": "feat(pet): 큰 백업 파일을 폴더 먼저 고르고 조각으로 나눠 저장", "tests": []}

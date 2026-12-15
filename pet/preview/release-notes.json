@@ -1,1 +1,1 @@
-{"build": "987588d-202612152305", "notes": "fix(pet): 백업 내보내기에 진행 표시·크기 안내·기록만 백업 추가", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49670099548"}
+{"build": "00adb9d-202612152308", "notes": "feat(pet): 큰 백업 파일을 폴더 먼저 고르고 조각으로 나눠 저장", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49670621583"}
