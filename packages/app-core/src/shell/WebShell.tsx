@@ -23,8 +23,14 @@ const WebView = RNWebView as unknown as React.ComponentType<WebViewProps & { ref
 
 const version = () => Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '0.0.0';
 
-/** 웹 화면이 [뒤로] 버튼을 직접 처리하겠다고 등록했는지 (새 껍데기) */
-const webBack = { on: false };
+/**
+ * [뒤로]를 누르면 먼저 웹 화면에 물어봄: window.__daroBack() 이 있으면 웹이 처리('handled'),
+ * 없거나 답이 없으면(로딩 중·오류 화면) 기본 동작(웹 안 뒤로 / 앱 종료)
+ * — 페이지 로드 타이밍·등록 상태에 기대지 않아 항상 동작
+ */
+const BACK_JS = `(function(){var ok=false;try{var h=window.__daroBack;ok=typeof h==='function'&&h()!==false;}catch(e){}
+if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({daroBack:ok?'handled':'unhandled'}));})();true;`;
+const BACK_WAIT_MS = 800;
 
 async function handle(req: BridgeRequest): Promise<BridgeReply> {
   const ok = (result?: unknown): BridgeReply => ({ id: req.id, ok: true, result });
@@ -48,11 +54,6 @@ async function handle(req: BridgeRequest): Promise<BridgeReply> {
       await cancelReminder(p.id);
       return ok(true);
     }
-    case 'back.register': {
-      // 웹 화면이 '뒤로'를 직접 처리 → 껍데기는 뒤로 버튼을 웹에 알려 주기만 함
-      webBack.on = p.on !== false;
-      return ok(true);
-    }
     case 'app.exit': {
       // 웹 화면이 '종료할까요?'에서 [종료]를 누른 경우
       setTimeout(() => BackHandler.exitApp(), 0);
@@ -68,6 +69,16 @@ async function handle(req: BridgeRequest): Promise<BridgeReply> {
   }
 }
 
+function backAnswer(data: string): 'handled' | 'unhandled' | null {
+  if (data.length > 40 || !data.includes('daroBack')) return null;
+  try {
+    const v = (JSON.parse(data) as { daroBack?: unknown }).daroBack;
+    return v === 'handled' || v === 'unhandled' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export function WebShell() {
   const t = useTheme();
   const ref = useRef<WebViewHandle>(null);
@@ -78,32 +89,45 @@ export function WebShell() {
   const [key, setKey] = useState(0);
   const canGoBack = useRef(false);
 
-  // 안드로이드 뒤로 가기: 웹 안에서 뒤로, 더 갈 곳이 없으면 앱 종료
+  // 안드로이드 뒤로 가기: 웹 화면에 먼저 물어보고, 웹이 처리 안 하면 웹 안에서 뒤로 / 더 갈 곳이 없으면 종료
+  const backTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const defaultBack = useCallback(() => {
+    if (canGoBack.current) ref.current?.goBack();
+    else BackHandler.exitApp();
+  }, []);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (webBack.on) {
-        ref.current?.injectJavaScript(`window.dispatchEvent(new Event('daro:back'));true;`);
-        return true;
-      }
-      if (canGoBack.current) {
-        ref.current?.goBack();
-        return true;
-      }
-      return false;
+      if (backTimer.current) return true; // 이전 [뒤로]의 답을 기다리는 중
+      backTimer.current = setTimeout(() => {
+        backTimer.current = null;
+        defaultBack();
+      }, BACK_WAIT_MS);
+      ref.current?.injectJavaScript(BACK_JS);
+      return true;
     });
-    return () => sub.remove();
-  }, []);
+    return () => {
+      sub.remove();
+      if (backTimer.current) clearTimeout(backTimer.current);
+    };
+  }, [defaultBack]);
 
   const onMessage = useCallback(
     async (e: WebViewMessageEvent) => {
       // 우리 웹 화면에서 온 요청만 처리
       if (!allowed || !isAllowedAppUrl(e.nativeEvent.url, allowed)) return;
+      const back = backAnswer(e.nativeEvent.data);
+      if (back) {
+        if (backTimer.current) clearTimeout(backTimer.current);
+        backTimer.current = null;
+        if (back === 'unhandled') defaultBack();
+        return;
+      }
       const req = parseBridgeRequest(e.nativeEvent.data);
       if (!req) return;
       const reply = await handle(req).catch((err) => ({ id: req.id, ok: false, error: err instanceof Error ? err.message : '오류' }));
       ref.current?.injectJavaScript(replyScript(reply));
     },
-    [allowed],
+    [allowed, defaultBack],
   );
 
   if (!start || !allowed) {
@@ -121,7 +145,7 @@ export function WebShell() {
         ref={ref}
         source={{ uri: start }}
         originWhitelist={[new URL(start).origin]}
-        injectedJavaScriptBeforeContentLoaded={`window.DaroShell=${JSON.stringify({ version: version(), platform: Platform.OS, features: ['app.exit', 'back.register'] })};true;`}
+        injectedJavaScriptBeforeContentLoaded={`window.DaroShell=${JSON.stringify({ version: version(), platform: Platform.OS, features: ['app.exit'] })};true;`}
         onMessage={onMessage}
         onShouldStartLoadWithRequest={(req) => {
           if (isAllowedAppUrl(req.url, allowed) || req.url === 'about:blank') return true;
@@ -132,11 +156,7 @@ export function WebShell() {
         onNavigationStateChange={(n) => {
           canGoBack.current = n.canGoBack;
         }}
-        onLoadStart={() => {
-          setFailed(false);
-          // 페이지를 새로 여는 중 → 웹이 다시 등록할 때까지 기본 동작(웹 안 뒤로 / 종료)
-          webBack.on = false;
-        }}
+        onLoadStart={() => setFailed(false)}
         onError={() => setFailed(true)}
         onHttpError={(e) => {
           if (e.nativeEvent.statusCode >= 500) setFailed(true);
