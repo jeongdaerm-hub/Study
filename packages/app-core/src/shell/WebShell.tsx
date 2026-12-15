@@ -45,6 +45,11 @@ async function handle(req: BridgeRequest): Promise<BridgeReply> {
       await cancelReminder(p.id);
       return ok(true);
     }
+    case 'app.exit': {
+      // 웹 화면이 '종료할까요?'에서 [종료]를 누른 경우
+      setTimeout(() => BackHandler.exitApp(), 0);
+      return ok(true);
+    }
     case 'open.external': {
       if (typeof p.url !== 'string' || !/^https:\/\/[^\s]+$/.test(p.url) || p.url.length > 500) return fail('열 수 없는 주소예요.');
       await Linking.openURL(p.url);
@@ -104,7 +109,7 @@ export function WebShell() {
         ref={ref}
         source={{ uri: start }}
         originWhitelist={[new URL(start).origin]}
-        injectedJavaScriptBeforeContentLoaded={`window.DaroShell=${JSON.stringify({ version: version(), platform: Platform.OS })};true;`}
+        injectedJavaScriptBeforeContentLoaded={`window.DaroShell=${JSON.stringify({ version: version(), platform: Platform.OS, features: ['app.exit'] })};true;`}
         onMessage={onMessage}
         onShouldStartLoadWithRequest={(req) => {
           if (isAllowedAppUrl(req.url, allowed) || req.url === 'about:blank') return true;
