@@ -113,4 +113,5 @@ npm run security   # 로컬 보안 점검 (스캔 + audit)
 | 앱 → 웹 응답 | JSON 값으로만 전달, `</script>`·줄바꿈 문자 이스케이프 (`replyScript`) |
 | 배포 | 공식 주소는 승인(production 환경) 후에만, 승인한 빌드 번호 일치 확인, 직전 버전 보관 → 즉시 되돌리기 |
 | 오프라인 | 서비스 워커가 이 앱 주소 범위만 저장, 공식 워커는 배포 전 주소를 건드리지 않음 |
-| 빌드 도구 취약점 (2026-12) | glob·minimatch·terser·ws·cross-spawn·node-forge 고정 버전으로 패치 (앱에는 포함 안 됨). cross-spawn 7.1.1·node-forge 1.4.4 는 공개 2주 미만이지만 critical/알려진 취약점이라 예외. minimatch low 4건은 11.0.10 이 2주 지나면 적용 |
+| 빌드 도구 취약점 (2026-12) | glob·minimatch·terser·ws·cross-spawn·node-forge 고정 버전으로 패치 (앱에는 포함 안 됨). cross-spawn 7.1.1·node-forge 1.4.4 는 공개 2주 미만이지만 critical/알려진 취약점이라 예외. minimatch low 4건은 11.0.10 이 2주 지나 적용(2026-12) |
+| css-what 취약점 (2026-12) | react-native-svg → css-select 5 경로의 css-what 6.2.2 moderate 3건(GHSA-4x64-245j-54h4·GHSA-2xp8-p559-r942·GHSA-9j36-46c5-8qff). 패치판은 8.1.0(12/02 공개, ESM 전용)뿐이라 overrides 로 고정. 앱은 SvgCss 를 안 써서 실제 위험은 낮음. `npm audit fix --force` 는 react-native-svg 를 10 으로 내리므로 금지 |
