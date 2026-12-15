@@ -5,7 +5,12 @@
  */
 export const BRIDGE_VERSION = 1;
 
-export type BridgeType = 'notify.init' | 'notify.schedule' | 'notify.cancel' | 'shell.info' | 'open.external' | 'app.exit';
+export type BridgeType = 'notify.init' | 'notify.schedule' | 'notify.cancel' | 'shell.info' | 'open.external' | 'app.exit' | 'file.save';
+
+/** 일반 요청의 최대 길이 */
+const MAX_MESSAGE = 20_000;
+/** 파일 저장(file.save) 요청만 크게 허용: 사진이 든 백업 파일 */
+export const MAX_SAVE_TEXT = 30_000_000;
 
 export interface BridgeRequest {
   v: typeof BRIDGE_VERSION;
@@ -62,7 +67,8 @@ function install() {
   };
 }
 
-export function callNative<T = unknown>(type: BridgeType, payload?: unknown): Promise<T> {
+/** timeoutMs: 사용자가 폴더를 고르는 등 오래 걸리는 기능은 길게 */
+export function callNative<T = unknown>(type: BridgeType, payload?: unknown, timeoutMs = TIMEOUT_MS): Promise<T> {
   if (!hasNativeBridge()) return Promise.reject(new Error('앱 밖에서는 쓸 수 없는 기능이에요.'));
   install();
   const id = `b${++seq}-${Date.now()}`;
@@ -71,7 +77,7 @@ export function callNative<T = unknown>(type: BridgeType, payload?: unknown): Pr
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error('앱이 응답하지 않아요.'));
-    }, TIMEOUT_MS);
+    }, timeoutMs);
     pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
     g.ReactNativeWebView!.postMessage(JSON.stringify(msg));
   });
@@ -79,11 +85,12 @@ export function callNative<T = unknown>(type: BridgeType, payload?: unknown): Pr
 
 /** 받은 문자열이 올바른 요청인지 (껍데기 쪽 검사, 순수 함수) */
 export function parseBridgeRequest(raw: unknown): BridgeRequest | null {
-  if (typeof raw !== 'string' || raw.length > 20_000) return null;
+  if (typeof raw !== 'string' || raw.length > MAX_SAVE_TEXT + 1_000) return null;
   try {
     const m = JSON.parse(raw) as Partial<BridgeRequest>;
-    const types: BridgeType[] = ['notify.init', 'notify.schedule', 'notify.cancel', 'shell.info', 'open.external', 'app.exit'];
+    const types: BridgeType[] = ['notify.init', 'notify.schedule', 'notify.cancel', 'shell.info', 'open.external', 'app.exit', 'file.save'];
     if (m.v !== BRIDGE_VERSION || typeof m.id !== 'string' || m.id.length > 64 || !types.includes(m.type as BridgeType)) return null;
+    if (m.type !== 'file.save' && raw.length > MAX_MESSAGE) return null; // 큰 요청은 파일 저장만
     return m as BridgeRequest;
   } catch {
     return null;
@@ -129,4 +136,13 @@ export function sanitizeReminder(x: unknown): {
 export function isAllowedAppUrl(url: string, allowedPrefix: string): boolean {
   if (!allowedPrefix.startsWith('https://') || !allowedPrefix.endsWith('/')) return false;
   return url === allowedPrefix.slice(0, -1) || url.startsWith(allowedPrefix);
+}
+
+/** 웹이 보낸 파일 저장 요청 검사 (껍데기 쪽): JSON 파일 이름·크기만 허용 */
+export function sanitizeSaveFile(x: unknown): { name: string; text: string } | null {
+  const o = x as Record<string, unknown> | null;
+  if (!o || typeof o !== 'object') return null;
+  if (typeof o.name !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.json$/.test(o.name) || o.name.includes('..')) return null;
+  if (typeof o.text !== 'string' || o.text.length === 0 || o.text.length > MAX_SAVE_TEXT) return null;
+  return { name: o.name, text: o.text };
 }

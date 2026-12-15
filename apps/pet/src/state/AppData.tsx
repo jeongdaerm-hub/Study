@@ -22,6 +22,7 @@ import { diffList, mergeLocal, type OutboxOp, type RemoteChange, type Row } from
 import { isFeeder, isLab, isLog, isPet, isSchedule, isVaccine, isVisit, isWeight } from '../logic/validate.ts';
 import { PET_CHANNEL, schedulePetReminder } from '../notifications.ts';
 import { buildSample } from '../data/sample.ts';
+import { BACKUP_COLLECTIONS, mergeRestore } from '../logic/backup.ts';
 
 /** 컬렉션별 저장 키 + 형식 검사기 */
 const COLLECTIONS: { [K in Collection]: (x: unknown) => x is PetDb[K][number] } = {
@@ -81,6 +82,8 @@ interface AppData {
   /** 자동 급식기 저장 (지금부터 급식을 기록) */
   saveFeeder: (f: FeederPlan) => Promise<void>;
   loadSample: () => Promise<void>;
+  /** 백업 파일 복원: 기존 기록은 지우지 않음. false 면 저장 공간 부족 등으로 일부 저장 실패 */
+  restoreBackup: (incoming: PetDb) => Promise<boolean>;
   /** 가족 공유 동기화 연결점 */
   syncSource: SyncSource;
   /** 사진 인식 결과 저장 → 기록 + 일정 동기화 */
@@ -128,7 +131,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const listeners = useRef(new Set<(ops: OutboxOp[]) => void>());
 
   /** 저장 (remote=true 면 다른 폰에서 받은 것 → 다시 보내지 않음) */
-  const persist = useCallback(async <C extends Collection>(c: C, list: PetDb[C], remote = false) => {
+  const persist = useCallback(async <C extends Collection>(c: C, list: PetDb[C], remote = false): Promise<boolean> => {
     const prev = ref.current[c];
     const next = { ...ref.current, [c]: list };
     ref.current = next;
@@ -140,6 +143,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const ops = diffList(c, prev as unknown as Row[], list as unknown as Row[]);
       if (ops.length) for (const fn of listeners.current) fn(ops);
     }
+    return ok;
   }, []);
 
   // 최초 로드: 형식 검사 통과한 데이터만 사용 + 지난 반복 일정 다음 회차로
@@ -352,6 +356,22 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     await tickFeeders();
   }, [persist, saveSchedule, saveVaccine, setCurrentPetId, tickFeeders]);
 
+  const restoreBackup = useCallback(
+    async (incoming: PetDb) => {
+      let ok = true;
+      // 반려동물 먼저 (일정 알림 제목에 이름이 필요). 일정은 이 폰에서 알림을 다시 예약
+      for (const c of BACKUP_COLLECTIONS) {
+        if (c === 'schedules' || !incoming[c].length) continue;
+        const merged = mergeRestore(ref.current, incoming)[c];
+        ok = (await persist(c, merged as never)) && ok;
+      }
+      for (const sch of incoming.schedules) await saveSchedule(sch);
+      if (!ref.current.pets.some((p) => p.id === currentPetId) && ref.current.pets[0]) setCurrentPetId(ref.current.pets[0].id);
+      return ok;
+    },
+    [persist, saveSchedule, currentPetId, setCurrentPetId],
+  );
+
   const importScan = useCallback(
     async (petId: string, items: ImportItem[], opts: ImportOptions): Promise<ImportSummary> => {
       const sum: ImportSummary = { vaccines: 0, visits: 0, labs: 0, weights: 0, schedules: 0 };
@@ -511,10 +531,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       saveVaccine,
       saveFeeder,
       loadSample,
+      restoreBackup,
       importScan,
       syncSource,
     }),
-    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, saveSchedule, toggleScheduleDone, saveVaccine, saveFeeder, loadSample, importScan, syncSource],
+    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, saveSchedule, toggleScheduleDone, saveVaccine, saveFeeder, loadSample, restoreBackup, importScan, syncSource],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
