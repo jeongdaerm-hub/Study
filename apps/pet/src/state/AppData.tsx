@@ -87,7 +87,8 @@ interface AppData {
   saveFeeder: (f: FeederPlan) => Promise<void>;
   loadSample: () => Promise<void>;
   /** 백업 파일 복원: 기존 기록은 지우지 않음. false 면 저장 공간 부족 등으로 일부 저장 실패 */
-  restoreBackup: (incoming: PetDb) => Promise<boolean>;
+  /** keepPhotos: 사진을 뺀 '기록만' 백업 → 같은 기록의 지금 사진은 그대로 */
+  restoreBackup: (incoming: PetDb, opts?: { keepPhotos?: boolean }) => Promise<boolean>;
   /** 가족 공유 동기화 연결점 */
   syncSource: SyncSource;
   /** 사진 인식 결과 저장 → 기록 + 일정 동기화 */
@@ -366,14 +367,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [persist, saveSchedule, saveVaccine, setCurrentPetId, tickFeeders]);
 
   const restoreBackup = useCallback(
-    async (backup: PetDb) => {
+    async (backup: PetDb, opts: { keepPhotos?: boolean } = {}) => {
       let ok = true;
       // 백업 속 사진(data URI)도 IndexedDB 로 (못 옮기면 그대로)
       const incoming = await mapPhotos(backup, async (u) => (isDataUri(u) ? ((await webPhotos.put(u)) ?? u) : u));
       // 반려동물 먼저 (일정 알림 제목에 이름이 필요). 일정은 이 폰에서 알림을 다시 예약
       for (const c of BACKUP_COLLECTIONS) {
         if (c === 'schedules' || !incoming[c].length) continue;
-        const merged = mergeRestore(ref.current, incoming)[c];
+        const merged = mergeRestore(ref.current, incoming, opts)[c];
         ok = (await persist(c, merged as never)) && ok;
       }
       for (const sch of incoming.schedules) await saveSchedule(sch);

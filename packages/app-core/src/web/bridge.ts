@@ -12,6 +12,15 @@ const MAX_MESSAGE = 20_000;
 /** 파일 저장(file.save) 요청만 크게 허용: 사진이 든 백업 파일 */
 export const MAX_SAVE_TEXT = 30_000_000;
 
+/**
+ * 파일 저장(file.save) 한 번에 보낼 수 있는 크기인지 (웹 쪽)
+ *  - 요청은 JSON 으로 감싸져 따옴표 등이 늘어남 → 감싼 길이로 검사
+ *  - 넘치면 껍데기가 요청을 받지 않으므로 보내기 전에 알려 줘야 함
+ */
+export function fitsFileSave(text: string): boolean {
+  return text.length <= MAX_SAVE_TEXT && JSON.stringify(text).length <= MAX_SAVE_TEXT;
+}
+
 export interface BridgeRequest {
   v: typeof BRIDGE_VERSION;
   id: string;

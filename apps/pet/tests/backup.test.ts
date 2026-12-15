@@ -75,3 +75,29 @@ test('복원은 기존 기록을 지우지 않고, 같은 기록은 백업 내�
   assert.equal(out.pets.find((p) => p.id === edited.id)?.name, backup.pets[1].name);
   assert.equal(out.logs.length, backup.logs.length);
 });
+
+test('기록만 백업: 사진 없이 만들고, 복원할 때 지금 사진은 그대로', async () => {
+  const { mapPhotos, countPhotos } = await import('../src/logic/photoRefs.ts');
+  const db = sample();
+  const pic = 'data:image/jpeg;base64,AAAA';
+  db.pets[0] = { ...db.pets[0], photo: pic };
+  db.visits[0] = { ...db.visits[0], photos: [pic, 'data:image/jpeg;base64,BBBB'] };
+  assert.equal(countPhotos(db), 2);
+  const light = await mapPhotos(db, async () => null);
+  assert.equal(countPhotos(light), 0);
+  const text = JSON.stringify(buildBackup(light, now, { photos: false }));
+  assert.ok(!text.includes('base64'));
+  const r = parseBackup(text);
+  assert.ok(r.ok && r.withPhotos === false);
+  if (!r.ok) return;
+  // 같은 기록의 메모가 바뀐 백업을 복원해도 사진은 지금 것 그대로
+  r.db.visits[0] = { ...r.db.visits[0], reason: '백업 쪽 내용' };
+  const merged = mergeRestore(db, r.db, { keepPhotos: true });
+  const v = merged.visits.find((x) => x.id === db.visits[0].id)!;
+  assert.equal(v.reason, '백업 쪽 내용');
+  assert.deepEqual(v.photos, db.visits[0].photos);
+  assert.equal(merged.pets.find((p) => p.id === db.pets[0].id)!.photo, pic);
+  // 사진 포함 백업은 예전처럼 표시 없음 → 사진도 백업 내용으로
+  const full = parseBackup(JSON.stringify(buildBackup(db, now)));
+  assert.ok(full.ok && full.withPhotos === true);
+});

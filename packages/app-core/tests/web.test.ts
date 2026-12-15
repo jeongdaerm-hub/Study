@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTime, readWebInfo, shouldReturnToOfficial, webUrl } from '../src/web/info.ts';
-import { isAllowedAppUrl, parseBridgeRequest, replyScript, sanitizeReminder, sanitizeSaveFile } from '../src/web/bridge.ts';
+import { fitsFileSave, isAllowedAppUrl, MAX_SAVE_TEXT, parseBridgeRequest, replyScript, sanitizeReminder, sanitizeSaveFile } from '../src/web/bridge.ts';
 
 const extra = { web: { origin: 'https://jeongdaerm-hub.github.io', productionPath: '/Study/pet', previewPath: '/Study/pet/preview', channel: 'preview', buildId: 'abc1234-202612061430' } };
 
@@ -114,4 +114,18 @@ test('파일 저장 요청: 큰 요청은 file.save 만, 이름·크기 검사',
   assert.equal(sanitizeSaveFile({ name: 'a.json', text: '' }), null);
   assert.equal(sanitizeSaveFile({ name: 'a.json', text: 1 }), null);
   assert.equal(sanitizeSaveFile(null), null);
+});
+
+test('파일 저장 크기 검사: JSON 으로 감싸 늘어난 길이까지 봄 (껍데기가 버리는 요청은 미리 막음)', () => {
+  assert.equal(fitsFileSave('{"a":1}'), true);
+  assert.equal(fitsFileSave('x'.repeat(MAX_SAVE_TEXT)), false); // 감싸면 따옴표 2개만큼 넘침
+  const quoted = '"'.repeat(MAX_SAVE_TEXT / 2 + 10); // 따옴표는 \" 로 두 배
+  assert.equal(quoted.length <= MAX_SAVE_TEXT, true);
+  assert.equal(fitsFileSave(quoted), false);
+  // 통과한 크기는 껍데기 검사도 통과
+  const ok = 'y'.repeat(MAX_SAVE_TEXT - 10);
+  assert.equal(fitsFileSave(ok), true);
+  const raw = JSON.stringify({ v: 1, id: 'b1', type: 'file.save', payload: { name: 'daro-pet-backup-2026-12-16.json', text: ok } });
+  assert.ok(parseBridgeRequest(raw));
+  assert.ok(sanitizeSaveFile({ name: 'daro-pet-backup-2026-12-16.json', text: ok }));
 });

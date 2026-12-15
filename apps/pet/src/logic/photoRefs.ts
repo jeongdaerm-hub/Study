@@ -40,3 +40,11 @@ export async function mapPhotos(db: PetDb, fn: (uri: string) => Promise<string |
   }
   return out;
 }
+
+/** 기록 속 사진 수 (같은 주소는 한 번) → 내보내기 진행 표시용 */
+export function countPhotos(db: PetDb): number {
+  const all = new Set<string>();
+  for (const p of db.pets) if (typeof p.photo === 'string') all.add(p.photo);
+  for (const c of WITH_PHOTOS) for (const x of db[c] as { photos?: string[] }[]) for (const u of x.photos ?? []) all.add(u);
+  return all.size;
+}
