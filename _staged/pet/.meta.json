@@ -1,1 +1,1 @@
-{"commit": "8fd56bf23b42648ede2f7754967276aee42fbbfd", "tree": "5d9f27e89d2af55f28b9dd0888b3e1e6459769b6", "branch": "claude/pet-p0-save-reliability", "notes": "fix(pet): 저장 연타 중복 기록과 동시 저장 시 기록 유실 막기", "tests": []}
+{"commit": "26e8300eb3a6926fad66b6b943c50cfce664c72d", "tree": "8bbff1ffea9d108680486bf53af7822640f7ad98", "branch": "claude/pet-p0-backup", "notes": "feat(pet): 백업 파일 내보내기·복원", "tests": []}
