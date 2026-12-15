@@ -5,7 +5,11 @@ import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { useTheme } from '../ui/theme.tsx';
 import { cancelReminder, initNotifications, scheduleReminder } from '../notifications/scheduler.ts';
-import { isAllowedAppUrl, parseBridgeRequest, replyScript, sanitizeReminder, type BridgeReply, type BridgeRequest } from '../web/bridge.ts';
+import { Directory } from 'expo-file-system';
+import { isAllowedAppUrl, parseBridgeRequest, replyScript, sanitizeReminder, sanitizeSaveFile, type BridgeReply, type BridgeRequest } from '../web/bridge.ts';
+
+/** 웹에 알려 줄 껍데기 기능 (파일 저장은 안드로이드 폴더 선택으로만) */
+const SHELL_FEATURES = Platform.OS === 'android' ? ['app.exit', 'file.save'] : ['app.exit'];
 import { webInfo, webUrl } from '../web/runtime.ts';
 
 /**
@@ -61,6 +65,21 @@ async function handle(req: BridgeRequest): Promise<BridgeReply> {
     case 'open.external': {
       if (typeof p.url !== 'string' || !/^https:\/\/[^\s]+$/.test(p.url) || p.url.length > 500) return fail('열 수 없는 주소예요.');
       await Linking.openURL(p.url);
+      return ok(true);
+    }
+    case 'file.save': {
+      // 백업 파일 저장: 사용자가 고른 폴더(다운로드 등)에만 씀
+      const f = sanitizeSaveFile(req.payload);
+      if (!f) return fail('저장할 수 없는 파일이에요.');
+      if (Platform.OS !== 'android') return fail('이 폰에서는 아직 파일 저장을 지원하지 않아요.');
+      let dir: Directory;
+      try {
+        dir = await Directory.pickDirectoryAsync();
+      } catch {
+        return fail('저장할 폴더를 고르지 않았어요.');
+      }
+      const file = dir.createFile(f.name, 'application/json');
+      await file.write(f.text);
       return ok(true);
     }
     default:
@@ -136,7 +155,7 @@ export function WebShell() {
         ref={ref}
         source={{ uri: start }}
         originWhitelist={[new URL(start).origin]}
-        injectedJavaScriptBeforeContentLoaded={`window.DaroShell=${JSON.stringify({ version: version(), platform: Platform.OS, features: ['app.exit'] })};true;`}
+        injectedJavaScriptBeforeContentLoaded={`window.DaroShell=${JSON.stringify({ version: version(), platform: Platform.OS, features: SHELL_FEATURES })};true;`}
         onMessage={onMessage}
         onShouldStartLoadWithRequest={(req) => {
           if (isAllowedAppUrl(req.url, allowed) || req.url === 'about:blank') return true;
