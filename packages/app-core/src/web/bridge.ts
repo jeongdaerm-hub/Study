@@ -5,7 +5,7 @@
  */
 export const BRIDGE_VERSION = 1;
 
-export type BridgeType = 'notify.init' | 'notify.schedule' | 'notify.cancel' | 'shell.info' | 'open.external';
+export type BridgeType = 'notify.init' | 'notify.schedule' | 'notify.cancel' | 'shell.info' | 'open.external' | 'app.exit';
 
 export interface BridgeRequest {
   v: typeof BRIDGE_VERSION;
@@ -24,7 +24,7 @@ export interface BridgeReply {
 interface RNWebViewGlobal {
   ReactNativeWebView?: { postMessage: (msg: string) => void };
   __daroBridge?: { reply: (r: BridgeReply) => void };
-  DaroShell?: { version?: string; platform?: string };
+  DaroShell?: { version?: string; platform?: string; features?: unknown };
 }
 
 const g = globalThis as unknown as RNWebViewGlobal;
@@ -34,6 +34,12 @@ let seq = 0;
 
 export function hasNativeBridge(): boolean {
   return typeof g.ReactNativeWebView?.postMessage === 'function';
+}
+
+/** 껍데기 앱이 지원하는 기능 (예: 'app.exit'). 옛날 껍데기는 목록이 없음 */
+export function shellSupports(feature: BridgeType): boolean {
+  const f = g.DaroShell?.features;
+  return Array.isArray(f) && f.includes(feature);
 }
 
 /** 껍데기 앱 정보 (껍데기가 페이지 로드 전에 넣어 줌) */
@@ -76,7 +82,7 @@ export function parseBridgeRequest(raw: unknown): BridgeRequest | null {
   if (typeof raw !== 'string' || raw.length > 20_000) return null;
   try {
     const m = JSON.parse(raw) as Partial<BridgeRequest>;
-    const types: BridgeType[] = ['notify.init', 'notify.schedule', 'notify.cancel', 'shell.info', 'open.external'];
+    const types: BridgeType[] = ['notify.init', 'notify.schedule', 'notify.cancel', 'shell.info', 'open.external', 'app.exit'];
     if (m.v !== BRIDGE_VERSION || typeof m.id !== 'string' || m.id.length > 64 || !types.includes(m.type as BridgeType)) return null;
     return m as BridgeRequest;
   } catch {

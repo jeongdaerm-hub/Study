@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DialogProvider, FamilySyncProvider, TestBuildRibbon, ThemeProvider, UpdateGate, WebShell } from '@daro/app-core';
+import { canExitDirectly, DialogProvider, FamilySyncProvider, TestBuildRibbon, ThemeProvider, UpdateGate, useDialog, useShellBackButton, WebShell } from '@daro/app-core';
 import { AppDataProvider, useAppData } from './src/state/AppData.tsx';
 import { HomeScreen } from './src/screens/HomeScreen.tsx';
 import { HealthScreen } from './src/screens/HealthScreen.tsx';
@@ -34,6 +34,23 @@ function Main() {
   const onAddPet = () => setAddPet(true);
   // 등록 전에는 설정 외 탭은 홈으로 보임
   const current: Tab = hasPet || tab === 'settings' ? tab : 'home';
+
+  // 폰 [뒤로]: 다른 탭이면 홈으로, 홈이면 종료할지 물어봄
+  const dialog = useDialog();
+  useShellBackButton(async () => {
+    if (current !== 'home') {
+      setTab('home');
+      return 'stay';
+    }
+    const exit = await dialog.confirm({
+      title: '다로펫을 종료할까요?',
+      message: canExitDirectly() ? undefined : '[종료]를 누른 뒤 뒤로 버튼을 한 번 더 누르면 종료돼요.',
+      confirmText: '종료',
+      cancelText: '취소',
+    });
+    if (!exit) return 'stay';
+    return canExitDirectly() ? 'exit' : 'exit-next';
+  });
 
   let body: React.ReactNode;
   if (!ready) body = <ActivityIndicator style={{ marginTop: 48 }} color={color.primary} />;
