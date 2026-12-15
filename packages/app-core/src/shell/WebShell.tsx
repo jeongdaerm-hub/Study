@@ -23,6 +23,9 @@ const WebView = RNWebView as unknown as React.ComponentType<WebViewProps & { ref
 
 const version = () => Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '0.0.0';
 
+/** 웹 화면이 [뒤로] 버튼을 직접 처리하겠다고 등록했는지 (새 껍데기) */
+const webBack = { on: false };
+
 async function handle(req: BridgeRequest): Promise<BridgeReply> {
   const ok = (result?: unknown): BridgeReply => ({ id: req.id, ok: true, result });
   const fail = (error: string): BridgeReply => ({ id: req.id, ok: false, error });
@@ -43,6 +46,11 @@ async function handle(req: BridgeRequest): Promise<BridgeReply> {
     case 'notify.cancel': {
       if (typeof p.id !== 'string' || p.id.length > 100) return fail('잘못된 알림 번호');
       await cancelReminder(p.id);
+      return ok(true);
+    }
+    case 'back.register': {
+      // 웹 화면이 '뒤로'를 직접 처리 → 껍데기는 뒤로 버튼을 웹에 알려 주기만 함
+      webBack.on = p.on !== false;
       return ok(true);
     }
     case 'app.exit': {
@@ -73,6 +81,10 @@ export function WebShell() {
   // 안드로이드 뒤로 가기: 웹 안에서 뒤로, 더 갈 곳이 없으면 앱 종료
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (webBack.on) {
+        ref.current?.injectJavaScript(`window.dispatchEvent(new Event('daro:back'));true;`);
+        return true;
+      }
       if (canGoBack.current) {
         ref.current?.goBack();
         return true;
@@ -109,7 +121,7 @@ export function WebShell() {
         ref={ref}
         source={{ uri: start }}
         originWhitelist={[new URL(start).origin]}
-        injectedJavaScriptBeforeContentLoaded={`window.DaroShell=${JSON.stringify({ version: version(), platform: Platform.OS, features: ['app.exit'] })};true;`}
+        injectedJavaScriptBeforeContentLoaded={`window.DaroShell=${JSON.stringify({ version: version(), platform: Platform.OS, features: ['app.exit', 'back.register'] })};true;`}
         onMessage={onMessage}
         onShouldStartLoadWithRequest={(req) => {
           if (isAllowedAppUrl(req.url, allowed) || req.url === 'about:blank') return true;
@@ -120,7 +132,11 @@ export function WebShell() {
         onNavigationStateChange={(n) => {
           canGoBack.current = n.canGoBack;
         }}
-        onLoadStart={() => setFailed(false)}
+        onLoadStart={() => {
+          setFailed(false);
+          // 페이지를 새로 여는 중 → 웹이 다시 등록할 때까지 기본 동작(웹 안 뒤로 / 종료)
+          webBack.on = false;
+        }}
         onError={() => setFailed(true)}
         onHttpError={(e) => {
           if (e.nativeEvent.statusCode >= 500) setFailed(true);

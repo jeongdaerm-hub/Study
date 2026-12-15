@@ -5,7 +5,7 @@
  */
 export const BRIDGE_VERSION = 1;
 
-export type BridgeType = 'notify.init' | 'notify.schedule' | 'notify.cancel' | 'shell.info' | 'open.external' | 'app.exit';
+export type BridgeType = 'notify.init' | 'notify.schedule' | 'notify.cancel' | 'shell.info' | 'open.external' | 'app.exit' | 'back.register';
 
 export interface BridgeRequest {
   v: typeof BRIDGE_VERSION;
@@ -82,7 +82,7 @@ export function parseBridgeRequest(raw: unknown): BridgeRequest | null {
   if (typeof raw !== 'string' || raw.length > 20_000) return null;
   try {
     const m = JSON.parse(raw) as Partial<BridgeRequest>;
-    const types: BridgeType[] = ['notify.init', 'notify.schedule', 'notify.cancel', 'shell.info', 'open.external', 'app.exit'];
+    const types: BridgeType[] = ['notify.init', 'notify.schedule', 'notify.cancel', 'shell.info', 'open.external', 'app.exit', 'back.register'];
     if (m.v !== BRIDGE_VERSION || typeof m.id !== 'string' || m.id.length > 64 || !types.includes(m.type as BridgeType)) return null;
     return m as BridgeRequest;
   } catch {
