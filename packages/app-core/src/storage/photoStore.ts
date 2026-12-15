@@ -92,6 +92,9 @@ export function indexedDbBackend(dbName = 'daro-photos', storeName = 'photos'): 
       req.onblocked = () => resolve(null);
       req.onsuccess = () => {
         const db = req.result;
+        // 브라우저가 저장 공간이 부족할 때 이 사이트 데이터를 먼저 지우지 않도록 요청 (거절돼도 동작은 같음)
+        const nav = (globalThis as { navigator?: { storage?: { persist?: () => Promise<boolean> } } }).navigator;
+        void nav?.storage?.persist?.().catch(() => false);
         const run = <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>) =>
           new Promise<T>((ok, fail) => {
             const tx = db.transaction(storeName, mode);

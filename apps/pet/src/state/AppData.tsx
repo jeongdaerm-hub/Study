@@ -26,7 +26,7 @@ import { PET_CHANNEL, schedulePetReminder } from '../notifications.ts';
 import { buildSample } from '../data/sample.ts';
 import { BACKUP_COLLECTIONS, mergeRestore } from '../logic/backup.ts';
 import { mapPhotos } from '../logic/photoRefs.ts';
-import { MIGRATED_MARK, openData, type DataVersion } from '../logic/storageMigration.ts';
+import { movePhotosOut } from '../logic/storageMigration.ts';
 
 /** 컬렉션별 저장 키 + 형식 검사기 */
 const COLLECTIONS: { [K in Collection]: (x: unknown) => x is PetDb[K][number] } = {
@@ -39,10 +39,7 @@ const COLLECTIONS: { [K in Collection]: (x: unknown) => x is PetDb[K][number] } 
   schedules: isSchedule,
   feeders: isFeeder,
 };
-/** 기록 저장 키. v3 = 사진을 IndexedDB 로 옮긴 형식 (v2 는 되돌리기용으로 남겨 둠) */
-const keyOf = (c: Collection, v: DataVersion) => storageKey('pet', c, v);
-/** v3 로 옮기기를 마쳤다는 표시 */
-const MIGRATED_KEY = storageKey('pet', 'data-version', 1);
+const keyOf = (c: Collection) => storageKey('pet', c, 2);
 /** 이 폰에 예약한 급식 알림 번호 (폰마다 다름 → 공유 안 함) */
 const FEEDER_NOTIFS_KEY = storageKey('pet', 'feeder-notifs', 1);
 const REPLAN_MS = 6 * 60 * 60 * 1000;
@@ -135,8 +132,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const ref = useRef(db);
   /** 같은 목록의 저장소 쓰기를 순서대로 → 늦게 끝난 옛 쓰기가 새 값을 덮지 않음 */
   const writes = useRef(createKeyedQueue()).current;
-  /** 지금 쓰는 저장 형식 (옮기기에 실패하면 2 로 계속) */
-  const version = useRef<DataVersion>(2);
   const listeners = useRef(new Set<(ops: OutboxOp[]) => void>());
 
   /** 저장 (remote=true 면 다른 폰에서 받은 것 → 다시 보내지 않음) */
@@ -146,7 +141,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     ref.current = next;
     setDb(next);
     // 차례가 오면 그 시점의 최신 목록을 씀
-    const ok = await writes.run(c, () => saveList<unknown>(keyOf(c, version.current), ref.current[c] as unknown[]));
+    const ok = await writes.run(c, () => saveList<unknown>(keyOf(c), ref.current[c] as unknown[]));
     setSaveError(!ok);
     if (!remote && listeners.current.size) {
       const ops = diffList(c, prev as unknown as Row[], list as unknown as Row[]);
@@ -158,22 +153,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   // 최초 로드: 형식 검사 통과한 데이터만 사용 + 지난 반복 일정 다음 회차로
   useEffect(() => {
     (async () => {
-      const cols = Object.keys(COLLECTIONS) as Collection[];
-      const load = async (v: DataVersion) =>
-        Object.fromEntries(
-          await Promise.all(cols.map(async (c) => [c, await loadValidList(keyOf(c, v), COLLECTIONS[c] as (x: unknown) => x is unknown)] as const)),
-        ) as unknown as PetDb;
-      // 사진을 IndexedDB 로 옮기기 (한 번만, 실패하면 v2 그대로)
-      const opened = await openData({
-        readMark: async () => (await loadList<string>(MIGRATED_KEY))[0],
-        writeMark: () => saveList(MIGRATED_KEY, [MIGRATED_MARK]),
-        load,
-        saveV3: async (d) => (await Promise.all(cols.map((c) => saveList(keyOf(c, 3), d[c] as unknown[])))).every(Boolean),
+      const entries = await Promise.all(
+        (Object.keys(COLLECTIONS) as Collection[]).map(
+          async (c) => [c, await loadValidList(keyOf(c), COLLECTIONS[c] as (x: unknown) => x is unknown)] as const,
+        ),
+      );
+      // 기록 속 사진(data URI)을 IndexedDB 로 옮겨 저장 공간 확보 (못 옮기면 그대로)
+      const { db: loaded } = await movePhotosOut(Object.fromEntries(entries) as unknown as PetDb, {
+        save: (c, list) => saveList(keyOf(c), list),
         putPhoto: (u) => webPhotos.put(u),
         removePhotos: (refs) => webPhotos.remove(refs),
       });
-      version.current = opened.version;
-      const loaded = opened.db;
       const granted = await initNotifications('반려동물 일정', PET_CHANNEL).catch(() => false);
       loaded.schedules = await Promise.all(
         loaded.schedules.map(async (item) => {
@@ -185,7 +175,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       );
       ref.current = loaded;
       setDb(loaded);
-      await saveList(keyOf('schedules', version.current), loaded.schedules);
+      await saveList(keyOf('schedules'), loaded.schedules);
       const [saved] = await loadList<string>(CURRENT_KEY);
       setCurrent(loaded.pets.some((p) => p.id === saved) ? saved : (loaded.pets[0]?.id ?? null));
       setReady(true);

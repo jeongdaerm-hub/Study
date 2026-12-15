@@ -1,70 +1,76 @@
 /**
- * 저장 형식 v2 → v3 (사진을 IndexedDB 로)
- *  - v2: 사진이 기록 안에 data URI 로 → localStorage 를 빨리 채움
- *  - v3: 사진은 IndexedDB, 기록에는 참조만
+ * 기록 속 사진(data URI)을 IndexedDB 로 옮기기 (같은 저장 키 그대로)
+ *  - 예전: 사진이 기록 안에 data URI 로 → localStorage(약 5MB)를 빨리 채움
+ *  - 지금: 사진은 IndexedDB, 기록에는 참조(idbphoto:)만
+ *  - 저장 키를 새로 만들지 않는 이유: 배포 전(preview) 화면과 공식 화면이 같은 저장소를 쓰므로,
+ *    키를 나누면 두 버전이 서로 다른 기록을 보게 됨 → 기록은 한 곳에만 둠
  *  - 안전장치
- *    1) v2 데이터는 지우지 않고 그대로 둠 (되돌리기용: 옛 버전은 v2 를 읽음)
- *    2) v3 에 다 쓰고 다시 읽어 개수가 같을 때만 '옮김 완료' 표시
- *    3) 하나라도 실패하면 이번에는 v2 를 그대로 사용 (다음 실행 때 다시 시도)
- *    4) 사진 하나를 못 옮기면 그 사진은 data URI 그대로 둠 (사진 유실 없음)
- *    5) 실패하면 이번에 IndexedDB 에 넣은 사진은 지움 (v2 기록은 data URI 를 그대로 가지고 있음)
+ *    1) 사진은 IndexedDB 에 넣고 다시 읽어 같을 때만 참조로 바꿈 (못 옮긴 사진은 data URI 그대로)
+ *    2) 목록 단위로 저장. 저장에 실패한 목록은 원래 내용 그대로 쓰고, 이번에 넣은 사진은 정리
+ *    3) 매번 열 때 data URI 가 남아 있으면 다시 시도 (예전 버전에서 넣은 사진 포함)
  */
 import { isDataUri } from '@daro/app-core/logic.ts';
 import type { Collection, PetDb } from '../types.ts';
 import { mapPhotos } from './photoRefs.ts';
 
-export const MIGRATED_MARK = 'v3';
-export type DataVersion = 2 | 3;
-
 export interface MigrationIO {
-  readMark(): Promise<string | undefined>;
-  writeMark(): Promise<boolean>;
-  load(v: DataVersion): Promise<PetDb>;
-  /** v3 에 모든 목록 저장. 하나라도 실패하면 false */
-  saveV3(db: PetDb): Promise<boolean>;
+  /** 목록 저장 (성공하면 true) */
+  save(c: Collection, list: unknown[]): Promise<boolean>;
   /** data URI → 사진 참조 (실패 시 null) */
   putPhoto(dataUri: string): Promise<string | null>;
-  /** 옮기기에 실패했을 때 이번에 만든 사진 참조 정리 (실행할 때마다 쌓이지 않게) */
+  /** 저장에 실패한 목록의 사진 참조 정리 (열 때마다 쌓이지 않게) */
   removePhotos(refs: string[]): Promise<void>;
 }
 
-export interface OpenResult {
+export interface MoveResult {
   db: PetDb;
-  version: DataVersion;
-  /** 이번에 옮긴 사진 수 */
+  /** 옮긴 사진 수 */
   moved: number;
-  /** 옮기지 못하고 data URI 로 남은 사진 수 */
+  /** data URI 로 남은 사진 수 */
   kept: number;
 }
 
-const sameCounts = (a: PetDb, b: PetDb) => (Object.keys(a) as Collection[]).every((c) => a[c].length === b[c].length);
+const PHOTO_COLLECTIONS: Collection[] = ['pets', 'visits', 'labs', 'logs'];
 
-export async function openData(io: MigrationIO): Promise<OpenResult> {
-  if ((await io.readMark()) === MIGRATED_MARK) return { db: await io.load(3), version: 3, moved: 0, kept: 0 };
-
-  const v2 = await io.load(2);
+export async function movePhotosOut(db: PetDb, io: MigrationIO): Promise<MoveResult> {
   let moved = 0;
   let kept = 0;
-  const created: string[] = [];
-  const v3 = await mapPhotos(v2, async (u) => {
-    if (!isDataUri(u)) return u;
-    const ref = await io.putPhoto(u);
-    if (ref) {
-      moved++;
-      created.push(ref);
-    } else kept++;
-    return ref ?? u;
-  });
-  const fallback = async (): Promise<OpenResult> => {
-    await io.removePhotos(created).catch(() => undefined);
-    return { db: v2, version: 2, moved: 0, kept: 0 };
-  };
-  try {
-    if (!(await io.saveV3(v3))) return fallback();
-    if (!sameCounts(v3, await io.load(3))) return fallback();
-    if (!(await io.writeMark())) return fallback();
-  } catch {
-    return fallback();
+  const out: PetDb = { ...db };
+  for (const c of PHOTO_COLLECTIONS) {
+    const created: string[] = [];
+    let keptHere = 0;
+    const only = { ...emptyOf(db), [c]: db[c] } as PetDb;
+    const next = (
+      await mapPhotos(only, async (u) => {
+        if (!isDataUri(u)) return u;
+        const ref = await io.putPhoto(u);
+        if (ref) created.push(ref);
+        else keptHere++;
+        return ref ?? u;
+      })
+    )[c];
+    if (!created.length) {
+      kept += keptHere;
+      continue; // 바뀐 것 없음 → 저장하지 않음
+    }
+    let saved = false;
+    try {
+      saved = await io.save(c, next as unknown[]);
+    } catch {
+      saved = false;
+    }
+    if (saved) {
+      (out[c] as unknown[]) = next as unknown[];
+      moved += created.length;
+      kept += keptHere;
+    } else {
+      await io.removePhotos(created).catch(() => undefined);
+      kept += keptHere + created.length;
+    }
   }
-  return { db: v3, version: 3, moved, kept };
+  return { db: out, moved, kept };
+}
+
+function emptyOf(db: PetDb): PetDb {
+  return Object.fromEntries(Object.keys(db).map((k) => [k, []])) as unknown as PetDb;
 }
