@@ -1,5 +1,5 @@
 {
- "current": "r8",
+ "current": "r9",
  "releases": [
   {
    "n": 1,
@@ -90,6 +90,16 @@
    ],
    "at": "2026-12-12T09:20:46Z",
    "archived": true
+  },
+  {
+   "n": 9,
+   "build": "e92aaf5-202612150630",
+   "commit": "e92aaf5375a2d5a9b42273e2895121c7fcedb53b",
+   "tree": "02dee38041e7e567ce34adbb626a171c318c3ad2",
+   "notes": "Merge pull request #27 from jeongdaerm-hub/claude/pet-css-what-8.1.0",
+   "tests": [],
+   "at": "2026-12-15T06:33:27Z",
+   "archived": true
   }
  ],
  "events": [
@@ -132,6 +142,11 @@
    "type": "release",
    "to": "r8",
    "at": "2026-12-12T09:20:46Z"
+  },
+  {
+   "type": "release",
+   "to": "r9",
+   "at": "2026-12-15T06:33:27Z"
   }
  ]
 }
