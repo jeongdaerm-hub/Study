@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Label, MAX_PHOTOS, pickPhotos, useDialog } from '@daro/app-core';
 import { color } from '../theme.ts';
+import { PhotoImage } from './PhotoImage.tsx';
 
 /** 사진 첨부 (앨범 / 촬영) — 위치정보 제거·축소는 공통 모듈이 처리 */
 export function PhotoField({
@@ -46,7 +47,7 @@ export function PhotoField({
       <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>
         {photos.map((uri) => (
           <View key={uri}>
-            <Image source={{ uri }} style={st.thumb} />
+            <PhotoImage uri={uri} style={st.thumb} />
             <Pressable
               style={st.remove}
               onPress={() => onChange(photos.filter((x) => x !== uri))}

@@ -10,6 +10,7 @@ import { LabEditor, VaccineEditor, VisitEditor } from './HealthEditors.tsx';
 import { ScanFlow } from './ScanFlow.tsx';
 import { color } from '../theme.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
+import { PhotoImage } from '../components/PhotoImage.tsx';
 
 type Tab = 'visit' | 'lab' | 'vaccine';
 type Editing = { tab: 'visit'; item?: VisitRecord } | { tab: 'lab'; item?: LabResult } | { tab: 'vaccine'; item?: Vaccination } | null;
@@ -78,7 +79,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
                 {!!v.treatment && <Text style={s.sub}>처치: {v.treatment}</Text>}
                 {!!v.cost && <Text style={s.sub}>{won(v.cost)}</Text>}
               </View>
-              {v.photos[0] && <Image source={{ uri: v.photos[0] }} style={{ width: 48, height: 48, borderRadius: 8 }} />}
+              {v.photos[0] && <PhotoImage uri={v.photos[0]} style={{ width: 48, height: 48, borderRadius: 8 }} />}
             </Pressable>
           ))}
         </Card>
@@ -125,7 +126,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
                   {!!l.photos?.length && (
                     <View style={[s.row, { gap: 6, marginTop: 8, flexWrap: 'wrap' }]}>
                       {l.photos.map((p) => (
-                        <Image key={p} source={{ uri: p }} style={{ width: 64, height: 64, borderRadius: 8 }} />
+                        <PhotoImage key={p} uri={p} style={{ width: 64, height: 64, borderRadius: 8 }} />
                       ))}
                     </View>
                   )}

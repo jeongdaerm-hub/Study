@@ -3,6 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { newId } from '../logic/date.ts';
+import { webPhotos } from './photoStore.ts';
 
 export const MAX_PHOTOS = 5;
 const MAX_EDGE = 1280; // 긴 변 최대 픽셀 (용량 절감)
@@ -25,7 +26,7 @@ const photoDir = () => new Directory(Paths.document, 'photos');
  *  - 재인코딩으로 EXIF(촬영 위치 GPS 등) 메타데이터 제거 → 개인정보 보호
  *  - 긴 변 1280px 로 축소 → 저장 공간 절감
  *  - 앱: 앱 전용 폴더에 저장 (갤러리 원본이 지워져도 유지)
- *  - 웹 미리보기: data URI 로 보관
+ *  - 웹: 사진은 IndexedDB 에, 기록에는 참조(idbphoto:)만 (못 쓰면 data URI 그대로)
  */
 export async function pickPhotos(
   source: 'library' | 'camera',
@@ -40,7 +41,13 @@ export async function pickPhotos(
     // 웹 앱은 사진을 브라우저 저장소에 넣으므로 더 작게 (저장 공간 한도 대비)
     result.assets.slice(0, remain).map((a) => processAsset(a, { maxEdge: isWeb ? 960 : MAX_EDGE, compress: isWeb ? 0.6 : 0.7, base64: false })),
   );
-  return out.map((o) => o.uri);
+  return Promise.all(out.map((o) => toStored(o.uri)));
+}
+
+/** 웹: 기록에 넣을 사진을 IndexedDB 로 옮기고 참조를 돌려줌 (실패하면 data URI 그대로) */
+async function toStored(uri: string): Promise<string> {
+  if (!isWeb) return uri;
+  return (await webPhotos.put(uri)) ?? uri;
 }
 
 export interface PickedImage {
@@ -83,7 +90,7 @@ export async function photoForRecord(uri: string): Promise<string> {
     const ctx = ImageManipulator.manipulate(uri);
     if (Math.max(probe.width, probe.height) > edge) ctx.resize(probe.width >= probe.height ? { width: edge } : { height: edge });
     const out = await (await ctx.renderAsync()).saveAsync({ compress: 0.6, format: SaveFormat.JPEG, base64: true });
-    return out.base64 ? `data:image/jpeg;base64,${out.base64}` : uri;
+    return out.base64 ? await toStored(`data:image/jpeg;base64,${out.base64}`) : uri;
   } catch {
     return uri;
   }
@@ -176,7 +183,8 @@ async function ensureShellCamera(msg: PickPhotoMessages): Promise<void> {
 
 /** 앱 전용 사진 폴더 안의 파일만 삭제 (경로 조작 방지) */
 export async function deletePhotos(uris: string[]): Promise<void> {
-  if (isWeb || !uris.length) return;
+  if (!uris.length) return;
+  if (isWeb) return webPhotos.remove(uris); // 웹: IndexedDB 의 사진만 (data URI 는 기록과 함께 사라짐)
   const base = photoDir().uri;
   for (const u of uris) {
     if (!u.startsWith(base) || u.includes('..')) continue;

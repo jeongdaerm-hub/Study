@@ -4,6 +4,8 @@ import { AppState } from 'react-native';
 import {
   cancelReminder,
   deletePhotos,
+  isDataUri,
+  webPhotos,
   scheduleReminder,
   initNotifications,
   loadList,
@@ -23,6 +25,8 @@ import { isFeeder, isLab, isLog, isPet, isSchedule, isVaccine, isVisit, isWeight
 import { PET_CHANNEL, schedulePetReminder } from '../notifications.ts';
 import { buildSample } from '../data/sample.ts';
 import { BACKUP_COLLECTIONS, mergeRestore } from '../logic/backup.ts';
+import { mapPhotos } from '../logic/photoRefs.ts';
+import { movePhotosOut } from '../logic/storageMigration.ts';
 
 /** 컬렉션별 저장 키 + 형식 검사기 */
 const COLLECTIONS: { [K in Collection]: (x: unknown) => x is PetDb[K][number] } = {
@@ -154,7 +158,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           async (c) => [c, await loadValidList(keyOf(c), COLLECTIONS[c] as (x: unknown) => x is unknown)] as const,
         ),
       );
-      const loaded = Object.fromEntries(entries) as unknown as PetDb;
+      // 기록 속 사진(data URI)을 IndexedDB 로 옮겨 저장 공간 확보 (못 옮기면 그대로)
+      const { db: loaded } = await movePhotosOut(Object.fromEntries(entries) as unknown as PetDb, {
+        save: (c, list) => saveList(keyOf(c), list),
+        putPhoto: (u) => webPhotos.put(u),
+        removePhotos: (refs) => webPhotos.remove(refs),
+      });
       const granted = await initNotifications('반려동물 일정', PET_CHANNEL).catch(() => false);
       loaded.schedules = await Promise.all(
         loaded.schedules.map(async (item) => {
@@ -357,8 +366,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [persist, saveSchedule, saveVaccine, setCurrentPetId, tickFeeders]);
 
   const restoreBackup = useCallback(
-    async (incoming: PetDb) => {
+    async (backup: PetDb) => {
       let ok = true;
+      // 백업 속 사진(data URI)도 IndexedDB 로 (못 옮기면 그대로)
+      const incoming = await mapPhotos(backup, async (u) => (isDataUri(u) ? ((await webPhotos.put(u)) ?? u) : u));
       // 반려동물 먼저 (일정 알림 제목에 이름이 필요). 일정은 이 폰에서 알림을 다시 예약
       for (const c of BACKUP_COLLECTIONS) {
         if (c === 'schedules' || !incoming[c].length) continue;
