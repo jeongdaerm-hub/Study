@@ -1,1 +1,1 @@
-{"commit": "c8d2d6e86c82436948fcca5397f983de63d571e0", "tree": "2fb6eafd70b3da2759da83d03f6913f509a8bcae", "branch": "claude/pet-backup-chunked", "notes": "feat(pet): 큰 백업 파일을 폴더 먼저 고르고 조각으로 나눠 저장", "tests": []}
+{"commit": "8a5561297710c2fe471847616f1c533120fd1088", "tree": "c07feecd4c4e67a6c67451d24178e1377e4af416", "branch": "claude/pet-backup-share", "notes": "fix(pet): 폴더 선택 창 대신 공유 창으로 백업 저장, 창이 안 뜨면 바로 알림", "tests": []}

@@ -1,1 +1,1 @@
-{"build": "c8d2d6e-202612152317", "notes": "feat(pet): 큰 백업 파일을 폴더 먼저 고르고 조각으로 나눠 저장", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49672127795"}
+{"build": "8a55612-202612152337", "notes": "fix(pet): 폴더 선택 창 대신 공유 창으로 백업 저장, 창이 안 뜨면 바로 알림", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49675535485"}
