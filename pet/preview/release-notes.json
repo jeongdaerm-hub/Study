@@ -1,1 +1,1 @@
-{"build": "84e9116-202612150640", "notes": "Merge pull request #26 from jeongdaerm-hub/claude/pet-app-in-app-update-vgc56s", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49481129193"}
+{"build": "8fd56bf-202612151210", "notes": "fix(pet): 저장 연타 중복 기록과 동시 저장 시 기록 유실 막기", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49536663013"}
