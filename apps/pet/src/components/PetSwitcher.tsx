@@ -4,9 +4,10 @@ import { useAppData } from '../state/AppData.tsx';
 import { SPECIES_EMOJI } from '../labels.ts';
 import { color } from '../theme.ts';
 import type { Pet } from '../types.ts';
+import { PhotoImage } from './PhotoImage.tsx';
 
 export function PetAvatar({ pet, size = 44 }: { pet: Pet; size?: number }) {
-  if (pet.photo) return <Image source={{ uri: pet.photo }} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+  if (pet.photo) return <PhotoImage uri={pet.photo} style={{ width: size, height: size, borderRadius: size / 2 }} />;
   return (
     <View style={[st.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
       <Text style={{ fontSize: size * 0.5 }}>{SPECIES_EMOJI[pet.species]}</Text>

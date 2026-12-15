@@ -77,6 +77,7 @@ export {
   type PickPhotoMessages,
   type PickedImage,
 } from './storage/photos.ts';
+export { webPhotos, isPhotoRef, isDataUri, createPhotoStore, PHOTO_REF_PREFIX, type PhotoStore, type PhotoBackend } from './storage/photoStore.ts';
 export { getInstallId } from './storage/installId.ts';
 
 // net

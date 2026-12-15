@@ -14,6 +14,7 @@ import { feederGaps } from '../logic/feeder.ts';
 import type { FeederPlan } from '../types.ts';
 import { color } from '../theme.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
+import { PhotoImage } from '../components/PhotoImage.tsx';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -135,7 +136,7 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
                 </Text>
                 {!!l.memo && <Text style={s.sub} numberOfLines={2}>{l.memo}</Text>}
               </View>
-              {l.photos[0] && <Image source={{ uri: l.photos[0] }} style={{ width: 40, height: 40, borderRadius: 8 }} />}
+              {l.photos[0] && <PhotoImage uri={l.photos[0]} style={{ width: 40, height: 40, borderRadius: 8 }} />}
             </Pressable>
             ),
           )

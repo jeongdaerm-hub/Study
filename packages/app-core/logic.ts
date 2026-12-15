@@ -10,3 +10,4 @@ export * from './src/update/policy.ts';
 export * from './src/update/buildInfo.ts';
 export * from './src/admin/adminCode.ts';
 export * from './src/admin/sha256.ts';
+export { isPhotoRef, isDataUri, createPhotoStore, PHOTO_REF_PREFIX, type PhotoStore, type PhotoBackend } from './src/storage/photoStore.ts';
