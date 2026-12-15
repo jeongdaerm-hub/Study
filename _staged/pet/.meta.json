@@ -1,1 +1,1 @@
-{"commit": "bece3de8e37d8e8a7b702109328a9cbd27cbd5db", "tree": "f169a1418f66ad9a6a858fd36bdc9fe16a83b510", "branch": "claude/pet-p0-photo-store", "notes": "fix(pet): 사진 옮기기를 같은 저장 키에서 하도록 변경", "tests": []}
+{"commit": "9247f12a449f7ddcc12b415dd4833053a2972dde", "tree": "5d9f27e89d2af55f28b9dd0888b3e1e6459769b6", "branch": "main", "notes": "Merge pull request #28 from jeongdaerm-hub/claude/pet-p0-save-reliability", "tests": []}

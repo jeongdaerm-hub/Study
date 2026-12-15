@@ -1,1 +1,1 @@
-{"build": "bece3de-202612151220", "notes": "fix(pet): 사진 옮기기를 같은 저장 키에서 하도록 변경", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49538572299"}
+{"build": "9247f12-202612151232", "notes": "Merge pull request #28 from jeongdaerm-hub/claude/pet-p0-save-reliability", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49540635532"}
