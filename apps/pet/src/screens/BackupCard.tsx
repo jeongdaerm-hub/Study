@@ -5,6 +5,7 @@ import { useAppData } from '../state/AppData.tsx';
 import { Card, s } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { openSaveTarget, pickBackupText, writeSaveTarget, type SaveStage } from '../components/backupFile.ts';
+import { backupStageText } from '../logic/backupStage.ts';
 import { backupFileName, buildBackup, parseBackup, planRestore } from '../logic/backup.ts';
 import { countPhotos, mapPhotos } from '../logic/photoRefs.ts';
 import { color } from '../theme.ts';
@@ -21,73 +22,79 @@ export function BackupCard() {
   const { saving, guard } = useSaveGuard();
   // 지금 무엇을 하는 중인지 (버튼 아래에 보여 줌)
   const [stage, setStage] = useState<string | null>(null);
+  // 어느 버튼을 눌렀는지 (그 버튼에 '내보내는 중'과 진행 문구를 보여 줌)
+  const [running, setRunning] = useState<'photos' | 'records' | null>(null);
 
-  const showStage = (st: SaveStage) =>
-    setStage(
-      st.stage === 'pick'
-        ? '저장할 폴더를 고르는 창을 여는 중'
-        : st.stage === 'share'
-          ? '공유 창을 여는 중 (내 파일·Google Drive 등 저장할 곳을 골라 주세요)'
-          : `파일 저장 중 ${Math.floor((st.done / st.total) * 100)}%`,
-    );
+  const showStage = (st: SaveStage) => setStage(backupStageText(st));
 
   const exportFile = (withPhotos: boolean) =>
     guard(async () => {
-      const now = new Date();
-      const name = backupFileName(now);
-      let missing = 0;
-      let data = db;
+      setRunning(withPhotos ? 'photos' : 'records');
       try {
-        // 최신 앱: 다 만든 뒤 공유 창 / 새 앱: 폴더부터 고름 / 이전 앱: 다 만든 뒤 폴더를 고름
-        const target = await openSaveTarget(name, showStage);
-        if (target.kind === 'unsupported') {
-          setStage(null);
-          await notify('앱 업데이트가 필요해요', '이 버전의 앱에서는 아직 파일로 저장할 수 없어요. 앱을 최신으로 업데이트한 뒤 다시 시도해 주세요.');
-          return;
-        }
-        if (withPhotos) {
-          // 사진 참조(IndexedDB)는 내용으로 풀어서 넣음 → 다른 폰에서도 열림
-          const total = countPhotos(db);
-          let done = 0;
-          setStage(total ? `사진 모으는 중 (0/${total})` : null);
-          data = await mapPhotos(db, async (u) => {
-            const d = await webPhotos.resolve(u);
-            if (d === null) missing++;
-            setStage(`사진 모으는 중 (${++done}/${total})`);
-            return d;
-          });
-        } else {
-          data = await mapPhotos(db, async () => null);
-        }
-        setStage('백업 파일 만드는 중');
-        const text = JSON.stringify(buildBackup(data, now, { photos: withPhotos }));
-        const r = await writeSaveTarget(target, name, text, showStage);
-        setStage(null);
-        if (r === 'unsupported') {
-          await notify('앱 업데이트가 필요해요', '이 버전의 앱에서는 아직 파일로 저장할 수 없어요. 앱을 최신으로 업데이트한 뒤 다시 시도해 주세요.');
-        } else if (r === 'too-large') {
-          const mb = Math.ceil(text.length / 1_000_000);
-          await notify(
-            '사진이 많아 한 번에 저장할 수 없어요',
-            `백업 파일이 약 ${mb}MB예요. 지금은 '기록만 내보내기'를 쓰고, 사진까지 담으려면 앱을 최신으로 설치한 뒤 다시 시도해 주세요.`,
-          );
-        } else if (r === 'shared') {
-          const lost = missing ? `\n사진 ${missing}장은 찾지 못해 빠졌어요.` : '';
-          const what = withPhotos ? '' : '\n사진은 빼고 기록만 담았어요.';
-          await notify(
-            '백업 파일을 공유 창으로 넘겼어요',
-            `공유 창에서 고른 곳(내 파일·Google Drive 등)에 ${name} 파일이 생겼는지 확인해 주세요.${what}${lost}`,
-          );
-        } else {
-          const lost = missing ? `\n사진 ${missing}장은 찾지 못해 빠졌어요.` : '';
-          const what = withPhotos ? '' : '\n사진은 빼고 기록만 담았어요.';
-          await notify('백업 파일을 만들었어요', `파일을 휴대폰 밖(클라우드·메일 등)에도 한 부 보관해 두면 더 안전해요.${what}${lost}`);
-        }
-      } catch (e) {
-        setStage(null);
-        await notify('저장하지 못했어요', e instanceof Error ? e.message : undefined);
+        await exportNow(withPhotos);
+      } finally {
+        setRunning(null);
       }
     });
+
+  const exportNow = async (withPhotos: boolean) => {
+    const now = new Date();
+    const name = backupFileName(now);
+    let missing = 0;
+    let data = db;
+    // 누르자마자 무엇을 하는지 보여 줌 (눌렸는지 모르는 일 없게)
+    setStage(backupStageText({ stage: 'start' }));
+    try {
+      // 최신 앱: 다 만든 뒤 공유 창 / 새 앱: 폴더부터 고름 / 이전 앱: 다 만든 뒤 폴더를 고름
+      const target = await openSaveTarget(name, showStage);
+      if (target.kind === 'unsupported') {
+        setStage(null);
+        await notify('앱 업데이트가 필요해요', '이 버전의 앱에서는 아직 파일로 저장할 수 없어요. 앱을 최신으로 업데이트한 뒤 다시 시도해 주세요.');
+        return;
+      }
+      if (withPhotos) {
+        // 사진 참조(IndexedDB)는 내용으로 풀어서 넣음 → 다른 폰에서도 열림
+        const total = countPhotos(db);
+        let done = 0;
+        setStage(total ? backupStageText({ stage: 'photos', done: 0, total }) : null);
+        data = await mapPhotos(db, async (u) => {
+          const d = await webPhotos.resolve(u);
+          if (d === null) missing++;
+          setStage(backupStageText({ stage: 'photos', done: ++done, total }));
+          return d;
+        });
+      } else {
+        data = await mapPhotos(db, async () => null);
+      }
+      setStage(backupStageText({ stage: 'build' }));
+      const text = JSON.stringify(buildBackup(data, now, { photos: withPhotos }));
+      const r = await writeSaveTarget(target, name, text, showStage);
+      setStage(null);
+      if (r === 'unsupported') {
+        await notify('앱 업데이트가 필요해요', '이 버전의 앱에서는 아직 파일로 저장할 수 없어요. 앱을 최신으로 업데이트한 뒤 다시 시도해 주세요.');
+      } else if (r === 'too-large') {
+        const mb = Math.ceil(text.length / 1_000_000);
+        await notify(
+          '사진이 많아 한 번에 저장할 수 없어요',
+          `백업 파일이 약 ${mb}MB예요. 지금은 '기록만 내보내기'를 쓰고, 사진까지 담으려면 앱을 최신으로 설치한 뒤 다시 시도해 주세요.`,
+        );
+      } else if (r === 'shared') {
+        const lost = missing ? `\n사진 ${missing}장은 찾지 못해 빠졌어요.` : '';
+        const what = withPhotos ? '' : '\n사진은 빼고 기록만 담았어요.';
+        await notify(
+          '백업 파일을 공유 창으로 넘겼어요',
+          `공유 창에서 고른 곳(내 파일·Google Drive 등)에 ${name} 파일이 생겼는지 확인해 주세요.${what}${lost}`,
+        );
+      } else {
+        const lost = missing ? `\n사진 ${missing}장은 찾지 못해 빠졌어요.` : '';
+        const what = withPhotos ? '' : '\n사진은 빼고 기록만 담았어요.';
+        await notify('백업 파일을 만들었어요', `파일을 휴대폰 밖(클라우드·메일 등)에도 한 부 보관해 두면 더 안전해요.${what}${lost}`);
+      }
+    } catch (e) {
+      setStage(null);
+      await notify('저장하지 못했어요', e instanceof Error ? e.message : undefined);
+    }
+  };
 
   const restoreFile = async () => {
     const text = await pickBackupText();
@@ -113,6 +120,13 @@ export function BackupCard() {
     })();
   };
 
+  // 진행 문구: 누른 버튼 바로 아래에
+  const stageText = stage ? (
+    <Text style={[s.hint, { marginTop: 8, textAlign: 'center' }]} accessibilityLiveRegion="polite">
+      {stage}…
+    </Text>
+  ) : null;
+
   return (
     <Card>
       <Text style={s.title}>백업</Text>
@@ -120,11 +134,33 @@ export function BackupCard() {
         모든 기록과 사진을 파일 하나로 저장해요. 폰을 바꾸거나 앱 데이터가 지워졌을 때 이 파일로 되살릴 수 있어요.
       </Text>
       <View style={{ height: 12 }} />
-      <PrimaryButton label={saving ? '처리 중…' : '백업 파일 내보내기 (사진 포함)'} onPress={exportFile(true)} disabled={saving} />
-      {stage ? <Text style={[s.hint, { marginTop: 8, textAlign: 'center' }]} accessibilityLiveRegion="polite">{stage}…</Text> : null}
-      <Pressable onPress={exportFile(false)} disabled={saving} style={{ alignItems: 'center', padding: 12, marginTop: 4 }} accessibilityRole="button">
-        <Text style={{ color: color.primary, fontWeight: '700', opacity: saving ? 0.5 : 1 }}>기록만 내보내기 (사진 빼고, 가벼움)</Text>
+      <PrimaryButton
+        label={running === 'photos' ? '사진 포함 내보내는 중…' : saving ? '처리 중…' : '백업 파일 내보내기 (사진 포함)'}
+        onPress={exportFile(true)}
+        disabled={saving}
+      />
+      {running === 'photos' && stageText}
+      <Pressable
+        onPress={exportFile(false)}
+        disabled={saving}
+        style={{
+          alignItems: 'center',
+          padding: 12,
+          marginTop: 8,
+          borderRadius: 12,
+          borderWidth: 1.5,
+          borderColor: color.primary,
+          backgroundColor: running === 'records' ? color.primary : 'transparent',
+          opacity: saving && running !== 'records' ? 0.5 : 1,
+        }}
+        accessibilityRole="button"
+        accessibilityState={{ busy: running === 'records', disabled: saving }}
+      >
+        <Text style={{ color: running === 'records' ? '#fff' : color.primary, fontWeight: '700' }}>
+          {running === 'records' ? '기록만 내보내는 중…' : '기록만 내보내기 (사진 빼고, 가벼움)'}
+        </Text>
       </Pressable>
+      {running === 'records' && stageText}
       <Pressable onPress={() => void restoreFile()} disabled={saving} style={{ alignItems: 'center', padding: 12 }} accessibilityRole="button">
         <Text style={{ color: color.primary, fontWeight: '700', opacity: saving ? 0.5 : 1 }}>백업 파일에서 복원</Text>
       </Pressable>

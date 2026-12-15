@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import type { BackupStage } from '../logic/backupStage.ts';
 import { callNative, fitsFileSave, hasNativeBridge, sendInParts, shellSupports } from '@daro/app-core';
 
 /**
@@ -13,7 +14,7 @@ import { callNative, fitsFileSave, hasNativeBridge, sendInParts, shellSupports }
 export type SaveResult = 'saved' | 'shared' | 'downloaded' | 'unsupported' | 'too-large';
 
 /** 진행 단계 (화면에 보여 줌) */
-export type SaveStage = { stage: 'pick' } | { stage: 'send'; done: number; total: number } | { stage: 'share' };
+export type SaveStage = Extract<BackupStage, { stage: 'pick' | 'send' | 'share' }>;
 
 /** 저장할 곳 */
 export type SaveTarget = { kind: 'stream'; token: string; share: boolean } | { kind: 'single' } | { kind: 'download' } | { kind: 'unsupported' };
@@ -22,6 +23,8 @@ export type SaveTarget = { kind: 'stream'; token: string; share: boolean } | { k
 export async function openSaveTarget(name: string, onStage?: (s: SaveStage) => void): Promise<SaveTarget> {
   if (hasNativeBridge()) {
     if (shellSupports('file.share')) {
+      // 먼저 앱이 대답하는지 짧게 확인 (멈춤이 앱 연결 문제인지, 저장 단계 문제인지 가르기)
+      await callNative('shell.info', undefined, 5_000);
       // 창 없이 바로 시작 (저장할 곳은 다 보낸 뒤 공유 창에서)
       const r = await callNative<{ token?: unknown }>('file.begin', { name, to: 'share' }, 30_000);
       if (!r || typeof r.token !== 'string') throw new Error('저장을 시작하지 못했어요.');
@@ -46,7 +49,7 @@ export async function writeSaveTarget(target: SaveTarget, name: string, text: st
       return 'unsupported';
     case 'stream':
       await sendInParts(text, target.token, (type, payload) => callNative(type, payload, 60_000), (done, total) =>
-        // 다 보내면 (공유일 때) 공유 창이 뜸
+        // 몇 % 는 마지막 조각까지 항상 보여 주고, 다 보내면 (공유일 때) '100% · 공유 창' 문구로
         onStage?.(target.share && done === total ? { stage: 'share' } : { stage: 'send', done, total }),
       );
       return target.share ? 'shared' : 'saved';

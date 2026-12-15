@@ -95,6 +95,14 @@ interface RNWebViewGlobal {
 
 const g = globalThis as unknown as RNWebViewGlobal;
 const TIMEOUT_MS = 10_000;
+/** 화면에 보여 줄 단계 이름 */
+const STEP_NAMES: Partial<Record<BridgeType, string>> = {
+  'shell.info': '앱 연결 확인',
+  'file.save': '파일 저장',
+  'file.begin': '저장 시작',
+  'file.part': '파일 보내기',
+  'file.end': '저장 마무리',
+};
 const pending = new Map<string, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
 let seq = 0;
 
@@ -139,7 +147,8 @@ export function callNative<T = unknown>(type: BridgeType, payload?: unknown, tim
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id);
-      reject(new Error('앱이 응답하지 않아요.'));
+      // 어느 단계에서 멈췄는지 함께 알려 줌 (폰에서 원인 찾기용)
+      reject(new Error(`앱이 응답하지 않아요. (${STEP_NAMES[type] ?? type} 단계)`));
     }, timeoutMs);
     pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
     g.ReactNativeWebView!.postMessage(JSON.stringify(msg));

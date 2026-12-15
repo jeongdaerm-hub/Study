@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, ToastAndroid, View } from 'react-native';
 import { WebView as RNWebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
@@ -38,6 +38,15 @@ function waitLeftApp(ms: number): Promise<boolean> {
     const timer = setTimeout(() => finish(false), ms);
   });
 }
+
+/**
+ * 파일 저장 진단: 웹 화면과 따로 폰 아래쪽에 짧은 알림(토스트)으로 보여 줌
+ * → 웹에 답이 안 가도, 앱이 요청을 받았는지·어디서 실패했는지 폰에서 바로 보임
+ */
+const fileToast = (msg: string) => {
+  console.warn(`[daro] ${msg}`);
+  if (Platform.OS === 'android') ToastAndroid.show(msg, ToastAndroid.SHORT);
+};
 
 /** 안 열린 창: 화면에 그대로 보여 줄 말 (로그로도 남김) */
 class NotOpened extends Error {}
@@ -263,15 +272,25 @@ export function WebShell() {
   const onMessage = useCallback(
     async (e: WebViewMessageEvent) => {
       // 우리 웹 화면에서 온 요청만 처리
-      if (!allowed || !isAllowedAppUrl(e.nativeEvent.url, allowed)) return;
+      if (!allowed || !isAllowedAppUrl(e.nativeEvent.url, allowed)) {
+        if (e.nativeEvent.data.includes('"file.')) fileToast('앱이 이 화면 주소의 요청은 받지 않아요');
+        return;
+      }
       const back = backAnswer(e.nativeEvent.data);
       if (back) {
         if (back === 'unhandled') defaultBack();
         return;
       }
       const req = parseBridgeRequest(e.nativeEvent.data);
-      if (!req) return;
-      const reply = await handle(req).catch((err) => ({ id: req.id, ok: false, error: err instanceof Error ? err.message : '오류' }));
+      if (!req) {
+        if (e.nativeEvent.data.includes('"file.')) fileToast('앱이 파일 저장 요청을 읽지 못했어요');
+        return;
+      }
+      const watch = req.type === 'file.begin' || req.type === 'file.end' || req.type === 'file.save';
+      if (watch) fileToast(req.type === 'file.end' ? '앱: 파일 다 받음, 마무리 중' : '앱: 저장 요청 받음');
+      const reply: BridgeReply = await handle(req).catch((err) => ({ id: req.id, ok: false, error: err instanceof Error ? err.message : '오류' }));
+      if (!reply.ok && req.type.startsWith('file.')) fileToast(`앱: 저장 실패 (${reply.error ?? '오류'})`);
+      if (!ref.current) fileToast('앱: 화면에 답을 보내지 못했어요');
       ref.current?.injectJavaScript(replyScript(reply));
     },
     [allowed, defaultBack],

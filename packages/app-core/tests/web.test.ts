@@ -163,6 +163,8 @@ test('나눠 보내기: 조각으로 보내고 껍데기 쪽에서 그대로 이
   await sendInParts(text, token, call, (d) => seen.push(d), 1000);
   assert.equal(file.body, text);
   assert.equal(seen.at(-1), Math.ceil(text.length / 1000));
+  // 진행 % 는 마지막 조각까지 빠짐없이 알려 줌 (화면의 '파일 저장 중 N%')
+  assert.deepEqual(seen, Array.from({ length: Math.ceil(text.length / 1000) }, (_, i) => i + 1));
   // 기본 조각 크기: 따옴표·역슬래시만으로 된 조각도 요청 한도 안
   const worst = '"\\'.repeat(PART_CHARS / 2);
   assert.ok(parseBridgeRequest(JSON.stringify({ v: 1, id: 'x', type: 'file.part', payload: { token, index: 0, data: worst } })));
