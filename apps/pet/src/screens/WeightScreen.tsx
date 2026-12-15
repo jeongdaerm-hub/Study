@@ -10,6 +10,7 @@ import { PetSwitcher } from '../components/PetSwitcher.tsx';
 import { WeightChart } from '../components/WeightChart.tsx';
 import { dateFromKey } from '../components/OptionalDate.tsx';
 import { color } from '../theme.ts';
+import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
 
 export function WeightScreen({ onAddPet }: { onAddPet: () => void }) {
@@ -91,6 +92,7 @@ function WeightEditor({ petId, initial, onClose }: { petId: string; initial?: We
   const { notify, confirm } = useDialog();
   const [date, setDate] = useState(initial ? dateFromKey(initial.date) : new Date());
   const [kg, setKg] = useState(initial ? String(initial.kg) : '');
+  const { saving, guard } = useSaveGuard();
 
   const save = async () => {
     const n = parseNumber(kg);
@@ -114,7 +116,7 @@ function WeightEditor({ petId, initial, onClose }: { petId: string; initial?: We
     : undefined;
 
   return (
-    <FormModal title={initial ? '체중 수정' : '체중 기록'} onClose={onClose} onSave={save} onDelete={del}>
+    <FormModal title={initial ? '체중 수정' : '체중 기록'} onClose={onClose} onSave={guard(save)} onDelete={del && guard(del)} saving={saving}>
       <Label>날짜</Label>
       <DateTimeField value={date} onChange={setDate} modes={['date']} maximumDate={new Date()} />
       <Field label="체중 (kg)" value={kg} onChangeText={setKg} keyboardType="decimal-pad" placeholder="예) 5.2" maxLength={6} autoFocus />

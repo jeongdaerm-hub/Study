@@ -5,6 +5,7 @@ import type { Pet, Sex, Species } from '../types.ts';
 import { SEX_LABEL, SPECIES_EMOJI, SPECIES_LABEL } from '../labels.ts';
 import { useAppData } from '../state/AppData.tsx';
 import { Field, FormModal } from '../components/common.tsx';
+import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { OptionalDate } from '../components/OptionalDate.tsx';
 import { PhotoField } from '../components/PhotoField.tsx';
 import { cleanText, LIMITS, validateRequired } from '../logic/validate.ts';
@@ -20,12 +21,11 @@ export function PetForm({ initial, onClose }: { initial?: Pet; onClose: () => vo
   const [neutered, setNeutered] = useState(initial?.neutered ?? false);
   const [birthDate, setBirthDate] = useState(initial?.birthDate ?? '');
   const [photos, setPhotos] = useState<string[]>(initial?.photo ? [initial.photo] : []);
-  const [saving, setSaving] = useState(false);
+  const { saving, guard } = useSaveGuard();
 
   const save = async () => {
     const err = validateRequired('이름', name, LIMITS.name);
     if (err) return notify('입력 확인', err);
-    setSaving(true);
     const pet: Pet = {
       id: initial?.id ?? newId(),
       name: cleanText(name, LIMITS.name),
@@ -39,7 +39,6 @@ export function PetForm({ initial, onClose }: { initial?: Pet; onClose: () => vo
     };
     await upsert('pets', pet);
     if (!initial) setCurrentPetId(pet.id);
-    setSaving(false);
     onClose();
   };
 
@@ -57,7 +56,7 @@ export function PetForm({ initial, onClose }: { initial?: Pet; onClose: () => vo
   };
 
   return (
-    <FormModal photosLoading={photosLoading} title={initial ? '반려동물 정보' : '반려동물 등록'} onClose={onClose} onSave={save} onDelete={initial ? del : undefined} saving={saving}>
+    <FormModal photosLoading={photosLoading} title={initial ? '반려동물 정보' : '반려동물 등록'} onClose={onClose} onSave={guard(save)} onDelete={initial ? guard(del) : undefined} saving={saving}>
       <PhotoField label="프로필 사진" photos={photos} onChange={(p) => setPhotos(p.slice(-1))} max={1} onLoadingChange={setPhotosLoading} />
       <Field label="이름 *" value={name} onChangeText={setName} placeholder="예) 다로" maxLength={LIMITS.name} />
       <Label>종류</Label>

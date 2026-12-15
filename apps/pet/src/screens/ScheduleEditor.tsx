@@ -6,6 +6,7 @@ import { SCHEDULE_EMOJI, SCHEDULE_LABEL } from '../labels.ts';
 import { useAppData } from '../state/AppData.tsx';
 import { cleanText, LIMITS } from '../logic/validate.ts';
 import { Field, FormModal, s } from '../components/common.tsx';
+import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { color } from '../theme.ts';
 
 const REPEATS: Repeat[] = ['none', 'daily', 'weekly', 'monthly'];
@@ -26,6 +27,7 @@ function defaultTime(): Date {
 export function ScheduleEditor({ petId, initial, onClose }: { petId: string; initial?: Schedule; onClose: () => void }) {
   const { saveSchedule, remove } = useAppData();
   const { notify, confirm } = useDialog();
+  const { saving, guard } = useSaveGuard();
   const [type, setType] = useState<ScheduleType>(initial?.type ?? 'medicine');
   const [title, setTitle] = useState(initial?.title ?? '');
   const [when, setWhen] = useState(initial ? new Date(initial.dateTime) : defaultTime());
@@ -64,7 +66,7 @@ export function ScheduleEditor({ petId, initial, onClose }: { petId: string; ini
     : undefined;
 
   return (
-    <FormModal title={initial ? '일정 수정' : '새 일정'} onClose={onClose} onSave={save} onDelete={del}>
+    <FormModal title={initial ? '일정 수정' : '새 일정'} onClose={onClose} onSave={guard(save)} onDelete={del && guard(del)} saving={saving}>
       <Label>종류</Label>
       <SelectChips
         value={type}

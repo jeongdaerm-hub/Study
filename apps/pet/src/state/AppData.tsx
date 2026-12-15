@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createKeyedQueue, replayRows, type RowEdit } from '../logic/serial.ts';
 import { AppState } from 'react-native';
 import {
   cancelReminder,
@@ -120,8 +121,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [db, setDb] = useState<PetDb>(EMPTY);
   const [currentPetId, setCurrent] = useState<string | null>(null);
   const [saveError, setSaveError] = useState(false);
+  // 최신 데이터는 ref 가 기준 (persist·최초 로드에서만 바꿈). 그리기 때 덮어쓰면 아직 반영 안 된 옛 화면 값으로 되돌아갈 수 있음
   const ref = useRef(db);
-  ref.current = db;
+  /** 같은 목록의 저장소 쓰기를 순서대로 → 늦게 끝난 옛 쓰기가 새 값을 덮지 않음 */
+  const writes = useRef(createKeyedQueue()).current;
   const listeners = useRef(new Set<(ops: OutboxOp[]) => void>());
 
   /** 저장 (remote=true 면 다른 폰에서 받은 것 → 다시 보내지 않음) */
@@ -130,7 +133,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     const next = { ...ref.current, [c]: list };
     ref.current = next;
     setDb(next);
-    const ok = await saveList<unknown>(keyOf(c), list as unknown[]);
+    // 차례가 오면 그 시점의 최신 목록을 씀
+    const ok = await writes.run(c, () => saveList<unknown>(keyOf(c), ref.current[c] as unknown[]));
     setSaveError(!ok);
     if (!remote && listeners.current.size) {
       const ops = diffList(c, prev as unknown as Row[], list as unknown as Row[]);
@@ -176,7 +180,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const prev = list.find((x) => x.id === item.id);
       // 수정 시 빠진 사진 파일 정리
       if (prev) await deletePhotos(photosOf(prev).filter((p) => !photosOf(item).includes(p)));
-      await persist(c, [item, ...list.filter((x) => x.id !== item.id)] as PetDb[C]);
+      // 사진 정리를 기다리는 동안 다른 저장(자동 급식·가족 동기화 등)이 있었을 수 있음 → 최신 목록 기준
+      const latest = ref.current[c] as Item<C>[];
+      await persist(c, [item, ...latest.filter((x) => x.id !== item.id)] as PetDb[C]);
     },
     [persist],
   );
@@ -194,7 +200,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         await cancelReminder(s?.notificationId);
         await persist('schedules', ref.current.schedules.filter((x) => x.id !== sid));
       }
-      await persist(c, list.filter((x) => x.id !== id) as PetDb[C]);
+      await persist(c, (ref.current[c] as Item<C>[]).filter((x) => x.id !== id) as PetDb[C]);
     },
     [persist],
   );
@@ -206,12 +212,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       for (const s of cur.schedules.filter((x) => x.petId === petId)) await cancelReminder(s.notificationId);
       const owned = (Object.keys(COLLECTIONS) as Collection[]).filter((c) => c !== 'pets');
       for (const c of owned) {
-        const list = cur[c] as { petId: string }[];
-        await deletePhotos(list.filter((x) => x.petId === petId).flatMap(photosOf));
-        await persist(c, list.filter((x) => x.petId !== petId) as never);
+        await deletePhotos((ref.current[c] as { petId: string }[]).filter((x) => x.petId === petId).flatMap(photosOf));
+        await persist(c, (ref.current[c] as { petId: string }[]).filter((x) => x.petId !== petId) as never);
       }
-      await deletePhotos(photosOf(cur.pets.find((p) => p.id === petId) ?? {}));
-      const pets = cur.pets.filter((p) => p.id !== petId);
+      await deletePhotos(photosOf(ref.current.pets.find((p) => p.id === petId) ?? {}));
+      const pets = ref.current.pets.filter((p) => p.id !== petId);
       await persist('pets', pets);
       if (currentPetId === petId) setCurrentPetId(pets[0]?.id ?? '');
     },
@@ -275,7 +280,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     if (r.logs.length) await persist('logs', [...r.logs, ...ref.current.logs]);
     if (r.plans.length) {
       const next = new Map(r.plans.map((p) => [p.id, p]));
-      await persist('feeders', ref.current.feeders.map((p) => next.get(p.id) ?? p));
+      // 그사이 바뀐 급식기 설정은 그대로 두고 '어디까지 기록했는지'만 갱신
+      await persist('feeders', ref.current.feeders.map((p) => (next.has(p.id) ? { ...p, generatedUntil: next.get(p.id)!.generatedUntil } : p)));
     }
   }, [persist]);
 
@@ -436,6 +442,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const order = (Object.keys(COLLECTIONS) as Collection[]).filter((c) => byCol.has(c));
       for (const c of order) {
         let list = [...(ref.current[c] as unknown as Row[])];
+        const edits: RowEdit<Row>[] = [];
         for (const ch of byCol.get(c)!) {
           const local = list.find((x) => x.id === ch.id);
           if (ch.data === null) {
@@ -443,6 +450,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             await deletePhotos(photosOf(local));
             if (c === 'schedules') await cancelReminder((local as unknown as Schedule).notificationId);
             list = list.filter((x) => x.id !== ch.id);
+            edits.push({ id: ch.id, row: null });
             continue;
           }
           const merged = mergeLocal(ch.data, local, REMOTE_DEFAULTS[c] ?? {}) as Row;
@@ -454,8 +462,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             (merged as Record<string, unknown>).notificationId = notificationId;
           }
           list = [merged, ...list.filter((x) => x.id !== ch.id)];
+          edits.push({ id: ch.id, row: merged });
         }
-        await persist(c, list as unknown as PetDb[typeof c], true);
+        // 알림 예약 등을 기다리는 동안 이 폰에서 새로 저장한 기록이 사라지지 않게 최신 목록에 변경분만 적용
+        const fresh = replayRows(ref.current[c] as unknown as Row[], edits);
+        await persist(c, fresh as unknown as PetDb[typeof c], true);
       }
       const db = ref.current;
       const gotNewPet = (byCol.get('pets') ?? []).some((ch) => ch.data !== null);

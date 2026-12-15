@@ -4,6 +4,7 @@ import type { DailyLog, LogKind, PoopStatus, VomitType } from '../types.ts';
 import { LOG_EMOJI, LOG_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
 import { useAppData } from '../state/AppData.tsx';
 import { Field, FormModal } from '../components/common.tsx';
+import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { PhotoField } from '../components/PhotoField.tsx';
 import { cleanText, LIMITS, parseNumber, validateAmount } from '../logic/validate.ts';
 import { dateFromKey } from '../components/OptionalDate.tsx';
@@ -25,6 +26,7 @@ export function LogEditor({
   onClose: () => void;
 }) {
   const [photosLoading, setPhotosLoading] = useState(false);
+  const { saving, guard } = useSaveGuard();
   const { upsert, remove } = useAppData();
   const { notify, confirm } = useDialog();
   const now = new Date();
@@ -83,7 +85,7 @@ export function LogEditor({
     : undefined;
 
   return (
-    <FormModal photosLoading={photosLoading} title={initial ? '기록 수정' : `${LOG_LABEL[kind]} 기록`} onClose={onClose} onSave={save} onDelete={del}>
+    <FormModal photosLoading={photosLoading} title={initial ? '기록 수정' : `${LOG_LABEL[kind]} 기록`} onClose={onClose} onSave={guard(save)} onDelete={del && guard(del)} saving={saving}>
       <Label>종류</Label>
       <SelectChips
         value={kind}

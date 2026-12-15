@@ -6,6 +6,7 @@ import type { LabResult, Vaccination, VisitRecord } from '../types.ts';
 import { cleanText, LIMITS, parseNumber, validateRequired } from '../logic/validate.ts';
 import { LAB_PRESETS } from '../logic/health.ts';
 import { Field, FormModal, s } from '../components/common.tsx';
+import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { PhotoField } from '../components/PhotoField.tsx';
 import { dateFromKey, OptionalDate } from '../components/OptionalDate.tsx';
 import { color } from '../theme.ts';
@@ -25,6 +26,7 @@ function useDelete(collection: 'visits' | 'labs', id: string | undefined, onClos
 /* ───────── 진료 ───────── */
 export function VisitEditor({ petId, initial, onClose }: { petId: string; initial?: VisitRecord; onClose: () => void }) {
   const [photosLoading, setPhotosLoading] = useState(false);
+  const { saving, guard } = useSaveGuard();
   const { upsert } = useAppData();
   const { notify } = useDialog();
   const [date, setDate] = useState(initial ? dateFromKey(initial.date) : new Date());
@@ -56,7 +58,7 @@ export function VisitEditor({ petId, initial, onClose }: { petId: string; initia
   };
 
   return (
-    <FormModal photosLoading={photosLoading} title={initial ? '진료 기록 수정' : '진료 기록'} onClose={onClose} onSave={save} onDelete={del}>
+    <FormModal photosLoading={photosLoading} title={initial ? '진료 기록 수정' : '진료 기록'} onClose={onClose} onSave={guard(save)} onDelete={del && guard(del)} saving={saving}>
       <Label>진료일</Label>
       <DateTimeField value={date} onChange={setDate} modes={['date']} maximumDate={new Date()} />
       <Field label="병원" value={hospital} onChangeText={setHospital} placeholder="예) 다로동물병원" maxLength={LIMITS.short} />
@@ -87,6 +89,7 @@ const toRow = (i: LabResult['items'][number]): Row => ({
 
 export function LabEditor({ petId, initial, onClose }: { petId: string; initial?: LabResult; onClose: () => void }) {
   const [photosLoading, setPhotosLoading] = useState(false);
+  const { saving, guard } = useSaveGuard();
   const { upsert } = useAppData();
   const { notify } = useDialog();
   const [date, setDate] = useState(initial ? dateFromKey(initial.date) : new Date());
@@ -123,7 +126,7 @@ export function LabEditor({ petId, initial, onClose }: { petId: string; initial?
 
   const used = new Set(rows.map((r) => r.name));
   return (
-    <FormModal photosLoading={photosLoading} title={initial ? '검사 결과 수정' : '검사 결과'} onClose={onClose} onSave={save} onDelete={del}>
+    <FormModal photosLoading={photosLoading} title={initial ? '검사 결과 수정' : '검사 결과'} onClose={onClose} onSave={guard(save)} onDelete={del && guard(del)} saving={saving}>
       <Label>검사일</Label>
       <DateTimeField value={date} onChange={setDate} modes={['date']} maximumDate={new Date()} />
       <Field label="검사명" value={title} onChangeText={setTitle} maxLength={LIMITS.short} />
@@ -182,6 +185,7 @@ const VACCINE_PRESETS = ['종합백신(DHPPL)', '종합백신(FVRCP)', '광견�
 export function VaccineEditor({ petId, initial, onClose }: { petId: string; initial?: Vaccination; onClose: () => void }) {
   const { saveVaccine, remove } = useAppData();
   const { notify, confirm } = useDialog();
+  const { saving, guard } = useSaveGuard();
   const [name, setName] = useState(initial?.name ?? '');
   const [date, setDate] = useState(initial ? dateFromKey(initial.date) : new Date());
   const [nextDate, setNextDate] = useState(initial?.nextDate ?? '');
@@ -215,7 +219,7 @@ export function VaccineEditor({ petId, initial, onClose }: { petId: string; init
   plusYear.setFullYear(plusYear.getFullYear() + 1);
 
   return (
-    <FormModal title={initial ? '접종 기록 수정' : '예방접종 기록'} onClose={onClose} onSave={save} onDelete={del}>
+    <FormModal title={initial ? '접종 기록 수정' : '예방접종 기록'} onClose={onClose} onSave={guard(save)} onDelete={del && guard(del)} saving={saving}>
       <Label>접종명 *</Label>
       <ScrollView horizontal contentContainerStyle={{ gap: 6, marginBottom: 8 }}>
         {VACCINE_PRESETS.map((p) => (
