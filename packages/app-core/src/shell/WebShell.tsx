@@ -24,13 +24,12 @@ const WebView = RNWebView as unknown as React.ComponentType<WebViewProps & { ref
 const version = () => Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '0.0.0';
 
 /**
- * [뒤로]를 누르면 먼저 웹 화면에 물어봄: window.__daroBack() 이 있으면 웹이 처리('handled'),
- * 없거나 답이 없으면(로딩 중·오류 화면) 기본 동작(웹 안 뒤로 / 앱 종료)
- * — 페이지 로드 타이밍·등록 상태에 기대지 않아 항상 동작
+ * [뒤로]를 누르면 웹 화면에 넘김: window.__daroBack 이 있으면 웹이 전부 처리(홈 이동·종료 확인·종료),
+ * 없으면(옛 웹·로딩 중) 웹이 'unhandled'를 보내고 → 껍데기가 기본 동작(웹 안 뒤로 / 앱 종료)
+ * — 시간 제한으로 종료하지 않음: 답이 늦어도 확인 창이 떠 있는 채로 앱이 꺼지는 일 없음
  */
-const BACK_JS = `(function(){var ok=false;try{var h=window.__daroBack;ok=typeof h==='function'&&h()!==false;}catch(e){}
-if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({daroBack:ok?'handled':'unhandled'}));})();true;`;
-const BACK_WAIT_MS = 800;
+const BACK_JS = `(function(){var h=window.__daroBack;if(typeof h==='function'){try{h();return;}catch(e){}}
+if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({daroBack:'unhandled'}));})();true;`;
 
 async function handle(req: BridgeRequest): Promise<BridgeReply> {
   const ok = (result?: unknown): BridgeReply => ({ id: req.id, ok: true, result });
@@ -90,25 +89,19 @@ export function WebShell() {
   const canGoBack = useRef(false);
 
   // 안드로이드 뒤로 가기: 웹 화면에 먼저 물어보고, 웹이 처리 안 하면 웹 안에서 뒤로 / 더 갈 곳이 없으면 종료
-  const backTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const failedRef = useRef(false);
+  failedRef.current = failed;
   const defaultBack = useCallback(() => {
     if (canGoBack.current) ref.current?.goBack();
     else BackHandler.exitApp();
   }, []);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (backTimer.current) return true; // 이전 [뒤로]의 답을 기다리는 중
-      backTimer.current = setTimeout(() => {
-        backTimer.current = null;
-        defaultBack();
-      }, BACK_WAIT_MS);
-      ref.current?.injectJavaScript(BACK_JS);
+      if (failedRef.current || !ref.current) defaultBack(); // 오류 화면 등 웹이 없을 때
+      else ref.current.injectJavaScript(BACK_JS);
       return true;
     });
-    return () => {
-      sub.remove();
-      if (backTimer.current) clearTimeout(backTimer.current);
-    };
+    return () => sub.remove();
   }, [defaultBack]);
 
   const onMessage = useCallback(
@@ -117,8 +110,6 @@ export function WebShell() {
       if (!allowed || !isAllowedAppUrl(e.nativeEvent.url, allowed)) return;
       const back = backAnswer(e.nativeEvent.data);
       if (back) {
-        if (backTimer.current) clearTimeout(backTimer.current);
-        backTimer.current = null;
         if (back === 'unhandled') defaultBack();
         return;
       }
