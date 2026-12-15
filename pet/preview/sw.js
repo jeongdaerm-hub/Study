@@ -1,6 +1,6 @@
 /*
  * 다로 웹 앱 오프라인 지원 (서비스 워커)
- *  - 첫 화면(index.html): 인터넷 우선, 단 1.5초 안에 안 오면 저장해 둔 화면 (느린 인터넷에서 오래 기다리지 않게)
+ *  - 첫 화면(index.html): 인터넷 우선 → 안 되면 저장해 둔 화면
  *  - 스크립트·그림(이름에 해시가 있어 바뀌지 않음): 저장본 우선
  *  - .json (version·버전 기록·수정 사항): 항상 인터넷, 저장 안 함
  *  - 공식 주소의 워커는 배포 전(/preview/) 요청을 건드리지 않음
@@ -35,29 +35,16 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.endsWith('.json') || url.pathname.endsWith('/sw.js')) return;
 
   if (req.mode === 'navigate') {
-    const net = fetch(req).then((res) => {
-      if (res.ok) {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(SCOPE, copy));
-      }
-      return res;
-    });
-    // 새 버전 적용(?v=) 중이면 반드시 인터넷 화면
-    if (url.searchParams.has('v')) {
-      event.respondWith(net.catch(() => caches.match(SCOPE).then((r) => r || Response.error())));
-      return;
-    }
-    // 인터넷이 느리면(1.5초) 저장해 둔 화면을 먼저 보여 주고, 받은 새 화면은 다음 번에 사용
     event.respondWith(
-      caches.match(SCOPE).then((cached) => {
-        if (!cached) return net.catch(() => Response.error());
-        const slow = new Promise((r) => setTimeout(() => r(null), 1500));
-        return Promise.race([net.catch(() => null), slow]).then((res) => {
-          if (res) return res;
-          event.waitUntil(net.catch(() => undefined));
-          return cached;
-        });
-      }),
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(SCOPE, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(SCOPE).then((r) => r || Response.error())),
     );
     return;
   }

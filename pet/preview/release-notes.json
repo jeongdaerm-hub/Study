@@ -1,1 +1,1 @@
-{"build": "ea0a094-202612150501", "notes": "↩️ 홈에서 뒤로 버튼 → '다로펫을 종료할까요?'가 뜨기 전에 꺼지던 문제 수정 (새 앱 1.3.0)", "tests": ["새 APK 설치 → 테스트 버전에서 홈 뒤로 → '종료할까요?' 창이 뜨고 그대로 유지된다 (여러 번)", "다른 탭에서 뒤로 → 홈으로 간다 (여러 번)", "[종료]를 누르면 바로 꺼진다"], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49467532254"}
+{"build": "fe19d9a-202612150618", "notes": "fix(security): css-what 8.1.0, minimatch 11.0.10 고정", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49478081050"}
