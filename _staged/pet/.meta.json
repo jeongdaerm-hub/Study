@@ -1,1 +1,1 @@
-{"commit": "1c8ce6cb0a4d51e8b5a6fb7e9a467fef23135296", "tree": "30d41b77a8f4f87f4f7e992746e702644fb67460", "branch": "claude/pet-p0-photo-store", "notes": "feat(pet): 웹 사진을 IndexedDB 로 옮겨 저장 공간 부족 막기", "tests": []}
+{"commit": "bece3de8e37d8e8a7b702109328a9cbd27cbd5db", "tree": "f169a1418f66ad9a6a858fd36bdc9fe16a83b510", "branch": "claude/pet-p0-photo-store", "notes": "fix(pet): 사진 옮기기를 같은 저장 키에서 하도록 변경", "tests": []}
