@@ -4,6 +4,7 @@ import { DateTimeField, Label, newId, SelectChips, toDateKey, useDialog } from '
 import type { FeederOverride, FeederPlan, FeederSlot } from '../types.ts';
 import { useAppData } from '../state/AppData.tsx';
 import { Field, FormModal, s } from '../components/common.tsx';
+import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { cleanText, LIMITS, parseNumber } from '../logic/validate.ts';
 import { daysLabel, MAX_SLOTS, slotsForDay, sortSlots, upcomingOverrides } from '../logic/feeder.ts';
 import { dateFromKey } from '../components/OptionalDate.tsx';
@@ -177,7 +178,7 @@ export function FeederEditor({ petId, initial, onClose }: { petId: string; initi
       .filter((o) => o.to >= today) // 지난 예외는 정리
       .map((o) => ({ key: o.id, from: o.from, to: o.to, note: o.note, slots: o.slots.map(toDraft) })),
   );
-  const [saving, setSaving] = useState(false);
+  const { saving, guard } = useSaveGuard();
 
   const save = async () => {
     const n = cleanText(name, LIMITS.short);
@@ -192,7 +193,6 @@ export function FeederEditor({ petId, initial, onClose }: { petId: string; initi
       if (typeof os === 'string') return notify('예외 급식을 확인해 주세요', os);
       outs.push({ id: o.key, from: o.from, to: o.to, note: cleanText(o.note, 100), slots: os });
     }
-    setSaving(true);
     await saveFeeder({
       id: initial?.id ?? newId(),
       petId,
@@ -204,7 +204,6 @@ export function FeederEditor({ petId, initial, onClose }: { petId: string; initi
       generatedUntil: initial?.generatedUntil ?? new Date().toISOString(),
       createdAt: initial?.createdAt ?? Date.now(),
     });
-    setSaving(false);
     onClose();
   };
 
@@ -228,7 +227,7 @@ export function FeederEditor({ petId, initial, onClose }: { petId: string; initi
   };
 
   return (
-    <FormModal title={initial ? '자동 급식기 수정' : '자동 급식기 등록'} onClose={onClose} onSave={save} onDelete={initial ? del : undefined} saving={saving}>
+    <FormModal title={initial ? '자동 급식기 수정' : '자동 급식기 등록'} onClose={onClose} onSave={guard(save)} onDelete={initial ? guard(del) : undefined} saving={saving}>
       <Text style={s.hint}>알람처럼 시간·요일·그램을 정해 두면, 그 시간이 지날 때 식사 기록이 자동으로 생겨요. 사람이 직접 주는 급식은 🔔 알림을 켜 두세요.</Text>
       <Field label="이름" value={name} onChangeText={setName} maxLength={LIMITS.short} placeholder="예: 거실 급식기" />
       <Field label="기본 사료 (선택)" value={food} onChangeText={setFood} maxLength={LIMITS.short} placeholder="예: 로얄캐닌 인도어" />
