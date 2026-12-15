@@ -1,1 +1,1 @@
-{"build": "fe19d9a-202612150618", "notes": "fix(security): css-what 8.1.0, minimatch 11.0.10 고정", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49478081050"}
+{"build": "e92aaf5-202612150630", "notes": "Merge pull request #27 from jeongdaerm-hub/claude/pet-css-what-8.1.0", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49479744974"}

@@ -1,1 +1,1 @@
-{"commit": "fe19d9a4e0bbe43fbe224e4c71853ebd634ab777", "tree": "02dee38041e7e567ce34adbb626a171c318c3ad2", "branch": "claude/pet-css-what-8.1.0", "notes": "fix(security): css-what 8.1.0, minimatch 11.0.10 고정", "tests": []}
+{"commit": "e92aaf5375a2d5a9b42273e2895121c7fcedb53b", "tree": "02dee38041e7e567ce34adbb626a171c318c3ad2", "branch": "main", "notes": "Merge pull request #27 from jeongdaerm-hub/claude/pet-css-what-8.1.0", "tests": []}
