@@ -1,1 +1,1 @@
-{"build": "26e8300-202612151214", "notes": "feat(pet): 백업 파일 내보내기·복원", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49537419817"}
+{"build": "1c8ce6c-202612151218", "notes": "feat(pet): 웹 사진을 IndexedDB 로 옮겨 저장 공간 부족 막기", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49538205150"}
