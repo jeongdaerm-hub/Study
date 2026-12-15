@@ -1,1 +1,1 @@
-{"build": "8a55612-202612152337", "notes": "fix(pet): 폴더 선택 창 대신 공유 창으로 백업 저장, 창이 안 뜨면 바로 알림", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49675535485"}
+{"build": "fd81beb-202612152356", "notes": "fix(pet): 백업 진행 %를 모든 방식에서 유지, 버튼별 진행 표시, 폰에서 멈춘 단계 보이게", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49678550275"}

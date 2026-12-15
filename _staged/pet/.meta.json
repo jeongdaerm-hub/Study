@@ -1,1 +1,1 @@
-{"commit": "8a5561297710c2fe471847616f1c533120fd1088", "tree": "c07feecd4c4e67a6c67451d24178e1377e4af416", "branch": "claude/pet-backup-share", "notes": "fix(pet): 폴더 선택 창 대신 공유 창으로 백업 저장, 창이 안 뜨면 바로 알림", "tests": []}
+{"commit": "fd81beb303865341173b67b3c326633aa9428b79", "tree": "349b301f51fd8c5ff2439e94979482e2cb1fbfeb", "branch": "claude/pet-backup-share", "notes": "fix(pet): 백업 진행 %를 모든 방식에서 유지, 버튼별 진행 표시, 폰에서 멈춘 단계 보이게", "tests": []}
