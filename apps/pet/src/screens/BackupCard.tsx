@@ -4,7 +4,7 @@ import { PrimaryButton, useDialog, webPhotos } from '@daro/app-core';
 import { useAppData } from '../state/AppData.tsx';
 import { Card, s } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
-import { pickBackupText, saveBackupFile } from '../components/backupFile.ts';
+import { openSaveTarget, pickBackupText, writeSaveTarget, type SaveStage } from '../components/backupFile.ts';
 import { backupFileName, buildBackup, parseBackup, planRestore } from '../logic/backup.ts';
 import { countPhotos, mapPhotos } from '../logic/photoRefs.ts';
 import { color } from '../theme.ts';
@@ -22,12 +22,23 @@ export function BackupCard() {
   // 지금 무엇을 하는 중인지 (버튼 아래에 보여 줌)
   const [stage, setStage] = useState<string | null>(null);
 
+  const showStage = (st: SaveStage) =>
+    setStage(st.stage === 'pick' ? '저장할 폴더를 고르는 창을 여는 중' : `파일 저장 중 ${Math.floor((st.done / st.total) * 100)}%`);
+
   const exportFile = (withPhotos: boolean) =>
     guard(async () => {
       const now = new Date();
+      const name = backupFileName(now);
       let missing = 0;
       let data = db;
       try {
+        // 새 앱이면 폴더부터 고름 (이전 앱은 파일을 다 만든 뒤에 고름)
+        const target = await openSaveTarget(name, showStage);
+        if (target.kind === 'unsupported') {
+          setStage(null);
+          await notify('앱 업데이트가 필요해요', '이 버전의 앱에서는 아직 파일로 저장할 수 없어요. 앱을 최신으로 업데이트한 뒤 다시 시도해 주세요.');
+          return;
+        }
         if (withPhotos) {
           // 사진 참조(IndexedDB)는 내용으로 풀어서 넣음 → 다른 폰에서도 열림
           const total = countPhotos(db);
@@ -44,7 +55,7 @@ export function BackupCard() {
         }
         setStage('백업 파일 만드는 중');
         const text = JSON.stringify(buildBackup(data, now, { photos: withPhotos }));
-        const r = await saveBackupFile(backupFileName(now), text, () => setStage('저장할 폴더를 고르는 창을 여는 중'));
+        const r = await writeSaveTarget(target, name, text, showStage);
         setStage(null);
         if (r === 'unsupported') {
           await notify('앱 업데이트가 필요해요', '이 버전의 앱에서는 아직 파일로 저장할 수 없어요. 앱을 최신으로 업데이트한 뒤 다시 시도해 주세요.');

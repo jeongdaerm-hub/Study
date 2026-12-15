@@ -5,11 +5,28 @@ import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { useTheme } from '../ui/theme.tsx';
 import { cancelReminder, initNotifications, scheduleReminder } from '../notifications/scheduler.ts';
-import { Directory } from 'expo-file-system';
-import { isAllowedAppUrl, parseBridgeRequest, replyScript, sanitizeReminder, sanitizeSaveFile, type BridgeReply, type BridgeRequest } from '../web/bridge.ts';
+import { Directory, type File } from 'expo-file-system';
+import {
+  createSaveSessions, isAllowedAppUrl, parseBridgeRequest, replyScript, sanitizeReminder, sanitizeSaveBegin, sanitizeSaveEnd, sanitizeSaveFile, sanitizeSavePart,
+  type BridgeReply, type BridgeRequest,
+} from '../web/bridge.ts';
 
-/** 웹에 알려 줄 껍데기 기능 (파일 저장은 안드로이드 폴더 선택으로만) */
-const SHELL_FEATURES = Platform.OS === 'android' ? ['app.exit', 'file.save'] : ['app.exit'];
+/** 웹에 알려 줄 껍데기 기능 (파일 저장은 안드로이드 폴더 선택으로만. file.begin = 큰 파일 나눠 저장) */
+const SHELL_FEATURES = Platform.OS === 'android' ? ['app.exit', 'file.save', 'file.begin'] : ['app.exit'];
+
+/** 나눠 저장 중인 파일 (한 번에 하나) */
+// 표시용 번호 (보안 용도 아님: 요청은 이미 우리 웹 주소에서만 받음)
+const saves = createSaveSessions<File>({
+  newToken: () => Array.from({ length: 3 }, () => Math.random().toString(36).slice(2, 10).padEnd(8, '0')).join(''),
+});
+/** 끝나지 못한 파일은 지움 (반쪽짜리 백업이 남지 않게) */
+const removeQuietly = (f: File | null) => {
+  try {
+    f?.delete();
+  } catch {
+    // 이미 없거나 지울 수 없음 → 무시
+  }
+};
 import { webInfo, webUrl } from '../web/runtime.ts';
 
 /**
@@ -80,6 +97,48 @@ async function handle(req: BridgeRequest): Promise<BridgeReply> {
       }
       const file = dir.createFile(f.name, 'application/json');
       await file.write(f.text);
+      return ok(true);
+    }
+    case 'file.begin': {
+      // 큰 파일: 폴더부터 고르고, 조각을 받아 이어 씀
+      const f = sanitizeSaveBegin(req.payload);
+      if (!f) return fail('저장할 수 없는 파일이에요.');
+      if (Platform.OS !== 'android') return fail('이 폰에서는 아직 파일 저장을 지원하지 않아요.');
+      let dir: Directory;
+      try {
+        dir = await Directory.pickDirectoryAsync();
+      } catch {
+        return fail('저장할 폴더를 고르지 않았어요.');
+      }
+      const { token, dropped } = saves.begin(dir.createFile(f.name, 'application/json'));
+      removeQuietly(dropped);
+      return ok({ token });
+    }
+    case 'file.part': {
+      const part = sanitizeSavePart(req.payload);
+      if (!part) return fail('파일 조각이 올바르지 않아요.');
+      const r = saves.part(part.token, part.index, part.data.length);
+      if ('error' in r) {
+        removeQuietly(saves.abort(part.token));
+        return fail(r.error);
+      }
+      try {
+        await r.file.write(part.data, { append: true });
+      } catch (e) {
+        removeQuietly(saves.abort(part.token));
+        throw e;
+      }
+      saves.wrote(part.token, part.data.length);
+      return ok(true);
+    }
+    case 'file.end': {
+      const end = sanitizeSaveEnd(req.payload);
+      if (!end) return fail('저장을 마치지 못했어요.');
+      const r = saves.end(end.token, end.parts, end.length);
+      if ('error' in r) {
+        removeQuietly(r.file);
+        return fail(r.error);
+      }
       return ok(true);
     }
     default:

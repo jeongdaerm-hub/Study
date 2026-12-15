@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTime, readWebInfo, shouldReturnToOfficial, webUrl } from '../src/web/info.ts';
-import { fitsFileSave, isAllowedAppUrl, MAX_SAVE_TEXT, parseBridgeRequest, replyScript, sanitizeReminder, sanitizeSaveFile } from '../src/web/bridge.ts';
+import {
+  createSaveSessions, fitsFileSave, isAllowedAppUrl, MAX_SAVE_TEXT, PART_CHARS, parseBridgeRequest, replyScript, sanitizeReminder,
+  sanitizeSaveBegin, sanitizeSaveEnd, sanitizeSaveFile, sanitizeSavePart, sendInParts, splitParts,
+} from '../src/web/bridge.ts';
 
 const extra = { web: { origin: 'https://jeongdaerm-hub.github.io', productionPath: '/Study/pet', previewPath: '/Study/pet/preview', channel: 'preview', buildId: 'abc1234-202612061430' } };
 
@@ -128,4 +131,64 @@ test('파일 저장 크기 검사: JSON 으로 감싸 늘어난 길이까지 봄
   const raw = JSON.stringify({ v: 1, id: 'b1', type: 'file.save', payload: { name: 'daro-pet-backup-2026-12-16.json', text: ok } });
   assert.ok(parseBridgeRequest(raw));
   assert.ok(sanitizeSaveFile({ name: 'daro-pet-backup-2026-12-16.json', text: ok }));
+});
+
+test('나눠 보내기: 조각으로 보내고 껍데기 쪽에서 그대로 이어 붙음', async () => {
+  const text = '{"a":"' + '가"\\'.repeat(1234) + '"}';
+  assert.equal(splitParts('').length, 1);
+  assert.equal(splitParts(text, 1000).join(''), text);
+  // 껍데기 흉내: 요청 검사 → 세션 → 파일에 이어 쓰기
+  let tick = 0;
+  const sessions = createSaveSessions<{ body: string; deleted?: boolean }>({ newToken: () => `tok${++tick}abcdef` });
+  const file = { body: '' };
+  const { token } = sessions.begin(file);
+  let id = 0;
+  const call = async (type: 'file.part' | 'file.end', payload: unknown) => {
+    const raw = JSON.stringify({ v: 1, id: `b${++id}`, type, payload });
+    const req = parseBridgeRequest(raw);
+    assert.ok(req, `${type} 요청이 거절됨 (길이 ${raw.length})`);
+    if (type === 'file.part') {
+      const p = sanitizeSavePart(req.payload)!;
+      const r = sessions.part(p.token, p.index, p.data.length);
+      if ('error' in r) throw new Error(r.error);
+      r.file.body += p.data;
+      sessions.wrote(p.token, p.data.length);
+    } else {
+      const e = sanitizeSaveEnd(req.payload)!;
+      const r = sessions.end(e.token, e.parts, e.length);
+      if ('error' in r) throw new Error(r.error);
+    }
+  };
+  const seen: number[] = [];
+  await sendInParts(text, token, call, (d) => seen.push(d), 1000);
+  assert.equal(file.body, text);
+  assert.equal(seen.at(-1), Math.ceil(text.length / 1000));
+  // 기본 조각 크기: 따옴표·역슬래시만으로 된 조각도 요청 한도 안
+  const worst = '"\\'.repeat(PART_CHARS / 2);
+  assert.ok(parseBridgeRequest(JSON.stringify({ v: 1, id: 'x', type: 'file.part', payload: { token, index: 0, data: worst } })));
+  // 조각이 아닌 일반 요청은 여전히 작게만
+  assert.equal(parseBridgeRequest(JSON.stringify({ v: 1, id: 'y', type: 'file.begin', payload: { name: 'a.json', pad: 'z'.repeat(30_000) } })), null);
+});
+
+test('나눠 보내기: 순서가 틀리거나 끊기면 실패, 반쪽 파일은 지울 수 있게 돌려줌', () => {
+  let now = 0;
+  const s = createSaveSessions<string>({ newToken: () => 'tokentoken1', now: () => now, idleMs: 1000 });
+  const { token } = s.begin('f1');
+  assert.ok('error' in s.part(token, 1, 10)); // 0번부터
+  assert.ok('file' in s.part(token, 0, 10));
+  s.wrote(token, 10);
+  const bad = s.end(token, 2, 10);
+  assert.ok('error' in bad && bad.file === 'f1'); // 조각 수가 안 맞음 → 지울 파일
+  const t2 = s.begin('f2').token;
+  now = 5000; // 오래 멈춤
+  assert.ok('error' in s.part(t2, 0, 1));
+  assert.equal(sanitizeSaveBegin({ name: '../x.json' }), null);
+  const shortId = 'short';
+  assert.equal(sanitizeSavePart({ token: shortId, index: 0, data: '' }), null);
+  assert.equal(sanitizeSavePart({ token, index: 0, data: 'x'.repeat(PART_CHARS + 1) }), null);
+  assert.equal(sanitizeSaveEnd({ token, parts: 0, length: 0 }), null);
+  // 새로 시작하면 끝나지 않은 이전 파일을 돌려줌 (지우라고)
+  const s2 = createSaveSessions<string>({ newToken: () => 'tokentoken2' });
+  s2.begin('old');
+  assert.equal(s2.begin('new').dropped, 'old');
 });

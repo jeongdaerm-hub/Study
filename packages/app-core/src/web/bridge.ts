@@ -5,7 +5,21 @@
  */
 export const BRIDGE_VERSION = 1;
 
-export type BridgeType = 'notify.init' | 'notify.schedule' | 'notify.cancel' | 'shell.info' | 'open.external' | 'app.exit' | 'file.save';
+export type BridgeType =
+  | 'notify.init'
+  | 'notify.schedule'
+  | 'notify.cancel'
+  | 'shell.info'
+  | 'open.external'
+  | 'app.exit'
+  | 'file.save'
+  | 'file.begin'
+  | 'file.part'
+  | 'file.end';
+
+const BRIDGE_TYPES: BridgeType[] = [
+  'notify.init', 'notify.schedule', 'notify.cancel', 'shell.info', 'open.external', 'app.exit', 'file.save', 'file.begin', 'file.part', 'file.end',
+];
 
 /** 일반 요청의 최대 길이 */
 const MAX_MESSAGE = 20_000;
@@ -19,6 +33,44 @@ export const MAX_SAVE_TEXT = 30_000_000;
  */
 export function fitsFileSave(text: string): boolean {
   return text.length <= MAX_SAVE_TEXT && JSON.stringify(text).length <= MAX_SAVE_TEXT;
+}
+
+/**
+ * 나눠 보내기 (file.begin → file.part × N → file.end)
+ *  - 큰 파일도 조각(약 0.5MB)씩 넘김 → 한 번에 큰 요청을 보내지 않음
+ *  - 폴더는 file.begin 에서 먼저 고름
+ */
+export const PART_CHARS = 500_000;
+/** 조각 요청 한도: 따옴표·역슬래시가 두 배로 늘어나도 들어가게 */
+const MAX_PART_MESSAGE = PART_CHARS * 2 + 1_000;
+/** 나눠 보내는 파일 전체 한도 */
+export const MAX_STREAM_TEXT = 300_000_000;
+
+/**
+ * 조각 보내기 (웹 쪽): file.begin 으로 받은 token 으로 순서대로 보내고 마침
+ *  - call 은 바꿔 끼울 수 있음 (테스트)
+ */
+export async function sendInParts(
+  text: string,
+  token: string,
+  call: (type: 'file.part' | 'file.end', payload: unknown) => Promise<unknown>,
+  onProgress?: (done: number, total: number) => void,
+  size = PART_CHARS,
+): Promise<void> {
+  const parts = splitParts(text, size);
+  for (let i = 0; i < parts.length; i++) {
+    await call('file.part', { token, index: i, data: parts[i] });
+    onProgress?.(i + 1, parts.length);
+  }
+  await call('file.end', { token, parts: parts.length, length: text.length });
+}
+
+/** 글을 조각으로 (빈 글도 조각 하나) */
+export function splitParts(text: string, size = PART_CHARS): string[] {
+  if (!text) return [''];
+  const out: string[] = [];
+  for (let i = 0; i < text.length; i += size) out.push(text.slice(i, i + size));
+  return out;
 }
 
 export interface BridgeRequest {
@@ -97,9 +149,10 @@ export function parseBridgeRequest(raw: unknown): BridgeRequest | null {
   if (typeof raw !== 'string' || raw.length > MAX_SAVE_TEXT + 1_000) return null;
   try {
     const m = JSON.parse(raw) as Partial<BridgeRequest>;
-    const types: BridgeType[] = ['notify.init', 'notify.schedule', 'notify.cancel', 'shell.info', 'open.external', 'app.exit', 'file.save'];
-    if (m.v !== BRIDGE_VERSION || typeof m.id !== 'string' || m.id.length > 64 || !types.includes(m.type as BridgeType)) return null;
-    if (m.type !== 'file.save' && raw.length > MAX_MESSAGE) return null; // 큰 요청은 파일 저장만
+    if (m.v !== BRIDGE_VERSION || typeof m.id !== 'string' || m.id.length > 64 || !BRIDGE_TYPES.includes(m.type as BridgeType)) return null;
+    // 큰 요청은 파일 저장만: file.save(한 번에) / file.part(조각)
+    const limit = m.type === 'file.save' ? Infinity : m.type === 'file.part' ? MAX_PART_MESSAGE : MAX_MESSAGE;
+    if (raw.length > limit) return null;
     return m as BridgeRequest;
   } catch {
     return null;
@@ -147,11 +200,89 @@ export function isAllowedAppUrl(url: string, allowedPrefix: string): boolean {
   return url === allowedPrefix.slice(0, -1) || url.startsWith(allowedPrefix);
 }
 
+const isSaveName = (n: unknown): n is string => typeof n === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.json$/.test(n) && !n.includes('..');
+
+/** 나눠 보내기 시작 요청 검사 (껍데기 쪽): 파일 이름만 */
+export function sanitizeSaveBegin(x: unknown): { name: string } | null {
+  const o = x as Record<string, unknown> | null;
+  return o && typeof o === 'object' && isSaveName(o.name) ? { name: o.name } : null;
+}
+
+/** 조각 요청 검사 (껍데기 쪽) */
+export function sanitizeSavePart(x: unknown): { token: string; index: number; data: string } | null {
+  const o = x as Record<string, unknown> | null;
+  if (!o || typeof o !== 'object' || typeof o.token !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(o.token)) return null;
+  if (typeof o.index !== 'number' || !Number.isInteger(o.index) || o.index < 0 || o.index > 100_000) return null;
+  if (typeof o.data !== 'string' || o.data.length > PART_CHARS) return null;
+  return { token: o.token, index: o.index, data: o.data };
+}
+
+/** 끝 요청 검사 (껍데기 쪽) */
+export function sanitizeSaveEnd(x: unknown): { token: string; parts: number; length: number } | null {
+  const o = x as Record<string, unknown> | null;
+  if (!o || typeof o !== 'object' || typeof o.token !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(o.token)) return null;
+  if (typeof o.parts !== 'number' || !Number.isInteger(o.parts) || o.parts < 1) return null;
+  if (typeof o.length !== 'number' || !Number.isInteger(o.length) || o.length < 0 || o.length > MAX_STREAM_TEXT) return null;
+  return { token: o.token, parts: o.parts, length: o.length };
+}
+
+/**
+ * 나눠 저장하는 파일 관리 (껍데기 쪽, 순수 로직 — 파일 자체는 F 로 받음)
+ *  - 한 번에 하나만 (새로 시작하면 이전 것은 버림)
+ *  - 조각은 순서대로만, 전체 길이 한도, 10분 넘게 멈추면 만료
+ */
+export function createSaveSessions<F>(opts: { newToken: () => string; now?: () => number; idleMs?: number }) {
+  const now = opts.now ?? Date.now;
+  const idleMs = opts.idleMs ?? 10 * 60_000;
+  let cur: { token: string; file: F; next: number; length: number; at: number } | null = null;
+  const live = (token: string) => (cur && cur.token === token && now() - cur.at <= idleMs ? cur : null);
+  return {
+    /** 새로 시작 → 이전에 끝나지 않은 파일(있으면) 돌려줌 (지우라고) */
+    begin(file: F): { token: string; dropped: F | null } {
+      const dropped = cur ? cur.file : null;
+      cur = { token: opts.newToken(), file, next: 0, length: 0, at: now() };
+      return { token: cur.token, dropped };
+    },
+    /** 조각 받기 전 확인 → 쓸 파일 (아니면 오류 문구) */
+    part(token: string, index: number, size: number): { file: F } | { error: string } {
+      const s = live(token);
+      if (!s) return { error: '저장이 끊겼어요. 다시 시도해 주세요.' };
+      if (index !== s.next) return { error: '파일 조각 순서가 맞지 않아요.' };
+      if (s.length + size > MAX_STREAM_TEXT) return { error: '파일이 너무 커요.' };
+      return { file: s.file };
+    },
+    /** 조각을 다 쓴 뒤 */
+    wrote(token: string, size: number): void {
+      const s = live(token);
+      if (!s) return;
+      s.next++;
+      s.length += size;
+      s.at = now();
+    },
+    /** 끝: 조각 수·길이가 맞으면 파일, 아니면 오류 (어느 쪽이든 세션은 닫음) */
+    end(token: string, parts: number, length: number): { file: F } | { error: string; file: F | null } {
+      const s = live(token);
+      const file = cur && cur.token === token ? cur.file : null;
+      if (cur && cur.token === token) cur = null;
+      if (!s) return { error: '저장이 끊겼어요. 다시 시도해 주세요.', file };
+      if (parts !== s.next || length !== s.length) return { error: '파일이 다 오지 않았어요. 다시 시도해 주세요.', file };
+      return { file: s.file };
+    },
+    /** 실패한 파일 정리용: 지금 파일을 닫고 돌려줌 */
+    abort(token: string): F | null {
+      if (!cur || cur.token !== token) return null;
+      const f = cur.file;
+      cur = null;
+      return f;
+    },
+  };
+}
+
 /** 웹이 보낸 파일 저장 요청 검사 (껍데기 쪽): JSON 파일 이름·크기만 허용 */
 export function sanitizeSaveFile(x: unknown): { name: string; text: string } | null {
   const o = x as Record<string, unknown> | null;
   if (!o || typeof o !== 'object') return null;
-  if (typeof o.name !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.json$/.test(o.name) || o.name.includes('..')) return null;
+  if (!isSaveName(o.name)) return null;
   if (typeof o.text !== 'string' || o.text.length === 0 || o.text.length > MAX_SAVE_TEXT) return null;
   return { name: o.name, text: o.text };
 }
