@@ -1,5 +1,5 @@
 {
- "current": "r9",
+ "current": "r10",
  "releases": [
   {
    "n": 1,
@@ -100,6 +100,16 @@
    "tests": [],
    "at": "2026-12-15T06:33:27Z",
    "archived": true
+  },
+  {
+   "n": 10,
+   "build": "84e9116-202612150640",
+   "commit": "84e91166c75813197dd2fa380ccba19e0a62dbbd",
+   "tree": "5982792128bcbe0d6f0793c7d3f0b535eccd302a",
+   "notes": "Merge pull request #26 from jeongdaerm-hub/claude/pet-app-in-app-update-vgc56s",
+   "tests": [],
+   "at": "2026-12-15T07:20:27Z",
+   "archived": true
   }
  ],
  "events": [
@@ -147,6 +157,11 @@
    "type": "release",
    "to": "r9",
    "at": "2026-12-15T06:33:27Z"
+  },
+  {
+   "type": "release",
+   "to": "r10",
+   "at": "2026-12-15T07:20:27Z"
   }
  ]
 }
