@@ -1,1 +1,1 @@
-{"commit": "fd237ab8f50fbb1f547b5762fa3a91bbd36cfbe4", "tree": "f169a1418f66ad9a6a858fd36bdc9fe16a83b510", "branch": "main", "notes": "Merge pull request #30 from jeongdaerm-hub/claude/pet-p0-photo-store", "tests": []}
+{"commit": "987588dca57755d2eac224e02ba8c0e4ca89dfe3", "tree": "f5883eeca982bfafef4ae2e60184e7d76bef59fe", "branch": "claude/pet-backup-progress", "notes": "fix(pet): 백업 내보내기에 진행 표시·크기 안내·기록만 백업 추가", "tests": []}
