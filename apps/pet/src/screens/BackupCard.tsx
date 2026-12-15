@@ -23,7 +23,13 @@ export function BackupCard() {
   const [stage, setStage] = useState<string | null>(null);
 
   const showStage = (st: SaveStage) =>
-    setStage(st.stage === 'pick' ? '저장할 폴더를 고르는 창을 여는 중' : `파일 저장 중 ${Math.floor((st.done / st.total) * 100)}%`);
+    setStage(
+      st.stage === 'pick'
+        ? '저장할 폴더를 고르는 창을 여는 중'
+        : st.stage === 'share'
+          ? '공유 창을 여는 중 (내 파일·Google Drive 등 저장할 곳을 골라 주세요)'
+          : `파일 저장 중 ${Math.floor((st.done / st.total) * 100)}%`,
+    );
 
   const exportFile = (withPhotos: boolean) =>
     guard(async () => {
@@ -32,7 +38,7 @@ export function BackupCard() {
       let missing = 0;
       let data = db;
       try {
-        // 새 앱이면 폴더부터 고름 (이전 앱은 파일을 다 만든 뒤에 고름)
+        // 최신 앱: 다 만든 뒤 공유 창 / 새 앱: 폴더부터 고름 / 이전 앱: 다 만든 뒤 폴더를 고름
         const target = await openSaveTarget(name, showStage);
         if (target.kind === 'unsupported') {
           setStage(null);
@@ -64,6 +70,13 @@ export function BackupCard() {
           await notify(
             '사진이 많아 한 번에 저장할 수 없어요',
             `백업 파일이 약 ${mb}MB예요. 지금은 '기록만 내보내기'를 쓰고, 사진까지 담으려면 앱을 최신으로 설치한 뒤 다시 시도해 주세요.`,
+          );
+        } else if (r === 'shared') {
+          const lost = missing ? `\n사진 ${missing}장은 찾지 못해 빠졌어요.` : '';
+          const what = withPhotos ? '' : '\n사진은 빼고 기록만 담았어요.';
+          await notify(
+            '백업 파일을 공유 창으로 넘겼어요',
+            `공유 창에서 고른 곳(내 파일·Google Drive 등)에 ${name} 파일이 생겼는지 확인해 주세요.${what}${lost}`,
           );
         } else {
           const lost = missing ? `\n사진 ${missing}장은 찾지 못해 빠졌어요.` : '';

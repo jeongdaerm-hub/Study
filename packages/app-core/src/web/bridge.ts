@@ -103,7 +103,9 @@ export function hasNativeBridge(): boolean {
 }
 
 /** 껍데기 앱이 지원하는 기능 (예: 'app.exit'). 옛날 껍데기는 목록이 없음 */
-export function shellSupports(feature: BridgeType): boolean {
+/** 껍데기 기능 이름: 부탁 종류 + 'file.share'(나눠 보낸 파일을 공유 창으로 저장) */
+export type ShellFeature = BridgeType | 'file.share';
+export function shellSupports(feature: ShellFeature): boolean {
   const f = g.DaroShell?.features;
   return Array.isArray(f) && f.includes(feature);
 }
@@ -202,10 +204,17 @@ export function isAllowedAppUrl(url: string, allowedPrefix: string): boolean {
 
 const isSaveName = (n: unknown): n is string => typeof n === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.json$/.test(n) && !n.includes('..');
 
-/** 나눠 보내기 시작 요청 검사 (껍데기 쪽): 파일 이름만 */
-export function sanitizeSaveBegin(x: unknown): { name: string } | null {
+/**
+ * 나눠 보내기 시작 요청 검사 (껍데기 쪽): 파일 이름 + 어디로 보낼지
+ *  - folder: 폴더 선택 창에서 고른 폴더에 씀 (이전 웹은 to 를 안 보냄 → folder)
+ *  - share: 앱 임시 폴더에 쓴 뒤 안드로이드 공유 창으로 넘김 (폴더 선택 창이 안 열리는 폰 대비)
+ */
+export type SaveTo = 'folder' | 'share';
+export function sanitizeSaveBegin(x: unknown): { name: string; to: SaveTo } | null {
   const o = x as Record<string, unknown> | null;
-  return o && typeof o === 'object' && isSaveName(o.name) ? { name: o.name } : null;
+  if (!o || typeof o !== 'object' || !isSaveName(o.name)) return null;
+  if (o.to !== undefined && o.to !== 'folder' && o.to !== 'share') return null;
+  return { name: o.name, to: o.to === 'share' ? 'share' : 'folder' };
 }
 
 /** 조각 요청 검사 (껍데기 쪽) */

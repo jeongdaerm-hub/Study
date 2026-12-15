@@ -5,25 +5,33 @@ import { callNative, fitsFileSave, hasNativeBridge, sendInParts, shellSupports }
  * 백업 파일 저장·열기 (웹 화면 쪽)
  *  - 브라우저: 파일 다운로드 / 파일 고르기
  *  - 앱(껍데기) 안
+ *    · 최신 껍데기(file.share): 파일을 조각으로 나눠 보내고 → 안드로이드 공유 창에서 저장할 곳을 고름
+ *      (폴더 선택 창이 안 열리는 폰이 있어서)
  *    · 새 껍데기(file.begin): 폴더부터 고르고 → 파일을 조각으로 나눠 보냄 (크기 걱정 없음)
  *    · 이전 껍데기(file.save): 한 번에 보냄 → 너무 크면 보내기 전에 'too-large'
  */
-export type SaveResult = 'saved' | 'downloaded' | 'unsupported' | 'too-large';
+export type SaveResult = 'saved' | 'shared' | 'downloaded' | 'unsupported' | 'too-large';
 
 /** 진행 단계 (화면에 보여 줌) */
-export type SaveStage = { stage: 'pick' } | { stage: 'send'; done: number; total: number };
+export type SaveStage = { stage: 'pick' } | { stage: 'send'; done: number; total: number } | { stage: 'share' };
 
 /** 저장할 곳 */
-export type SaveTarget = { kind: 'stream'; token: string } | { kind: 'single' } | { kind: 'download' } | { kind: 'unsupported' };
+export type SaveTarget = { kind: 'stream'; token: string; share: boolean } | { kind: 'single' } | { kind: 'download' } | { kind: 'unsupported' };
 
 /** 저장할 곳 정하기: 새 껍데기면 여기서 폴더를 고름 (사진을 모으기 전에) */
 export async function openSaveTarget(name: string, onStage?: (s: SaveStage) => void): Promise<SaveTarget> {
   if (hasNativeBridge()) {
+    if (shellSupports('file.share')) {
+      // 창 없이 바로 시작 (저장할 곳은 다 보낸 뒤 공유 창에서)
+      const r = await callNative<{ token?: unknown }>('file.begin', { name, to: 'share' }, 30_000);
+      if (!r || typeof r.token !== 'string') throw new Error('저장을 시작하지 못했어요.');
+      return { kind: 'stream', token: r.token, share: true };
+    }
     if (shellSupports('file.begin')) {
       onStage?.({ stage: 'pick' });
       const r = await callNative<{ token?: unknown }>('file.begin', { name }, 5 * 60_000);
       if (!r || typeof r.token !== 'string') throw new Error('저장을 시작하지 못했어요.');
-      return { kind: 'stream', token: r.token };
+      return { kind: 'stream', token: r.token, share: false };
     }
     return shellSupports('file.save') ? { kind: 'single' } : { kind: 'unsupported' };
   }
@@ -38,9 +46,10 @@ export async function writeSaveTarget(target: SaveTarget, name: string, text: st
       return 'unsupported';
     case 'stream':
       await sendInParts(text, target.token, (type, payload) => callNative(type, payload, 60_000), (done, total) =>
-        onStage?.({ stage: 'send', done, total }),
+        // 다 보내면 (공유일 때) 공유 창이 뜸
+        onStage?.(target.share && done === total ? { stage: 'share' } : { stage: 'send', done, total }),
       );
-      return 'saved';
+      return target.share ? 'shared' : 'saved';
     case 'single':
       if (!fitsFileSave(text)) return 'too-large';
       onStage?.({ stage: 'pick' });

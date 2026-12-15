@@ -1,18 +1,78 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView as RNWebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { useTheme } from '../ui/theme.tsx';
 import { cancelReminder, initNotifications, scheduleReminder } from '../notifications/scheduler.ts';
-import { Directory, type File } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import {
   createSaveSessions, isAllowedAppUrl, parseBridgeRequest, replyScript, sanitizeReminder, sanitizeSaveBegin, sanitizeSaveEnd, sanitizeSaveFile, sanitizeSavePart,
   type BridgeReply, type BridgeRequest,
 } from '../web/bridge.ts';
 
 /** 웹에 알려 줄 껍데기 기능 (파일 저장은 안드로이드 폴더 선택으로만. file.begin = 큰 파일 나눠 저장) */
-const SHELL_FEATURES = Platform.OS === 'android' ? ['app.exit', 'file.save', 'file.begin'] : ['app.exit'];
+const SHELL_FEATURES = Platform.OS === 'android' ? ['app.exit', 'file.save', 'file.begin', 'file.share'] : ['app.exit'];
+
+/** 폴더 선택 창·공유 창이 이 시간 안에 안 뜨면 '안 열림'으로 보고 바로 알려 줌 (5분 기다리지 않게) */
+const OPEN_WAIT_MS = 8000;
+
+/**
+ * 다른 화면(폴더 선택 창·공유 창)이 열렸는지: 열리면 우리 앱이 잠시 뒤로 감 (AppState 가 active 가 아니게 됨)
+ * ms 안에 그러면 true, 아니면 false
+ */
+function waitLeftApp(ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (left: boolean) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      sub.remove();
+      resolve(left);
+    };
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active') finish(true);
+    });
+    const timer = setTimeout(() => finish(false), ms);
+  });
+}
+
+/** 안 열린 창: 화면에 그대로 보여 줄 말 (로그로도 남김) */
+class NotOpened extends Error {}
+
+/** 폴더 고르기: 창이 안 뜨면 NotOpened, 사용자가 닫으면 그 오류 그대로 */
+async function pickFolder(): Promise<Directory> {
+  const left = waitLeftApp(OPEN_WAIT_MS);
+  const picked = Directory.pickDirectoryAsync();
+  picked.catch(() => undefined); // 아래에서 다시 기다림 (처리 안 된 오류 경고 막기)
+  const first = await Promise.race([picked.then(() => 'picked' as const, () => 'picked' as const), left.then((l) => (l ? 'opened' : 'none'))]);
+  if (first === 'none') {
+    console.warn('[daro] folder picker did not open');
+    throw new NotOpened('이 폰에서 폴더 선택 창이 열리지 않았어요. 앱을 최신으로 설치하면 공유 창으로 저장할 수 있어요.');
+  }
+  return picked;
+}
+
+/** 공유 창으로 넘기기: 창이 안 뜨면 NotOpened (끝까지 기다리지 않음: 공유 창 결과는 폰마다 안 돌아오기도 함) */
+async function shareFile(file: File): Promise<void> {
+  const left = waitLeftApp(OPEN_WAIT_MS);
+  let failed: unknown = null;
+  Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: '백업 파일 저장할 곳 고르기' }).catch((e: unknown) => {
+    failed = e;
+  });
+  if (await left) return;
+  console.warn('[daro] share sheet did not open', failed);
+  throw new NotOpened(
+    failed ? '공유 창을 열지 못했어요. 앱을 완전히 껐다 켠 뒤 다시 시도해 주세요.' : '이 폰에서 공유 창이 열리지 않았어요. 앱을 완전히 껐다 켠 뒤 다시 시도해 주세요.',
+  );
+}
+
+/** 공유 창으로 보낼 파일을 둘 곳 (앱 임시 폴더: 폰이 공간 부족할 때 알아서 지움) */
+const shareDir = () => new Directory(Paths.cache, 'backup');
+/** 공유 창으로 보낼 나눠 저장 (번호 하나만) */
+let shareToken: string | null = null;
 
 /** 나눠 저장 중인 파일 (한 번에 하나) */
 // 표시용 번호 (보안 용도 아님: 요청은 이미 우리 웹 주소에서만 받음)
@@ -91,9 +151,9 @@ async function handle(req: BridgeRequest): Promise<BridgeReply> {
       if (Platform.OS !== 'android') return fail('이 폰에서는 아직 파일 저장을 지원하지 않아요.');
       let dir: Directory;
       try {
-        dir = await Directory.pickDirectoryAsync();
-      } catch {
-        return fail('저장할 폴더를 고르지 않았어요.');
+        dir = await pickFolder();
+      } catch (e) {
+        return fail(e instanceof NotOpened ? e.message : '저장할 폴더를 고르지 않았어요.');
       }
       const file = dir.createFile(f.name, 'application/json');
       await file.write(f.text);
@@ -105,13 +165,22 @@ async function handle(req: BridgeRequest): Promise<BridgeReply> {
       if (!f) return fail('저장할 수 없는 파일이에요.');
       if (Platform.OS !== 'android') return fail('이 폰에서는 아직 파일 저장을 지원하지 않아요.');
       let dir: Directory;
-      try {
-        dir = await Directory.pickDirectoryAsync();
-      } catch {
-        return fail('저장할 폴더를 고르지 않았어요.');
+      if (f.to === 'share') {
+        // 폴더 선택 창 없이: 앱 임시 폴더에 쓰고, 다 받으면 공유 창을 띄움
+        dir = shareDir();
+        if (!dir.exists) dir.create({ intermediates: true });
+        const old = new File(dir, f.name);
+        if (old.exists) removeQuietly(old); // 같은 날 다시 만들면 새 파일로
+      } else {
+        try {
+          dir = await pickFolder();
+        } catch (e) {
+          return fail(e instanceof NotOpened ? e.message : '저장할 폴더를 고르지 않았어요.');
+        }
       }
       const { token, dropped } = saves.begin(dir.createFile(f.name, 'application/json'));
       removeQuietly(dropped);
+      shareToken = f.to === 'share' ? token : null;
       return ok({ token });
     }
     case 'file.part': {
@@ -138,6 +207,15 @@ async function handle(req: BridgeRequest): Promise<BridgeReply> {
       if ('error' in r) {
         removeQuietly(r.file);
         return fail(r.error);
+      }
+      if (shareToken === end.token) {
+        shareToken = null;
+        try {
+          await shareFile(r.file);
+        } catch (e) {
+          return fail(e instanceof Error ? e.message : '공유 창을 열지 못했어요.');
+        }
+        return ok({ shared: true });
       }
       return ok(true);
     }

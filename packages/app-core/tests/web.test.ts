@@ -192,3 +192,11 @@ test('나눠 보내기: 순서가 틀리거나 끊기면 실패, 반쪽 파일�
   s2.begin('old');
   assert.equal(s2.begin('new').dropped, 'old');
 });
+
+test('나눠 저장 시작: 이전 웹(to 없음)은 폴더, share 는 공유 창, 그 밖의 값은 거절', () => {
+  assert.deepEqual(sanitizeSaveBegin({ name: 'daro-pet-backup-2026-12-16.json' }), { name: 'daro-pet-backup-2026-12-16.json', to: 'folder' });
+  assert.deepEqual(sanitizeSaveBegin({ name: 'a.json', to: 'share' }), { name: 'a.json', to: 'share' });
+  assert.deepEqual(sanitizeSaveBegin({ name: 'a.json', to: 'folder' }), { name: 'a.json', to: 'folder' });
+  assert.equal(sanitizeSaveBegin({ name: 'a.json', to: 'mail' }), null);
+  assert.equal(sanitizeSaveBegin({ name: '../a.json', to: 'share' }), null);
+});
