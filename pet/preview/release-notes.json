@@ -1,1 +1,1 @@
-{"build": "87fcfcb-202612160208", "notes": "Merge pull request #33 from jeongdaerm-hub/claude/pet-backup-share", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49698775200"}
+{"build": "5c9ebe5-202612160550", "notes": "fix(sync): 앱이 기록을 다 읽은 뒤에 동기화 + 가족 기록 다시 받기", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/49729619445"}

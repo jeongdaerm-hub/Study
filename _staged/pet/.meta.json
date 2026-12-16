@@ -1,0 +1,1 @@
+{"commit": "5c9ebe53cb23fc362272322b8a83773744d7b1a1", "tree": "ca07c09321b798d379c60c3f5b7568dd841745a8", "branch": "claude/pet-sync-ready", "notes": "fix(sync): 앱이 기록을 다 읽은 뒤에 동기화 + 가족 기록 다시 받기", "tests": []}
