@@ -1,1 +1,1 @@
-{"commit": "5c9ebe53cb23fc362272322b8a83773744d7b1a1", "tree": "ca07c09321b798d379c60c3f5b7568dd841745a8", "branch": "claude/pet-sync-ready", "notes": "fix(sync): 앱이 기록을 다 읽은 뒤에 동기화 + 가족 기록 다시 받기", "tests": []}
+{"commit": "9f71c95985b0e5e9f3007d4817f292dde63bcd8c", "tree": "56c08fb19a61743cc6df90991c6ba548edcf9d81", "branch": "claude/pet-sync-ready", "notes": "feat(pet): 반려동물 합치기 (같은 아이가 둘로 생겼을 때)", "tests": []}
