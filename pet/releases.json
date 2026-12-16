@@ -1,5 +1,5 @@
 {
- "current": "r10",
+ "current": "r11",
  "releases": [
   {
    "n": 1,
@@ -110,6 +110,16 @@
    "tests": [],
    "at": "2026-12-15T07:20:27Z",
    "archived": true
+  },
+  {
+   "n": 11,
+   "build": "87fcfcb-202612160208",
+   "commit": "87fcfcbe7e8e60b5124da811f2a38ce68cd4d5f4",
+   "tree": "ee81943d713feac032660b8bb87d08c6b842bcf7",
+   "notes": "Merge pull request #33 from jeongdaerm-hub/claude/pet-backup-share",
+   "tests": [],
+   "at": "2026-12-16T02:17:31Z",
+   "archived": true
   }
  ],
  "events": [
@@ -162,6 +172,11 @@
    "type": "release",
    "to": "r10",
    "at": "2026-12-15T07:20:27Z"
+  },
+  {
+   "type": "release",
+   "to": "r11",
+   "at": "2026-12-16T02:17:31Z"
   }
  ]
 }
