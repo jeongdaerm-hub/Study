@@ -14,7 +14,12 @@ export interface FamilySource {
   snapshot: () => OutboxOp[];
   applyRemote: (changes: RemoteChange[]) => Promise<void>;
   subscribe: (listener: (ops: OutboxOp[]) => void) => () => void;
+  /** 앱이 저장된 기록을 다 읽으면 끝나는 약속. 동기화는 이것을 기다린 뒤에 시작 */
+  whenReady?: () => Promise<void>;
 }
+
+/** 업데이트 뒤 한 번 가족 기록을 처음부터 다시 받음 (앱 시작 때 받은 기록이 사라지던 문제로 빠진 기록 채우기) */
+const REFETCH_TAG = '2026-12-16-ready-gate';
 
 interface FamilyApi {
   status: SyncStatus;
@@ -26,6 +31,8 @@ interface FamilyApi {
   revokeInvites: () => Promise<number>;
   removeMember: (userId: string) => Promise<void>;
   leaveFamily: () => Promise<void>;
+  /** 가족 기록 처음부터 다시 받기. true = 끝까지 받음 */
+  refetchAll: () => Promise<boolean>;
   logout: () => Promise<void>;
   syncNow: () => Promise<void>;
   /** 서버 기능 호출용 로그인 토큰 (서버 미설정이면 null) */
@@ -59,6 +66,7 @@ export function FamilySyncProvider({ appSlug, source, children }: { appSlug: str
         namespace: appSlug,
         snapshot: () => sourceRef.current.snapshot(),
         applyRemote: (ch) => sourceRef.current.applyRemote(ch),
+        whenReady: () => sourceRef.current.whenReady?.() ?? Promise.resolve(),
         onStatus: setStatus,
       }),
     [appSlug, config],
@@ -72,6 +80,7 @@ export function FamilySyncProvider({ appSlug, source, children }: { appSlug: str
       if (!alive || !syncer.status.session || !config) return;
       await syncer.refreshFamily().catch(() => undefined);
       await syncer.sync();
+      if (alive) await syncer.refetchOnce(REFETCH_TAG).catch(() => undefined);
     })();
     return () => {
       alive = false;
@@ -123,6 +132,7 @@ export function FamilySyncProvider({ appSlug, source, children }: { appSlug: str
       revokeInvites: () => syncer.revokeInvites(),
       removeMember: (id) => syncer.removeMember(id),
       leaveFamily: () => syncer.leaveFamily(),
+      refetchAll: () => syncer.refetchAll(),
       logout: () => syncer.logout(),
       syncNow,
       accessToken: () => (config ? syncer.accessToken() : Promise.resolve(null)),

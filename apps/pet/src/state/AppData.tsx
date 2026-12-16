@@ -65,6 +65,15 @@ export interface SyncSource {
   applyRemote: (changes: RemoteChange[]) => Promise<void>;
   /** 이 폰에서 기록이 바뀔 때마다 알림 */
   subscribe: (listener: (ops: OutboxOp[]) => void) => () => void;
+  /** 저장된 기록을 다 읽으면 끝남 (동기화는 이 뒤에 시작해야 받은 기록이 덮이지 않음) */
+  whenReady: () => Promise<void>;
+}
+
+/** 한 번만 열리는 문: 최초 로드가 끝나면 open() */
+function createGate() {
+  let open!: () => void;
+  const promise = new Promise<void>((r) => (open = r));
+  return { promise, open };
 }
 
 const EMPTY: PetDb = { pets: [], visits: [], labs: [], vaccines: [], weights: [], logs: [], schedules: [], feeders: [] };
@@ -134,6 +143,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   /** 같은 목록의 저장소 쓰기를 순서대로 → 늦게 끝난 옛 쓰기가 새 값을 덮지 않음 */
   const writes = useRef(createKeyedQueue()).current;
   const listeners = useRef(new Set<(ops: OutboxOp[]) => void>());
+  /** 최초 로드가 끝나면 열림 → 그 전에 온 가족 기록은 기다렸다가 반영 */
+  const loadGate = useRef(createGate()).current;
 
   /** 저장 (remote=true 면 다른 폰에서 받은 것 → 다시 보내지 않음) */
   const persist = useCallback(async <C extends Collection>(c: C, list: PetDb[C], remote = false): Promise<boolean> => {
@@ -180,6 +191,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const [saved] = await loadList<string>(CURRENT_KEY);
       setCurrent(loaded.pets.some((p) => p.id === saved) ? saved : (loaded.pets[0]?.id ?? null));
       setReady(true);
+      loadGate.open();
     })();
   }, []);
 
@@ -464,6 +476,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   /** 다른 가족이 바꾼 기록 반영: 형식 검사 → 내 사진·알림 유지 → 일정 알림은 이 폰에서 다시 예약 */
   const applyRemote = useCallback(
     async (changes: RemoteChange[]) => {
+      // 최초 로드 전에 반영하면 로드가 끝날 때 옛 목록으로 덮여 기록이 사라짐
+      await loadGate.promise;
       const byCol = new Map<Collection, RemoteChange[]>();
       for (const ch of changes) {
         if (!(ch.collection in COLLECTIONS)) continue;
@@ -520,6 +534,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       snapshot: () =>
         (Object.keys(COLLECTIONS) as Collection[]).flatMap((c) => diffList(c, [], ref.current[c] as unknown as Row[])),
       applyRemote,
+      whenReady: () => loadGate.promise,
       subscribe: (fn) => {
         listeners.current.add(fn);
         return () => listeners.current.delete(fn);

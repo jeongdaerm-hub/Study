@@ -173,6 +173,24 @@ function InFamily() {
             onPress={() =>
               run(async () => {
                 const ok = await dialog.confirm({
+                  title: '가족 기록을 다시 받을까요?',
+                  message: '서버에 있는 가족 기록을 처음부터 다시 받아서 이 폰에 빠진 기록을 채워요. 이 폰의 기록은 지우지 않고, 사진은 그대로예요.',
+                  confirmText: '다시 받기',
+                });
+                if (!ok) return;
+                const done = await f.refetchAll();
+                await dialog.notify(done ? '다시 받았어요' : '아직 못 받았어요', done ? '가족 기록을 처음부터 다시 받았어요.' : '보낼 기록을 먼저 보내야 해요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+              })
+            }
+          >
+            <Text style={{ color: t.sub }}>📥 가족 기록 다시 받기</Text>
+          </Pressable>
+          <Pressable
+            style={s.link}
+            accessibilityRole="button"
+            onPress={() =>
+              run(async () => {
+                const ok = await dialog.confirm({
                   title: '초대 코드를 모두 중지할까요?',
                   message: '코드가 모르는 사람에게 퍼졌을 때 써요. 이미 들어온 가족은 그대로예요. 필요하면 새 코드를 만들면 돼요.',
                   confirmText: '중지',

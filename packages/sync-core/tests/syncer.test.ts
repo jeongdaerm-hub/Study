@@ -108,7 +108,7 @@ function fakeServer() {
 }
 
 /** 폰 한 대: 기기 저장소 + 앱 데이터(logs, pets) + Syncer */
-function phone(server: ReturnType<typeof fakeServer>, data: Record<string, Row[]>) {
+function phone(server: ReturnType<typeof fakeServer>, data: Record<string, Row[]>, opts: { whenReady?: () => Promise<void> } = {}) {
   const store = new Map<string, string>();
   const kv: KeyValue = { get: async (k) => store.get(k) ?? null, set: async (k, v) => void store.set(k, v), remove: async (k) => void store.delete(k) };
   const db: Record<string, Row[]> = { pets: [], logs: [], ...data };
@@ -117,6 +117,7 @@ function phone(server: ReturnType<typeof fakeServer>, data: Record<string, Row[]
     kv,
     namespace: 'pet',
     snapshot: () => initialUpload(db),
+    whenReady: opts.whenReady,
     applyRemote: async (changes: RemoteChange[]) => {
       for (const c of changes) {
         const list = db[c.collection] ?? [];
@@ -131,7 +132,7 @@ function phone(server: ReturnType<typeof fakeServer>, data: Record<string, Row[]
     db[c] = list;
     await syncer.record(diffList(c, prev, list));
   };
-  return { db, syncer, save };
+  return { db, syncer, save, kv };
 }
 
 test('나와 다래가 같은 기록을 봄: 가족 만들기 → 초대 → 합치기 → 수정·삭제·충돌·오프라인', async () => {
@@ -244,4 +245,80 @@ test('처음 합칠 때 여러 기록을 묶어서 보냄 (서버에 없으면 �
     assert.equal(server.items.size, 120);
     assert.equal(server.batchCalls(), batch ? 3 : 0, batch ? '50+50+20' : '하나씩');
   }
+});
+
+test('앱이 저장된 기록을 다 읽기 전에는 받은 기록을 반영하지 않고 기다림', async () => {
+  const server = fakeServer();
+  (globalThis as { fetch: unknown }).fetch = server.fetch;
+  const me = phone(server, { logs: [{ id: 'l1', memo: '아침밥', photos: [] }] });
+  await me.syncer.init();
+  await me.syncer.verifyCode('me@x.com', '123456');
+  await me.syncer.createFamily('다로네', '나');
+  const code = await me.syncer.createInvite();
+
+  // 다래 폰: 앱 기록을 아직 읽는 중 (문이 닫혀 있음)
+  let open!: () => void;
+  const gate = new Promise<void>((r) => (open = r));
+  let applied = 0;
+  const darae = phone(server, { logs: [{ id: 'l2', memo: '산책', photos: [] }] }, { whenReady: () => gate });
+  const orig = (darae.syncer as unknown as { opts: { applyRemote: (c: RemoteChange[]) => Promise<void> } }).opts;
+  const apply = orig.applyRemote;
+  orig.applyRemote = async (c) => {
+    applied += c.length;
+    await apply(c);
+  };
+  await darae.syncer.verifyCode('d@x.com', '123456');
+  const joining = darae.syncer.joinFamily(code, '다래');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(applied, 0, '로드 전에는 반영 안 함');
+  assert.equal(server.items.size, 1, '로드 전에는 이 폰 기록(snapshot)도 안 보냄');
+  open();
+  await joining;
+  assert.equal(server.items.size, 2, '로드 뒤 이 폰 기록이 합쳐짐');
+  assert.equal(darae.db.logs.map((x) => x.id).sort().join(','), 'l1,l2');
+});
+
+test('가족 기록 다시 받기: 폰에서 잃어버린 기록을 채우고, 삭제는 보내지 않음', async () => {
+  const server = fakeServer();
+  (globalThis as { fetch: unknown }).fetch = server.fetch;
+  const me = phone(server, { logs: [{ id: 'l1', memo: '아침밥', photos: [] }, { id: 'l2', memo: '산책', photos: ['file:///b.jpg'] }] });
+  await me.syncer.init();
+  await me.syncer.verifyCode('me@x.com', '123456');
+  await me.syncer.createFamily('다로네', '나');
+  await me.syncer.sync();
+
+  // 예전 문제 재현: 받은 것으로 표시됐지만 폰 목록에서 빠짐 (변경 기록 없이)
+  me.db.logs = me.db.logs.filter((x) => x.id !== 'l1');
+  await me.syncer.sync();
+  assert.equal(me.db.logs.some((x) => x.id === 'l1'), false, '보통 동기화로는 다시 안 옴');
+
+  // 보낼 기록이 남아 있으면 그것부터 보내고 받음
+  await me.save('logs', me.db.logs.map((x) => (x.id === 'l2' ? { ...x, memo: '산책 1시간' } : x)));
+  assert.equal(await me.syncer.refetchAll(), true);
+  assert.equal(me.syncer.status.pending, 0);
+  assert.equal(me.db.logs.map((x) => x.id).sort().join(','), 'l1,l2', '빠진 기록이 돌아옴');
+  assert.equal(me.db.logs.find((x) => x.id === 'l2')!.memo, '산책 1시간', '방금 고친 내용 유지');
+  assert.deepEqual(me.db.logs.find((x) => x.id === 'l2')!.photos, ['file:///b.jpg'], '내 사진 유지');
+  assert.equal([...server.items.values()].filter((r) => r.deleted).length, 0, '서버에 삭제 안 보냄');
+
+  // 업데이트 뒤 한 번만 자동
+  assert.equal(await me.syncer.refetchOnce('t1'), true);
+  assert.equal(await me.syncer.refetchOnce('t1'), false);
+
+  // 인터넷이 없으면 끝나지 않은 것으로 남아 다음에 다시 시도
+  server.setOffline(true);
+  assert.equal(await me.syncer.refetchOnce('t2'), false);
+  server.setOffline(false);
+  assert.equal(await me.syncer.refetchOnce('t2'), true);
+});
+
+test('가족이 없는 폰은 다시 받을 것이 없어서 한 번 표시만 함', async () => {
+  const server = fakeServer();
+  (globalThis as { fetch: unknown }).fetch = server.fetch;
+  const solo = phone(server, { logs: [{ id: 'l1', memo: '아침밥', photos: [] }] });
+  await solo.syncer.init();
+  assert.equal(await solo.syncer.refetchAll(), false);
+  assert.equal(await solo.syncer.refetchOnce('t1'), true);
+  assert.equal(await solo.syncer.refetchOnce('t1'), false);
+  assert.equal(solo.db.logs.length, 1);
 });
