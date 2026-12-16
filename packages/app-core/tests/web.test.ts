@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTime, readWebInfo, shouldReturnToOfficial, webUrl } from '../src/web/info.ts';
 import {
-  createSaveSessions, fitsFileSave, isAllowedAppUrl, MAX_SAVE_TEXT, PART_CHARS, parseBridgeRequest, replyScript, sanitizeReminder,
+  createSaveSessions, fitsFileSave, isAllowedAppUrl, isAllowedMessageSource, MAX_SAVE_TEXT, PART_CHARS, parseBridgeRequest, replyScript, sanitizeReminder,
   sanitizeSaveBegin, sanitizeSaveEnd, sanitizeSaveFile, sanitizeSavePart, sendInParts, splitParts,
 } from '../src/web/bridge.ts';
 
@@ -29,6 +29,23 @@ test('껍데기가 여는 주소: 우리 앱 주소만', () => {
   assert.equal(isAllowedAppUrl('https://jeongdaerm-hub.github.io/Study/other/', p), false);
   assert.equal(isAllowedAppUrl('https://jeongdaerm-hub.github.io.evil.com/Study/pet/', p), false);
   assert.equal(isAllowedAppUrl('https://evil.com/', p), false);
+});
+
+test('요청 출처 검사: 안드로이드가 출처만 줘도 우리 화면이면 받음', () => {
+  const p = 'https://jeongdaerm-hub.github.io/Study/pet/';
+  const o = 'https://jeongdaerm-hub.github.io';
+  // 요즘 WebView: 출처만 옴 → 열린 페이지가 우리 앱(공식·배포 전)이면 받음
+  assert.equal(isAllowedMessageSource(o, 'https://jeongdaerm-hub.github.io/Study/pet/', p), true);
+  assert.equal(isAllowedMessageSource(o + '/', 'https://jeongdaerm-hub.github.io/Study/pet/preview/', p), true);
+  // 같은 출처라도 다른 페이지(같은 계정의 다른 저장소)가 열려 있으면 거부
+  assert.equal(isAllowedMessageSource(o, 'https://jeongdaerm-hub.github.io/Study/other/', p), false);
+  assert.equal(isAllowedMessageSource(o, null, p), false);
+  // 다른 출처는 거부
+  assert.equal(isAllowedMessageSource('https://evil.com', 'https://jeongdaerm-hub.github.io/Study/pet/', p), false);
+  assert.equal(isAllowedMessageSource('https://jeongdaerm-hub.github.io.evil.com', 'https://jeongdaerm-hub.github.io/Study/pet/', p), false);
+  // 옛 WebView: 페이지 주소가 옴 → 지금처럼 주소로 확인
+  assert.equal(isAllowedMessageSource('https://jeongdaerm-hub.github.io/Study/pet/preview/', null, p), true);
+  assert.equal(isAllowedMessageSource('https://jeongdaerm-hub.github.io/Study/other/', null, p), false);
 });
 
 test('웹 → 껍데기 요청 검사', () => {

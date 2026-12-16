@@ -211,6 +211,21 @@ export function isAllowedAppUrl(url: string, allowedPrefix: string): boolean {
   return url === allowedPrefix.slice(0, -1) || url.startsWith(allowedPrefix);
 }
 
+/**
+ * 웹이 보낸 요청이 우리 화면에서 왔는지 (껍데기 쪽)
+ *  - 요즘 안드로이드 WebView(react-native-webview 14, WebMessageListener)는 요청과 함께
+ *    페이지 주소가 아니라 '출처'만 줌 (예: https://jeongdaerm-hub.github.io) → 주소 검사만 하면 모든 요청이 막힘
+ *  - 그래서 출처가 우리 출처와 같으면, 지금 열린 페이지 주소(pageUrl)가 우리 앱 주소인지로 확인
+ *  - 옛 방식(페이지 주소를 줌)은 지금처럼 주소로 확인
+ */
+export function isAllowedMessageSource(sourceUrl: string, pageUrl: string | null, allowedPrefix: string): boolean {
+  if (isAllowedAppUrl(sourceUrl, allowedPrefix)) return true;
+  const origin = /^https:\/\/[^/?#]+/.exec(allowedPrefix)?.[0];
+  if (!origin) return false;
+  const src = sourceUrl.endsWith('/') ? sourceUrl.slice(0, -1) : sourceUrl;
+  return src === origin && !!pageUrl && isAllowedAppUrl(pageUrl, allowedPrefix);
+}
+
 const isSaveName = (n: unknown): n is string => typeof n === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.json$/.test(n) && !n.includes('..');
 
 /**

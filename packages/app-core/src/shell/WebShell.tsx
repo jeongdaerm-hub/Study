@@ -8,7 +8,7 @@ import { cancelReminder, initNotifications, scheduleReminder } from '../notifica
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {
-  createSaveSessions, isAllowedAppUrl, parseBridgeRequest, replyScript, sanitizeReminder, sanitizeSaveBegin, sanitizeSaveEnd, sanitizeSaveFile, sanitizeSavePart,
+  createSaveSessions, isAllowedAppUrl, isAllowedMessageSource, parseBridgeRequest, replyScript, sanitizeReminder, sanitizeSaveBegin, sanitizeSaveEnd, sanitizeSaveFile, sanitizeSavePart,
   type BridgeReply, type BridgeRequest,
 } from '../web/bridge.ts';
 
@@ -252,6 +252,8 @@ export function WebShell() {
   const [failed, setFailed] = useState(false);
   const [key, setKey] = useState(0);
   const canGoBack = useRef(false);
+  /** 지금 열린 페이지 주소: 요청이 출처만 달고 올 때 우리 화면인지 확인용 */
+  const pageUrl = useRef<string | null>(start);
 
   // 안드로이드 뒤로 가기: 웹 화면에 먼저 물어보고, 웹이 처리 안 하면 웹 안에서 뒤로 / 더 갈 곳이 없으면 종료
   const failedRef = useRef(false);
@@ -272,7 +274,7 @@ export function WebShell() {
   const onMessage = useCallback(
     async (e: WebViewMessageEvent) => {
       // 우리 웹 화면에서 온 요청만 처리
-      if (!allowed || !isAllowedAppUrl(e.nativeEvent.url, allowed)) {
+      if (!allowed || !isAllowedMessageSource(e.nativeEvent.url, pageUrl.current, allowed)) {
         if (e.nativeEvent.data.includes('"file.')) fileToast('앱이 이 화면 주소의 요청은 받지 않아요');
         return;
       }
@@ -321,6 +323,7 @@ export function WebShell() {
         }}
         onNavigationStateChange={(n) => {
           canGoBack.current = n.canGoBack;
+          pageUrl.current = n.url;
         }}
         onLoadStart={() => setFailed(false)}
         onError={() => setFailed(true)}
