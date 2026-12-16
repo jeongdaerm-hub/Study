@@ -4,6 +4,7 @@
  * - 복원: 형식 검사를 통과한 기록만 받아들이고, 기존 기록은 지우지 않음
  *   (같은 기록은 백업 내용으로 바꾸고, 없는 기록은 더함)
  * - 폰마다 다른 값(일정 알림 번호)은 백업에 넣지 않음
+ * - '기록만' 백업(photos: false)은 사진을 빼고 만듦 → 복원할 때 지금 있는 사진은 그대로 둠
  */
 import type { Collection, PetDb } from '../types.ts';
 import { isFeeder, isLab, isLog, isPet, isSchedule, isVaccine, isVisit, isWeight } from './validate.ts';
@@ -30,6 +31,8 @@ export interface BackupFile {
   format: typeof BACKUP_FORMAT;
   version: number;
   exportedAt: string;
+  /** false = 사진을 뺀 '기록만' 백업 (없으면 사진 포함) */
+  photos?: boolean;
   data: PetDb;
 }
 
@@ -37,12 +40,14 @@ export function emptyDb(): PetDb {
   return { pets: [], visits: [], labs: [], vaccines: [], weights: [], logs: [], schedules: [], feeders: [] };
 }
 
-export function buildBackup(db: PetDb, now: Date = new Date()): BackupFile {
+export function buildBackup(db: PetDb, now: Date = new Date(), opts: { photos?: boolean } = {}): BackupFile {
   const data = emptyDb();
   for (const c of BACKUP_COLLECTIONS) (data[c] as unknown[]) = [...(db[c] as unknown[])];
   // 알림 번호는 이 폰에서만 의미가 있음
   data.schedules = db.schedules.map(({ notificationId: _n, ...rest }) => rest);
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: now.toISOString(), data };
+  const file: BackupFile = { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: now.toISOString(), data };
+  if (opts.photos === false) file.photos = false;
+  return file;
 }
 
 /** 파일 이름: daro-pet-backup-2026-12-15.json */
@@ -52,7 +57,7 @@ export function backupFileName(now: Date = new Date()): string {
 }
 
 export type ParseResult =
-  | { ok: true; db: PetDb; exportedAt: string; skipped: number }
+  | { ok: true; db: PetDb; exportedAt: string; skipped: number; withPhotos: boolean }
   | { ok: false; error: string };
 
 /** 백업 파일 읽기: 형식 검사 통과한 항목만, 같은 id 중복은 첫 항목만 */
@@ -88,7 +93,7 @@ export function parseBackup(text: string): ParseResult {
       (db[c] as unknown[]).push(clean);
     }
   }
-  return { ok: true, db, exportedAt: typeof o.exportedAt === 'string' ? o.exportedAt : '', skipped };
+  return { ok: true, db, exportedAt: typeof o.exportedAt === 'string' ? o.exportedAt : '', skipped, withPhotos: o.photos !== false };
 }
 
 export interface RestorePlan {
@@ -113,16 +118,31 @@ export function planRestore(current: PetDb, incoming: PetDb): RestorePlan {
   return { added, replaced, petNames: incoming.pets.map((p) => p.name) };
 }
 
+type WithPhotos = { id: string; photo?: unknown; photos?: unknown };
+
 /**
  * 복원 결과 계산 (기존 기록은 지우지 않음)
  * - 백업에 없는 반려동물의 기록이 백업에 있으면 그대로 받음 (형식 검사는 이미 통과)
+ * - keepPhotos: '기록만' 백업을 복원할 때 → 같은 기록의 지금 사진은 그대로 둠
  */
-export function mergeRestore(current: PetDb, incoming: PetDb): PetDb {
+export function mergeRestore(current: PetDb, incoming: PetDb, opts: { keepPhotos?: boolean } = {}): PetDb {
   const out = emptyDb();
   for (const c of BACKUP_COLLECTIONS) {
-    const inc = incoming[c] as { id: string }[];
+    const cur = current[c] as WithPhotos[];
+    let inc = incoming[c] as WithPhotos[];
+    if (opts.keepPhotos) {
+      const byId = new Map(cur.map((x) => [x.id, x]));
+      inc = inc.map((x) => {
+        const old = byId.get(x.id);
+        if (!old) return x;
+        const next: WithPhotos = { ...x };
+        if (old.photo !== undefined) next.photo = old.photo;
+        if (old.photos !== undefined) next.photos = old.photos;
+        return next;
+      });
+    }
     const ids = new Set(inc.map((x) => x.id));
-    (out[c] as unknown[]) = [...inc, ...(current[c] as { id: string }[]).filter((x) => !ids.has(x.id))];
+    (out[c] as unknown[]) = [...inc, ...cur.filter((x) => !ids.has(x.id))];
   }
   return out;
 }

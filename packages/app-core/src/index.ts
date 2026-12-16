@@ -43,7 +43,7 @@ export {
 // web (껍데기 앱 + 웹): 웹 시작 준비, 웹↔앱 연결, 껍데기 화면
 export { bootWeb } from './web/boot.ts';
 export { webInfo, webUrl, isHostedWeb, readWebInfo, type WebInfo, type WebChannel } from './web/runtime.ts';
-export { hasNativeBridge, shellInfo, callNative, shellSupports } from './web/bridge.ts';
+export { hasNativeBridge, shellInfo, callNative, shellSupports, fitsFileSave, sendInParts } from './web/bridge.ts';
 export { useShellBackButton, canExitDirectly, type BackDecision } from './web/useBackButton.ts';
 export { WebShell } from './shell/WebShell.tsx';
 

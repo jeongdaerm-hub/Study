@@ -31,6 +31,7 @@
     "react-native-webview": "14.0.1"
   },
   "dependencies": {
-    "@daro/sync-core": "*"
+    "@daro/sync-core": "*",
+    "expo-sharing": "~58.0.22"
   }
 }
