@@ -27,6 +27,7 @@ import { buildSample } from '../data/sample.ts';
 import { BACKUP_COLLECTIONS, mergeRestore } from '../logic/backup.ts';
 import { mapPhotos } from '../logic/photoRefs.ts';
 import { movePhotosOut } from '../logic/storageMigration.ts';
+import { MERGE_COLLECTIONS, planMerge } from '../logic/mergePets.ts';
 
 /** 컬렉션별 저장 키 + 형식 검사기 */
 const COLLECTIONS: { [K in Collection]: (x: unknown) => x is PetDb[K][number] } = {
@@ -89,6 +90,8 @@ interface AppData {
   upsert: <C extends Collection>(c: C, item: Item<C>) => Promise<void>;
   remove: <C extends Collection>(c: C, id: string) => Promise<void>;
   removePet: (id: string) => Promise<void>;
+  /** 반려동물 합치기: fromId 의 기록을 toId 로 옮기고(똑같은 기록은 버림) fromId 는 지움. 가족에게도 그대로 보냄 */
+  mergePets: (fromId: string, toId: string) => Promise<{ moved: number; dropped: number }>;
   saveSchedule: (s: Schedule) => Promise<void>;
   toggleScheduleDone: (id: string) => Promise<void>;
   saveVaccine: (v: Vaccination) => Promise<void>;
@@ -245,6 +248,33 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const pets = ref.current.pets.filter((p) => p.id !== petId);
       await persist('pets', pets);
       if (currentPetId === petId) setCurrentPetId(pets[0]?.id ?? '');
+    },
+    [persist, currentPetId, setCurrentPetId],
+  );
+
+  const mergePets = useCallback(
+    async (fromId: string, toId: string) => {
+      planMerge(ref.current, fromId, toId); // 반려동물이 없으면 여기서 멈춤 (아무것도 안 바꿈)
+      let moved = 0;
+      let dropped = 0;
+      // 목록마다 그 순간의 최신 기록으로 다시 계산 (그사이 자동 급식 기록 등이 생겨도 잃지 않음)
+      for (const c of MERGE_COLLECTIONS) {
+        const plan = planMerge(ref.current, fromId, toId);
+        const next = plan.lists[c] as { id: string; petId: string }[] | undefined;
+        if (!next) continue;
+        const prev = ref.current[c] as { id: string; petId: string }[];
+        const kept = new Set(next.map((x) => x.id));
+        const gone = prev.filter((x) => x.petId === fromId && !kept.has(x.id));
+        moved += prev.filter((x) => x.petId === fromId).length - gone.length;
+        dropped += gone.length;
+        if (c === 'schedules') for (const s of gone as unknown as Schedule[]) await cancelReminder(s.notificationId);
+        await deletePhotos(gone.flatMap(photosOf));
+        await persist(c, next as never);
+      }
+      await deletePhotos(photosOf(ref.current.pets.find((p) => p.id === fromId) ?? {}));
+      await persist('pets', ref.current.pets.filter((p) => p.id !== fromId));
+      if (currentPetId === fromId) setCurrentPetId(toId);
+      return { moved, dropped };
     },
     [persist, currentPetId, setCurrentPetId],
   );
@@ -553,6 +583,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       upsert,
       remove,
       removePet,
+      mergePets,
       saveSchedule,
       toggleScheduleDone,
       saveVaccine,
@@ -562,7 +593,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       importScan,
       syncSource,
     }),
-    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, saveSchedule, toggleScheduleDone, saveVaccine, saveFeeder, loadSample, restoreBackup, importScan, syncSource],
+    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, mergePets, saveSchedule, toggleScheduleDone, saveVaccine, saveFeeder, loadSample, restoreBackup, importScan, syncSource],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

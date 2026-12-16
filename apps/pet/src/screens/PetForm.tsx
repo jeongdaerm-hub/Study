@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Chip, ChipRow, Label, newId, SelectChips, useDialog } from '@daro/app-core';
 import type { Pet, Sex, Species } from '../types.ts';
 import { SEX_LABEL, SPECIES_EMOJI, SPECIES_LABEL } from '../labels.ts';
@@ -9,10 +9,12 @@ import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { OptionalDate } from '../components/OptionalDate.tsx';
 import { PhotoField } from '../components/PhotoField.tsx';
 import { cleanText, LIMITS, validateRequired } from '../logic/validate.ts';
+import { countRecords } from '../logic/mergePets.ts';
+import { color } from '../theme.ts';
 
 export function PetForm({ initial, onClose }: { initial?: Pet; onClose: () => void }) {
   const [photosLoading, setPhotosLoading] = useState(false);
-  const { upsert, removePet, setCurrentPetId } = useAppData();
+  const { db, upsert, removePet, mergePets, setCurrentPetId } = useAppData();
   const { confirm, notify } = useDialog();
   const [name, setName] = useState(initial?.name ?? '');
   const [species, setSpecies] = useState<Species>(initial?.species ?? 'dog');
@@ -55,6 +57,27 @@ export function PetForm({ initial, onClose }: { initial?: Pet; onClose: () => vo
     onClose();
   };
 
+  /** 같은 아이가 둘로 생겼을 때: 이 반려동물의 기록을 다른 반려동물로 옮기고 이 반려동물은 지움 */
+  const others = initial ? db.pets.filter((p) => p.id !== initial.id) : [];
+  const describe = (p: Pet) =>
+    [p.breed, p.neutered ? '중성화 완료' : '중성화 안 함', `기록 ${countRecords(db, p.id)}개`].filter(Boolean).join(' · ');
+  const merge = async (target: Pet) => {
+    if (!initial) return;
+    const ok = await confirm({
+      title: `${target.name}(으)로 합칠까요?`,
+      message:
+        `이 ${initial.name}(${describe(initial)})의 기록을 ${target.name}(${describe(target)})(으)로 옮기고, 이 ${initial.name}은(는) 지워요.\n\n` +
+        `· ${target.name}의 이름·생일·중성화 정보는 그대로예요.\n· 내용이 똑같은 기록은 하나만 남기고, 겹치는 자동 급식기와 그 급식 기록도 하나만 남겨요.\n` +
+        '· 가족 모두의 폰에 똑같이 반영되고 되돌릴 수 없어요. 먼저 설정에서 백업을 받아 두면 안전해요.',
+      confirmText: '합치기',
+      destructive: true,
+    });
+    if (!ok) return;
+    const r = await mergePets(initial.id, target.id);
+    await notify('합쳤어요', `기록 ${r.moved}개를 ${target.name}(으)로 옮겼어요.${r.dropped ? ` 겹치는 기록 ${r.dropped}개는 지웠어요.` : ''}`);
+    onClose();
+  };
+
   return (
     <FormModal photosLoading={photosLoading} title={initial ? '반려동물 정보' : '반려동물 등록'} onClose={onClose} onSave={guard(save)} onDelete={initial ? guard(del) : undefined} saving={saving}>
       <PhotoField label="프로필 사진" photos={photos} onChange={(p) => setPhotos(p.slice(-1))} max={1} onLoadingChange={setPhotosLoading} />
@@ -75,6 +98,19 @@ export function PetForm({ initial, onClose }: { initial?: Pet; onClose: () => vo
       </View>
       <Label>생일</Label>
       <OptionalDate value={birthDate} onChange={setBirthDate} maximumDate={new Date()} />
+      {others.length > 0 && (
+        <>
+          <Label>다른 반려동물과 합치기</Label>
+          <Text style={{ color: color.sub, fontSize: 13, marginBottom: 8 }}>
+            같은 아이가 둘로 생겼을 때 써요. 이 {initial?.name}({initial && describe(initial)})의 기록을 고른 반려동물로 옮겨요.
+          </Text>
+          <ChipRow>
+            {others.map((p) => (
+              <Chip key={p.id} label={`➡️ ${p.name} (${describe(p)})`} selected={false} onPress={guard(() => merge(p))} />
+            ))}
+          </ChipRow>
+        </>
+      )}
     </FormModal>
   );
 }
