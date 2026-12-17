@@ -1,5 +1,5 @@
 {
- "current": "r15",
+ "current": "r16",
  "releases": [
   {
    "n": 1,
@@ -160,6 +160,16 @@
    "tests": [],
    "at": "2026-12-17T04:36:19Z",
    "archived": true
+  },
+  {
+   "n": 16,
+   "build": "beace8f-202612170456",
+   "commit": "beace8f592badf6622b44962bc9819ca3ac7a164",
+   "tree": "2f2b144e976d100c2e658e0b6d92eaaa385d9f6b",
+   "notes": "Merge pull request #38 from jeongdaerm-hub/claude/pet-p1-unusual",
+   "tests": [],
+   "at": "2026-12-17T05:03:43Z",
+   "archived": true
   }
  ],
  "events": [
@@ -237,6 +247,11 @@
    "type": "release",
    "to": "r15",
    "at": "2026-12-17T04:36:19Z"
+  },
+  {
+   "type": "release",
+   "to": "r16",
+   "at": "2026-12-17T05:03:43Z"
   }
  ]
 }
