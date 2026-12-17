@@ -14,9 +14,12 @@ import { PetForm } from './PetForm.tsx';
 import { LogEditor } from './LogEditor.tsx';
 import { VetBriefScreen } from './VetBrief.tsx';
 import { EmergencyCardScreen } from './EmergencyCard.tsx';
+import { HandoverScreen } from './Handover.tsx';
+import { handoverOf, homeLine } from '../logic/handover.ts';
 import { color } from '../theme.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
 import { useDoseActions } from '../components/useDoseActions.ts';
+import { Check } from '../components/Check.tsx';
 import { doseText } from '../logic/doses.ts';
 
 const QUICK: LogKind[] = ['meal', 'water', 'poop', 'vomit'];
@@ -27,7 +30,7 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
   const pet = useCurrentPet();
   const [petForm, setPetForm] = useState<'new' | 'edit' | null>(null);
   const [quick, setQuick] = useState<LogKind | null>(null);
-  const [sheet, setSheet] = useState<'brief' | 'emergency' | null>(null);
+  const [sheet, setSheet] = useState<'brief' | 'emergency' | 'handover' | null>(null);
   const quickDelete = useQuickDelete();
   const now = new Date();
   const today = toDateKey(now);
@@ -68,6 +71,8 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
   }
 
   const { items, level, tasks, sum, weight } = data;
+  const handover = handoverOf(pet);
+  const care = handover ? homeLine(handover, db.logs, pet.id, today) : undefined;
   const water = recommendedWaterMl(weight.latest?.kg);
   const info = [SPECIES_LABEL[pet.species], pet.breed, ageText(pet.birthDate), SEX_LABEL[pet.sex] + (pet.neutered ? '(중성화)' : '')]
     .filter(Boolean)
@@ -107,6 +112,21 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
           <Text style={{ color: color.text, fontWeight: '700' }}>응급 카드</Text>
         </Pressable>
       </View>
+
+      {/* 돌봄 인수인계: 진행 중·예정이면 한 줄, 아니면 작은 버튼 */}
+      {care ? (
+        <Pressable onPress={() => setSheet('handover')} accessibilityRole="button" accessibilityLabel="돌봄 인수인계 보기">
+          <Card style={{ borderLeftWidth: 4, borderLeftColor: color.primary, paddingVertical: 12 }}>
+            <Text style={{ color: color.text, fontWeight: '700' }}>🧳 {care}</Text>
+            <Text style={s.hint}>눌러서 체크리스트 보기 ›</Text>
+          </Card>
+        </Pressable>
+      ) : (
+        <Pressable onPress={() => setSheet('handover')} style={[sheetStyle, { marginBottom: 12 }]} accessibilityRole="button" accessibilityLabel="돌봄 인수인계 만들기">
+          <Text style={{ fontSize: 20 }}>🧳</Text>
+          <Text style={{ color: color.text, fontWeight: '700' }}>돌봄 인수인계 (여행·맡길 때)</Text>
+        </Pressable>
+      )}
 
       {/* 상태 */}
       <SectionTitle title={`${pet.name} 상태`} />
@@ -181,6 +201,7 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
       {petForm && <PetForm initial={petForm === 'edit' ? pet : undefined} onClose={() => setPetForm(null)} />}
       {sheet === 'brief' && <VetBriefScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'emergency' && <EmergencyCardScreen pet={pet} onClose={() => setSheet(null)} />}
+      {sheet === 'handover' && <HandoverScreen pet={pet} onClose={() => setSheet(null)} />}
       {quick && <LogEditor petId={pet.id} kind={quick} date={today} onClose={() => setQuick(null)} />}
     </Screen>
   );
@@ -200,23 +221,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
-export function Check({ on }: { on: boolean }) {
-  return (
-    <View
-      style={{
-        width: 26,
-        height: 26,
-        borderRadius: 13,
-        borderWidth: 2,
-        borderColor: on ? color.primary : color.line,
-        backgroundColor: on ? color.primary : '#fff',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      {on && <Text style={{ color: '#fff', fontWeight: '800' }}>✓</Text>}
-    </View>
-  );
-}
+// 체크 동그라미는 공용으로 옮김 (다른 화면들이 여기서 가져다 쓰던 것도 그대로 동작)
+export { Check };
 
 export { EmptyState };
