@@ -1,1 +1,1 @@
-{"commit": "d765c5cc18e6db2149b9a7dca4be517ee5496c2b", "tree": "1ba85622069b89a967576c303879cdd8e216b783", "branch": "claude/pet-p2-timeline", "notes": "다로펫: 타임라인 사진 눌러서 크게 보기", "tests": []}
+{"commit": "a6787d4060462ef3d67b0674703cd86504fa1f9a", "tree": "2cd38f557ae4c85d2719d9ad61a4f1369529615b", "branch": "claude/pet-p2-timeline", "notes": "다로펫: 사진 크게 보기를 화면 안 겹침으로 (모달 위 모달 안 씀)", "tests": []}
