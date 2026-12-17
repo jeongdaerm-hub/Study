@@ -1,1 +1,1 @@
-{"commit": "3e355fab04fb9cab4131e44fdd4a5a06f937f1ae", "tree": "c96a0a28db59ad81c38e1ee0ec5db1fa73701acc", "branch": "claude/pet-p2-timeline", "notes": "다로펫: 타임라인 위 프로필 사진도 눌러서 크게 보기", "tests": []}
+{"commit": "36bab0f553e8e737268d426363ac90fe6730cf74", "tree": "dc353cb4f52aef1ef4178341a325de25f2ccd9bf", "branch": "claude/pet-p2-timeline", "notes": "다로펫: 입력·수정 화면에서 폰 [뒤로]는 화면만 닫기 (종료 확인 안 뜨게)", "tests": []}
