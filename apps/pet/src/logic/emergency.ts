@@ -9,6 +9,7 @@ import { SEX_LABEL, SPECIES_LABEL } from '../labels.ts';
 import { ageText } from './age.ts';
 import { sortByDate } from './weight.ts';
 import { latestVaccines } from './health.ts';
+import { recentlyGiven } from './doses.ts';
 
 /** 저장된 값이 글자가 아니면(손상·옛 버전) 빈칸으로 */
 export const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
@@ -72,7 +73,10 @@ export function buildEmergencyCard(db: PetDb, pet: Pet, now = new Date()): Emerg
     allergies: text(pet.allergies),
     conditions: text(pet.conditions),
     medicines: text(pet.medicines),
-    scheduledMeds: scheduledMedicines(db, pet.id, now),
+    // 일정에 등록된 투약 + 최근 7일 실제로 준 약 (적어 둔 '먹는 약'과 겹치면 뺌)
+    scheduledMeds: [...scheduledMedicines(db, pet.id, now), ...recentlyGiven(db.logs, pet.id, now)].filter(
+      (m, i, all) => all.findIndex((x) => x.toLowerCase() === m.toLowerCase()) === i && m.toLowerCase() !== text(pet.medicines).toLowerCase(),
+    ),
     vetName: text(pet.vetName),
     vetPhone: text(pet.vetPhone),
     lastVisit: last ? { date: last.date, hospital: text(last.hospital), reason: text(last.reason) } : undefined,

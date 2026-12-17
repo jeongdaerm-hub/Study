@@ -10,6 +10,7 @@ import { POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
 import { abnormalItems, labFlag } from './health.ts';
 import { sortByDate, weightTrend } from './weight.ts';
 import { petLine, scheduledMedicines, text } from './emergency.ts';
+import { doseSummary, recentlyGiven } from './doses.ts';
 
 export interface BriefEvent {
   date: string;
@@ -37,9 +38,14 @@ export interface VetBrief {
   allergies: string;
   conditions: string;
   medicines: string[];
+  /** 기간 안 투약 기록: 줬어요 / 건너뜀 */
+  doses: { given: number; skipped: number; list: BriefEvent[] };
   lab?: { date: string; title: string; out: string[] };
   visits: { date: string; hospital: string; reason: string; diagnosis: string }[];
 }
+
+/** 빈칸 빼고, 대소문자·앞뒤 공백 무시하고 중복 없이 */
+const uniq = (xs: string[]) => xs.filter((x, i) => x && xs.findIndex((y) => y.trim().toLowerCase() === x.trim().toLowerCase()) === i);
 
 const byTime = (a: BriefEvent, b: BriefEvent) => (a.date + a.time < b.date + b.time ? 1 : -1);
 
@@ -122,7 +128,15 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
     notes: notes.sort(byTime).slice(0, 10),
     allergies: text(pet.allergies),
     conditions: text(pet.conditions),
-    medicines: [text(pet.medicines), ...scheduledMedicines(db, pet.id, now)].filter(Boolean),
+    medicines: uniq([text(pet.medicines), ...scheduledMedicines(db, pet.id, now), ...recentlyGiven(db.logs, pet.id, now, days)]),
+    doses: (() => {
+      const d = doseSummary(db.logs, pet.id, from, to);
+      return {
+        given: d.given,
+        skipped: d.skipped,
+        list: d.list.map((l) => ({ date: l.date, time: l.time, what: `${text(l.medicine) || '약'} ${l.dose === 'skipped' ? '건너뜀' : '줬어요'}`, memo: text(l.memo) })),
+      };
+    })(),
     lab: lab
       ? {
           date: lab.date,
@@ -167,6 +181,10 @@ export function vetBriefText(b: VetBrief): string {
   L.push(`알러지: ${b.allergies || '적어 둔 내용 없음'}`);
   if (b.conditions) L.push(`지병·주의: ${b.conditions}`);
   L.push(`먹는 약: ${b.medicines.join(', ') || '적어 둔 내용 없음'}`);
+  if (b.doses.given || b.doses.skipped) {
+    L.push(`투약 기록: 줬어요 ${b.doses.given}회, 건너뜀 ${b.doses.skipped}회`);
+    b.doses.list.slice(0, 10).forEach((e) => L.push(`  · ${ev(e)}`));
+  }
   if (b.lab) L.push(`최근 검사(${b.lab.date}${b.lab.title ? ` ${b.lab.title}` : ''}): ${b.lab.out.length ? `범위 밖 ${b.lab.out.join(', ')}` : '범위 밖 수치 없음'}`);
   b.visits.forEach((v) => L.push(`진료 ${v.date} ${v.hospital}: ${[v.reason, v.diagnosis].filter(Boolean).join(' / ')}`));
   return L.join('\n');

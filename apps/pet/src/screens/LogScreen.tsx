@@ -3,7 +3,7 @@ import { Image, Pressable, Text, View } from 'react-native';
 import { addDays, Fab, toDateKey } from '@daro/app-core';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
 import { daySummary, poopSignal, vomitSignal } from '../logic/logs.ts';
-import { LOG_EMOJI, LOG_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
 import type { DailyLog } from '../types.ts';
 import { Card, EmptyState, LevelBadge, Screen, s } from '../components/common.tsx';
 import { PetSwitcher } from '../components/PetSwitcher.tsx';
@@ -23,6 +23,7 @@ function detail(l: DailyLog): string {
   if (l.kind === 'water') return l.amount ? `${l.amount}ml` : '';
   if (l.kind === 'poop' && l.poop) return POOP_LABEL[l.poop];
   if (l.kind === 'vomit' && l.vomit) return VOMIT_LABEL[l.vomit];
+  if (l.kind === 'medicine') return [l.medicine, l.dose ? DOSE_LABEL[l.dose] : ''].filter(Boolean).join(' · ');
   return '';
 }
 const isAbnormal = (l: DailyLog) => (l.kind === 'poop' && l.poop !== 'normal') || l.kind === 'vomit';

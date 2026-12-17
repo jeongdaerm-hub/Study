@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Label, newId, SelectChips, useDialog, DateTimeField } from '@daro/app-core';
-import type { DailyLog, LogKind, PoopStatus, VomitType } from '../types.ts';
-import { LOG_EMOJI, LOG_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import type { DailyLog, DoseStatus, LogKind, PoopStatus, VomitType } from '../types.ts';
+import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
 import { useAppData } from '../state/AppData.tsx';
 import { Field, FormModal } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
@@ -48,6 +48,8 @@ export function LogEditor({
   const [food, setFood] = useState(initial?.food ?? '');
   const [poop, setPoop] = useState<PoopStatus>(initial?.poop ?? 'normal');
   const [vomit, setVomit] = useState<VomitType>(initial?.vomit ?? 'food');
+  const [medicine, setMedicine] = useState(initial?.medicine ?? '');
+  const [dose, setDose] = useState<DoseStatus>(initial?.dose ?? 'given');
   const [memo, setMemo] = useState(initial?.memo ?? '');
   const [photos, setPhotos] = useState<string[]>(initial?.photos ?? []);
 
@@ -59,6 +61,7 @@ export function LogEditor({
       if (err) return notify('입력 확인', err);
     }
     if (kind === 'note' && !memo.trim() && !photos.length) return notify('입력 확인', '메모나 사진을 입력해 주세요.');
+    if (kind === 'medicine' && !medicine.trim()) return notify('입력 확인', '약 이름을 입력해 주세요.');
     await upsert('logs', {
       id: initial?.id ?? newId(),
       petId,
@@ -69,6 +72,11 @@ export function LogEditor({
       food: kind === 'meal' ? cleanText(food, LIMITS.short) : undefined,
       poop: kind === 'poop' ? poop : undefined,
       vomit: kind === 'vomit' ? vomit : undefined,
+      medicine: kind === 'medicine' ? cleanText(medicine, LIMITS.short) : undefined,
+      dose: kind === 'medicine' ? dose : undefined,
+      // 일정에서 남긴 투약 기록은 어느 일정·회차인지 그대로 둠
+      scheduleId: kind === 'medicine' ? initial?.scheduleId : undefined,
+      dueAt: kind === 'medicine' ? initial?.dueAt : undefined,
       memo: cleanText(memo),
       photos,
     });
@@ -112,6 +120,13 @@ export function LogEditor({
         <>
           <Label>구토 종류</Label>
           <SelectChips value={vomit} onChange={setVomit} options={(Object.keys(VOMIT_LABEL) as VomitType[]).map((k) => ({ value: k, label: VOMIT_LABEL[k] }))} />
+        </>
+      )}
+      {kind === 'medicine' && (
+        <>
+          <Field label="약 이름 *" value={medicine} onChangeText={setMedicine} placeholder="예) 심장사상충 예방약" maxLength={LIMITS.short} />
+          <Label>줬는지</Label>
+          <SelectChips value={dose} onChange={setDose} options={(Object.keys(DOSE_LABEL) as DoseStatus[]).map((k) => ({ value: k, label: DOSE_LABEL[k] }))} />
         </>
       )}
       <Field label={kind === 'note' ? '메모 (일기)' : '메모 (선택)'} value={memo} onChangeText={setMemo} multiline maxLength={LIMITS.text} placeholder="특이사항을 적어 주세요" />

@@ -46,7 +46,7 @@ export function EmergencyCardScreen({ pet, onClose }: { pet: Pet; onClose: () =>
         <Big label="체중" value={card.weight ? `${card.weight.kg}kg` : '기록 없음'} sub={card.weight ? `${card.weight.date} 기록` : undefined} />
         <Big label="알러지" value={card.allergies || '적어 둔 내용 없음'} warn={!!card.allergies} empty={!card.allergies} />
         <Big label="지병·주의할 점" value={card.conditions || '적어 둔 내용 없음'} warn={!!card.conditions} empty={!card.conditions} />
-        <Big label="먹는 약" value={meds.join(', ') || '적어 둔 내용 없음'} empty={!meds.length} sub={card.scheduledMeds.length ? '일정에 등록된 투약도 함께 보여요' : undefined} />
+        <Big label="먹는 약" value={meds.join(', ') || '적어 둔 내용 없음'} empty={!meds.length} sub={card.scheduledMeds.length ? '투약 일정과 최근 7일 준 약도 함께 보여요' : undefined} />
         <Big
           label="주치 병원"
           value={[card.vetName || card.recentHospital, card.vetPhone].filter(Boolean).join('  ') || '적어 둔 내용 없음'}

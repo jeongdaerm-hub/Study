@@ -16,11 +16,14 @@ import { VetBriefScreen } from './VetBrief.tsx';
 import { EmergencyCardScreen } from './EmergencyCard.tsx';
 import { color } from '../theme.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
+import { useDoseActions } from '../components/useDoseActions.ts';
+import { doseText } from '../logic/doses.ts';
 
 const QUICK: LogKind[] = ['meal', 'water', 'poop', 'vomit'];
 
 export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight' | 'health') => void }) {
-  const { db, toggleScheduleDone, loadSample } = useAppData();
+  const { db, loadSample } = useAppData();
+  const dose = useDoseActions();
   const pet = useCurrentPet();
   const [petForm, setPetForm] = useState<'new' | 'edit' | null>(null);
   const [quick, setQuick] = useState<LogKind | null>(null);
@@ -130,11 +133,13 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
         ) : (
           tasks.map((t) => {
             const missed = !t.done && toDateKey(new Date(t.dateTime)) < today;
+            const last = dose.last(t);
+            const medicineTodo = t.type === 'medicine' && !t.done;
             return (
               <Pressable
                 key={t.id}
                 style={[s.rowItem, noSelect]}
-                onPress={() => toggleScheduleDone(t.id)}
+                onPress={() => void dose.toggle(t)}
                 {...longPressDelete(() => void quickDelete('schedules', t.id, '일정', `'${t.title}' 일정과 알림을 삭제할까요?`))}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: t.done }}
@@ -149,7 +154,13 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
                     {missed ? '놓친 일정 · ' : ''}
                     {formatDateTime(t.dateTime)}
                   </Text>
+                  {last && <Text style={s.sub}>💊 마지막 기록: {doseText(last)}</Text>}
                 </View>
+                {medicineTodo && (
+                  <Pressable onPress={() => void dose.skip(t)} hitSlop={8} style={skipStyle} accessibilityRole="button" accessibilityLabel={`${t.title} 건너뜀`}>
+                    <Text style={{ color: color.sub, fontSize: 13, fontWeight: '600' }}>건너뜀</Text>
+                  </Pressable>
+                )}
               </Pressable>
             );
           })
@@ -176,6 +187,7 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
 }
 
 const sheetStyle = { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 12 };
+const skipStyle = { borderWidth: 1, borderColor: color.line, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 };
 const quickStyle = { flex: 1, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 14, alignItems: 'center' as const };
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {

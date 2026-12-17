@@ -87,7 +87,9 @@ export interface WeightEntry {
 }
 
 /* ───────── 생활일지 ───────── */
-export type LogKind = 'meal' | 'water' | 'poop' | 'vomit' | 'note';
+export type LogKind = 'meal' | 'water' | 'poop' | 'vomit' | 'note' | 'medicine';
+/** 투약: 줬어요 / 건너뜀 */
+export type DoseStatus = 'given' | 'skipped';
 export type PoopStatus = 'normal' | 'hard' | 'soft' | 'diarrhea' | 'blood' | 'none';
 export type VomitType = 'food' | 'foam' | 'hairball' | 'blood' | 'other';
 
@@ -108,6 +110,14 @@ export interface DailyLog {
   photos: string[];
   /** 자동 급식기가 만든 식사 기록이면 급식기 ID */
   feederId?: string;
+  /** medicine: 약 이름 */
+  medicine?: string;
+  /** medicine: 줬어요 / 건너뜀 */
+  dose?: DoseStatus;
+  /** medicine: 일정에서 기록했으면 그 일정 ID */
+  scheduleId?: string;
+  /** medicine: 일정의 예정 시각 (ISO). 같은 회차를 두 번 기록하지 않게 */
+  dueAt?: string;
 }
 
 /* ───────── 자동 급식기 ───────── */
