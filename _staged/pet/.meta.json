@@ -1,1 +1,1 @@
-{"commit": "969252e1b0c5f5e987aa5b65a67665e83c2b47fb", "tree": "d1c84c140f0831e972239ff080f39d3044181d04", "branch": "claude/pet-p2-timeline", "notes": "다로펫: 폰 [뒤로]는 열린 화면을 다 닫고 홈으로, 홈에서만 종료 확인", "tests": []}
+{"commit": "6919dadeea7f13259c2f446794797d8359e8ca43", "tree": "d1c84c140f0831e972239ff080f39d3044181d04", "branch": "main", "notes": "Merge pull request #41 from jeongdaerm-hub/claude/pet-p2-timeline", "tests": []}
