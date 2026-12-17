@@ -27,6 +27,34 @@ export interface Pet {
   vetName?: string;
   /** 주치 병원 전화 */
   vetPhone?: string;
+  /** 돌봄 인수인계 (여행·출장 때 맡기는 동안). 없으면 안 씀 */
+  handover?: CareHandover;
+}
+
+/* ───────── 돌봄 인수인계 ───────── */
+/** 맡은 사람이 매일 할 일 한 줄 */
+export interface HandoverItem {
+  id: string;
+  label: string;
+  /** HH:mm (선택) */
+  time?: string;
+}
+
+/** 돌봄 인수인계: 기간 · 맡은 사람 · 매일 할 일 · 부탁할 점 (반려동물 정보에 함께 저장 → 가족 공유로 같이 보임) */
+export interface CareHandover {
+  id: string;
+  /** YYYY-MM-DD (포함) */
+  from: string;
+  /** YYYY-MM-DD (포함) */
+  to: string;
+  /** 맡아 주는 사람 (예: 엄마) */
+  caregiver: string;
+  /** 부탁할 점 */
+  notes: string;
+  items: HandoverItem[];
+  createdAt: number;
+  /** [끝내기]를 누른 시각. 있으면 끝난 인수인계 (다음에 다시 쓰기용으로 남김) */
+  endedAt?: number;
 }
 
 /* ───────── 건강수첩 ───────── */
@@ -118,6 +146,8 @@ export interface DailyLog {
   scheduleId?: string;
   /** medicine: 일정의 예정 시각 (ISO). 같은 회차를 두 번 기록하지 않게 */
   dueAt?: string;
+  /** note: 돌봄 인수인계 체크로 만든 기록이면 '인수인계ID:할일ID' */
+  careItem?: string;
 }
 
 /* ───────── 자동 급식기 ───────── */
