@@ -1,1 +1,0 @@
-{"commit": "582b363c71ebdba5519c2ea4e247811eb02a0c73", "tree": "ed5d73326650500e826b0f47ac3c4d6638afaae2", "branch": "claude/pet-p1-vet-emergency", "notes": "feat(pet): 병원 갈 때 요약(F2) + 응급 카드(F6)", "tests": []}

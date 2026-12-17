@@ -1,5 +1,5 @@
 {
- "current": "r12",
+ "current": "r13",
  "releases": [
   {
    "n": 1,
@@ -130,6 +130,16 @@
    "tests": [],
    "at": "2026-12-17T00:11:13Z",
    "archived": true
+  },
+  {
+   "n": 13,
+   "build": "582b363-202612170237",
+   "commit": "582b363c71ebdba5519c2ea4e247811eb02a0c73",
+   "tree": "ed5d73326650500e826b0f47ac3c4d6638afaae2",
+   "notes": "feat(pet): 병원 갈 때 요약(F2) + 응급 카드(F6)",
+   "tests": [],
+   "at": "2026-12-17T02:42:31Z",
+   "archived": true
   }
  ],
  "events": [
@@ -192,6 +202,11 @@
    "type": "release",
    "to": "r12",
    "at": "2026-12-17T00:11:13Z"
+  },
+  {
+   "type": "release",
+   "to": "r13",
+   "at": "2026-12-17T02:42:31Z"
   }
  ]
 }
