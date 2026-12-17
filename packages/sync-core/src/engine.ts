@@ -104,7 +104,8 @@ export interface RemoteChange {
  * 받은 행 정리: 아직 보내지 않은 내 변경이 있는 항목은 건너뜀(보낼 때 버전 검사로 판단),
  * 이미 아는 버전 이하도 건너뜀
  */
-export function planPull(state: SyncState, rows: readonly ServerRow[]): { changes: RemoteChange[]; state: SyncState } {
+/** force: 이미 받은 버전이라도 다시 반영 (가족 기록 다시 받기) */
+export function planPull(state: SyncState, rows: readonly ServerRow[], force = false): { changes: RemoteChange[]; state: SyncState } {
   const pending = new Set(state.outbox.map((o) => keyOf(o.collection, o.id)));
   const revs = { ...state.revs };
   let cursor = state.cursor;
@@ -113,7 +114,7 @@ export function planPull(state: SyncState, rows: readonly ServerRow[]): { change
     cursor = Math.max(cursor, r.seq);
     const k = keyOf(r.collection, r.id);
     if (pending.has(k)) continue;
-    if ((revs[k] ?? 0) >= r.rev) continue;
+    if (!force && (revs[k] ?? 0) >= r.rev) continue;
     revs[k] = r.rev;
     changes.push({ collection: r.collection, id: r.id, data: r.deleted ? null : (r.data ?? {}) });
   }

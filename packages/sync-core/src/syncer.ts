@@ -47,6 +47,8 @@ export interface SyncerOptions {
   applyRemote: (changes: RemoteChange[]) => Promise<void>;
   /** 처음 가족에 들어갈 때 이 폰의 기록 전체 */
   snapshot: () => OutboxOp[];
+  /** 앱이 저장된 기록을 다 읽을 때까지 기다림. 그 전에 받은 기록을 반영하면 최초 로드가 덮어써서 사라짐 */
+  whenReady?: () => Promise<void>;
   onStatus?: (s: SyncStatus) => void;
 }
 
@@ -60,6 +62,8 @@ export class Syncer {
   private session: Session | null = null;
   private running: Promise<void> | null = null;
   private again = false;
+  /** 다음 동기화에서 가족 기록을 처음부터 다시 받기 */
+  private refetch = false;
   status: SyncStatus;
 
   constructor(opts: SyncerOptions) {
@@ -72,6 +76,9 @@ export class Syncer {
   }
   private get kSession() {
     return `${this.opts.namespace}:sync-session:v1`;
+  }
+  private kRefetch(tag: string) {
+    return `${this.opts.namespace}:sync-refetch:${tag}`;
   }
 
   private emit(patch: Partial<SyncStatus>) {
@@ -162,6 +169,8 @@ export class Syncer {
   // ── 가족 ──
   async refreshFamily(): Promise<FamilyInfo | null> {
     const family = await fetchFamily(this.cfg(), await this.token());
+    // 처음 들어간 가족이면 이 폰의 기록 전체(snapshot)를 보냄 → 앱이 기록을 다 읽은 뒤여야 함
+    if (family && this.state.familyId !== family.id) await this.opts.whenReady?.();
     if (family && this.state.familyId !== family.id) {
       // 처음 들어간 가족: 이 폰의 기록을 가족에 합치고 처음부터 받기
       this.state = { familyId: family.id, cursor: 0, revs: {}, outbox: enqueue([], this.opts.snapshot()) };
@@ -237,8 +246,32 @@ export class Syncer {
     return this.running;
   }
 
+  /**
+   * 가족 기록을 처음부터 다시 받기 (폰에서 빠진 기록 채우기)
+   *  - 보낼 기록을 먼저 다 보낸 뒤에만 받음. 이 폰에서 삭제를 보내지 않음
+   *  - 서버 값으로 폰의 같은 기록을 맞춤 (사진처럼 폰에만 있는 값은 앱이 유지)
+   *  - true = 끝까지 받음, false = 가족이 없거나 보낼 기록이 남았거나 오류 (다음 동기화에서 다시 시도)
+   */
+  async refetchAll(): Promise<boolean> {
+    if (!this.state.familyId) return false;
+    this.refetch = true;
+    await this.sync();
+    return !this.refetch;
+  }
+
+  /** 업데이트 뒤 한 번만 자동으로 다시 받기 (tag 별로 한 번). 가족이 없으면 할 일이 없어서 끝난 것으로 표시 */
+  async refetchOnce(tag: string): Promise<boolean> {
+    const key = this.kRefetch(tag);
+    if ((await this.opts.kv.get(key).catch(() => null)) === 'done') return false;
+    if (this.state.familyId && !(await this.refetchAll())) return false;
+    await this.opts.kv.set(key, 'done').catch(() => undefined);
+    return true;
+  }
+
   private async syncOnce() {
     if (!this.opts.config || !this.session || !this.state.familyId) return;
+    await this.opts.whenReady?.();
+    if (!this.state.familyId) return;
     this.emit({ syncing: true, error: null });
     try {
       const cfg = this.cfg();
@@ -274,18 +307,24 @@ export class Syncer {
         await this.saveState();
         this.emit({});
       }
-      // ② 받기
+      // ② 받기 (다시 받기 요청이 있고 보낼 기록이 없으면 처음부터, 이미 받은 버전도 다시 반영)
+      const force = this.refetch && this.state.outbox.length === 0;
+      if (force) {
+        this.state = { ...this.state, cursor: 0 };
+        await this.saveState();
+      }
       for (;;) {
         const familyId = this.state.familyId;
         if (!familyId) break; // 동기화 중에 가족을 나간 경우
         const rows = await fetchItems(cfg, await this.token(), familyId, pullFrom(this.state.cursor));
-        const { changes, state } = planPull(this.state, rows);
+        const { changes, state } = planPull(this.state, rows, force);
         if (changes.length) await this.opts.applyRemote(changes);
         const advanced = state.cursor > this.state.cursor;
         this.state = state;
         await this.saveState();
         if (rows.length < PAGE || !advanced) break;
       }
+      if (force) this.refetch = false;
       this.emit({ syncing: false, lastSyncedAt: Date.now(), conflicts: this.status.conflicts + conflicts });
     } catch (e) {
       const err = e instanceof SyncError ? e : new SyncError('server', friendly('server'));

@@ -27,6 +27,7 @@ import { buildSample } from '../data/sample.ts';
 import { BACKUP_COLLECTIONS, mergeRestore } from '../logic/backup.ts';
 import { mapPhotos } from '../logic/photoRefs.ts';
 import { movePhotosOut } from '../logic/storageMigration.ts';
+import { MERGE_COLLECTIONS, planMerge } from '../logic/mergePets.ts';
 
 /** 컬렉션별 저장 키 + 형식 검사기 */
 const COLLECTIONS: { [K in Collection]: (x: unknown) => x is PetDb[K][number] } = {
@@ -65,6 +66,15 @@ export interface SyncSource {
   applyRemote: (changes: RemoteChange[]) => Promise<void>;
   /** 이 폰에서 기록이 바뀔 때마다 알림 */
   subscribe: (listener: (ops: OutboxOp[]) => void) => () => void;
+  /** 저장된 기록을 다 읽으면 끝남 (동기화는 이 뒤에 시작해야 받은 기록이 덮이지 않음) */
+  whenReady: () => Promise<void>;
+}
+
+/** 한 번만 열리는 문: 최초 로드가 끝나면 open() */
+function createGate() {
+  let open!: () => void;
+  const promise = new Promise<void>((r) => (open = r));
+  return { promise, open };
 }
 
 const EMPTY: PetDb = { pets: [], visits: [], labs: [], vaccines: [], weights: [], logs: [], schedules: [], feeders: [] };
@@ -80,6 +90,8 @@ interface AppData {
   upsert: <C extends Collection>(c: C, item: Item<C>) => Promise<void>;
   remove: <C extends Collection>(c: C, id: string) => Promise<void>;
   removePet: (id: string) => Promise<void>;
+  /** 반려동물 합치기: fromId 의 기록을 toId 로 옮기고(똑같은 기록은 버림) fromId 는 지움. 가족에게도 그대로 보냄 */
+  mergePets: (fromId: string, toId: string) => Promise<{ moved: number; dropped: number }>;
   saveSchedule: (s: Schedule) => Promise<void>;
   toggleScheduleDone: (id: string) => Promise<void>;
   saveVaccine: (v: Vaccination) => Promise<void>;
@@ -134,6 +146,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   /** 같은 목록의 저장소 쓰기를 순서대로 → 늦게 끝난 옛 쓰기가 새 값을 덮지 않음 */
   const writes = useRef(createKeyedQueue()).current;
   const listeners = useRef(new Set<(ops: OutboxOp[]) => void>());
+  /** 최초 로드가 끝나면 열림 → 그 전에 온 가족 기록은 기다렸다가 반영 */
+  const loadGate = useRef(createGate()).current;
 
   /** 저장 (remote=true 면 다른 폰에서 받은 것 → 다시 보내지 않음) */
   const persist = useCallback(async <C extends Collection>(c: C, list: PetDb[C], remote = false): Promise<boolean> => {
@@ -180,6 +194,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const [saved] = await loadList<string>(CURRENT_KEY);
       setCurrent(loaded.pets.some((p) => p.id === saved) ? saved : (loaded.pets[0]?.id ?? null));
       setReady(true);
+      loadGate.open();
     })();
   }, []);
 
@@ -233,6 +248,33 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const pets = ref.current.pets.filter((p) => p.id !== petId);
       await persist('pets', pets);
       if (currentPetId === petId) setCurrentPetId(pets[0]?.id ?? '');
+    },
+    [persist, currentPetId, setCurrentPetId],
+  );
+
+  const mergePets = useCallback(
+    async (fromId: string, toId: string) => {
+      planMerge(ref.current, fromId, toId); // 반려동물이 없으면 여기서 멈춤 (아무것도 안 바꿈)
+      let moved = 0;
+      let dropped = 0;
+      // 목록마다 그 순간의 최신 기록으로 다시 계산 (그사이 자동 급식 기록 등이 생겨도 잃지 않음)
+      for (const c of MERGE_COLLECTIONS) {
+        const plan = planMerge(ref.current, fromId, toId);
+        const next = plan.lists[c] as { id: string; petId: string }[] | undefined;
+        if (!next) continue;
+        const prev = ref.current[c] as { id: string; petId: string }[];
+        const kept = new Set(next.map((x) => x.id));
+        const gone = prev.filter((x) => x.petId === fromId && !kept.has(x.id));
+        moved += prev.filter((x) => x.petId === fromId).length - gone.length;
+        dropped += gone.length;
+        if (c === 'schedules') for (const s of gone as unknown as Schedule[]) await cancelReminder(s.notificationId);
+        await deletePhotos(gone.flatMap(photosOf));
+        await persist(c, next as never);
+      }
+      await deletePhotos(photosOf(ref.current.pets.find((p) => p.id === fromId) ?? {}));
+      await persist('pets', ref.current.pets.filter((p) => p.id !== fromId));
+      if (currentPetId === fromId) setCurrentPetId(toId);
+      return { moved, dropped };
     },
     [persist, currentPetId, setCurrentPetId],
   );
@@ -464,6 +506,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   /** 다른 가족이 바꾼 기록 반영: 형식 검사 → 내 사진·알림 유지 → 일정 알림은 이 폰에서 다시 예약 */
   const applyRemote = useCallback(
     async (changes: RemoteChange[]) => {
+      // 최초 로드 전에 반영하면 로드가 끝날 때 옛 목록으로 덮여 기록이 사라짐
+      await loadGate.promise;
       const byCol = new Map<Collection, RemoteChange[]>();
       for (const ch of changes) {
         if (!(ch.collection in COLLECTIONS)) continue;
@@ -520,6 +564,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       snapshot: () =>
         (Object.keys(COLLECTIONS) as Collection[]).flatMap((c) => diffList(c, [], ref.current[c] as unknown as Row[])),
       applyRemote,
+      whenReady: () => loadGate.promise,
       subscribe: (fn) => {
         listeners.current.add(fn);
         return () => listeners.current.delete(fn);
@@ -538,6 +583,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       upsert,
       remove,
       removePet,
+      mergePets,
       saveSchedule,
       toggleScheduleDone,
       saveVaccine,
@@ -547,7 +593,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       importScan,
       syncSource,
     }),
-    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, saveSchedule, toggleScheduleDone, saveVaccine, saveFeeder, loadSample, restoreBackup, importScan, syncSource],
+    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, mergePets, saveSchedule, toggleScheduleDone, saveVaccine, saveFeeder, loadSample, restoreBackup, importScan, syncSource],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
