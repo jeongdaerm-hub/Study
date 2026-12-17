@@ -1,5 +1,5 @@
 {
- "current": "r17",
+ "current": "r18",
  "releases": [
   {
    "n": 1,
@@ -180,6 +180,16 @@
    "tests": [],
    "at": "2026-12-17T06:10:50Z",
    "archived": true
+  },
+  {
+   "n": 18,
+   "build": "31e76ec-202612170618",
+   "commit": "31e76ec28721de8345b02391b3a3e1a5fa2e1232",
+   "tree": "2dd5d65e48c2cbe10d635d496318160f37fe4de0",
+   "notes": "Merge pull request #40 from jeongdaerm-hub/claude/pet-p2-age",
+   "tests": [],
+   "at": "2026-12-17T08:08:15Z",
+   "archived": true
   }
  ],
  "events": [
@@ -267,6 +277,11 @@
    "type": "release",
    "to": "r17",
    "at": "2026-12-17T06:10:50Z"
+  },
+  {
+   "type": "release",
+   "to": "r18",
+   "at": "2026-12-17T08:08:15Z"
   }
  ]
 }
