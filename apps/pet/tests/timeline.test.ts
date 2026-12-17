@@ -59,11 +59,11 @@ test('체중: 첫 기록, 10% 넘게 달라진 때, 가장 최근', () => {
   assert.deepEqual(titles({ ...empty, weights: [w('a', '2025-01-01', 2)] }), ['첫 체중 2kg']);
 });
 
-test('사진: 생활일지 사진을 날짜별로 묶고 4장까지, 사진 없는 일지는 빠짐', () => {
+test('사진: 생활일지 사진을 날짜별로 묶고 (크게 보기용으로 전부), 사진 없는 일지는 빠짐', () => {
   const m = buildTimeline(pet(), { ...empty, logs: [log('1', '2025-07-01', ['a', 'b']), log('2', '2025-07-01', ['c', 'd', 'e']), log('3', '2025-07-02', []), log('4', '2025-07-03', ['z'], 'B')] }, TODAY);
   assert.equal(m.length, 1);
   assert.equal(m[0].title, '사진 5장');
-  assert.deepEqual(m[0].photos, ['a', 'b', 'c', 'd']);
+  assert.deepEqual(m[0].photos, ['a', 'b', 'c', 'd', 'e']);
 });
 
 test('등록일·미래 기록·잘못된 날짜', () => {

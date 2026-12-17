@@ -3,7 +3,7 @@
  *  - 태어난 날 · 생일 · 생애 단계가 바뀐 날 · 다로펫에 처음 등록한 날
  *  - 접종은 이름별 첫 접종만, 진료는 수술·응급만 (매번 다 넣으면 길어져서)
  *  - 체중은 첫 기록 + 앞선 표시보다 10% 넘게 달라진 때 + 가장 최근
- *  - 사진은 생활일지 사진 (날짜별로 묶음). 영수증·검사지 사진은 넣지 않음
+ *  - 사진은 생활일지 사진 (날짜별로 묶음, 누르면 크게). 영수증·검사지 사진은 넣지 않음
  *  - '1년 전 오늘': 지난해들의 같은 월·일 사건
  *  - 읽기만 함 (DB 변경 없음)
  */
@@ -23,6 +23,7 @@ export interface Moment {
   icon: string;
   title: string;
   sub?: string;
+  /** 그날 사진 전부 (화면에는 MAX_PHOTOS_PER_DAY장까지 작게, 누르면 전부 크게) */
   photos?: string[];
 }
 
@@ -111,7 +112,7 @@ export function buildTimeline(pet: Pet, db: Pick<PetDb, 'vaccines' | 'visits' | 
     byDay.set(l.date, [...(byDay.get(l.date) ?? []), ...ps]);
   }
   for (const [date, photos] of byDay) {
-    add({ key: `photo-${date}`, date, kind: 'photo', icon: '📷', title: photos.length > 1 ? `사진 ${photos.length}장` : '사진', photos: photos.slice(0, MAX_PHOTOS_PER_DAY) });
+    add({ key: `photo-${date}`, date, kind: 'photo', icon: '📷', title: photos.length > 1 ? `사진 ${photos.length}장` : '사진', photos });
   }
 
   const rank: Record<MomentKind, number> = { birth: 0, birthday: 1, stage: 2, joined: 3, vaccine: 4, visit: 5, weight: 6, photo: 7 };
