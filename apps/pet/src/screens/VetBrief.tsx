@@ -64,6 +64,15 @@ export function VetBriefScreen({ pet, onClose }: { pet: Pet; onClose: () => void
         <Row label="구토" value={`${b.vomits.length}회`} warn={b.vomits.length > 0}>
           <Events list={b.vomits} />
         </Row>
+        {b.unusual.length > 0 && (
+          <Row label="평소와 다름" value={`${b.unusual.length}가지`} warn>
+            {b.unusual.map((u) => (
+              <Text key={u} style={s.sub} selectable>
+                · {u}
+              </Text>
+            ))}
+          </Row>
+        )}
         {b.notes.length > 0 && (
           <Row label="메모" value={`${b.notes.length}개`}>
             <Events list={b.notes} />

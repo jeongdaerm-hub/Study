@@ -11,6 +11,7 @@ import { abnormalItems, labFlag } from './health.ts';
 import { sortByDate, weightTrend } from './weight.ts';
 import { petLine, scheduledMedicines, text } from './emergency.ts';
 import { doseSummary, recentlyGiven } from './doses.ts';
+import { findUnusual } from './unusual.ts';
 
 export interface BriefEvent {
   date: string;
@@ -40,6 +41,8 @@ export interface VetBrief {
   medicines: string[];
   /** 기간 안 투약 기록: 줬어요 / 건너뜀 */
   doses: { given: number; skipped: number; list: BriefEvent[] };
+  /** 평소(2주)와 달라진 것 (오늘 기준) */
+  unusual: string[];
   lab?: { date: string; title: string; out: string[] };
   visits: { date: string; hospital: string; reason: string; diagnosis: string }[];
 }
@@ -129,6 +132,7 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
     allergies: text(pet.allergies),
     conditions: text(pet.conditions),
     medicines: uniq([text(pet.medicines), ...scheduledMedicines(db, pet.id, now), ...recentlyGiven(db.logs, pet.id, now, days)]),
+    unusual: findUnusual(db.logs, db.weights, pet.id, now).items.map((u) => u.text),
     doses: (() => {
       const d = doseSummary(db.logs, pet.id, from, to);
       return {
@@ -173,6 +177,10 @@ export function vetBriefText(b: VetBrief): string {
   b.poopIssues.forEach((e) => L.push(`  · ${ev(e)}`));
   L.push(`구토: ${b.vomits.length}회`);
   b.vomits.forEach((e) => L.push(`  · ${ev(e)}`));
+  if (b.unusual.length) {
+    L.push('평소와 다름 (기록 기반 참고):');
+    b.unusual.forEach((u) => L.push(`  · ${u}`));
+  }
   if (b.notes.length) {
     L.push('메모:');
     b.notes.forEach((e) => L.push(`  · ${ev(e)}`));

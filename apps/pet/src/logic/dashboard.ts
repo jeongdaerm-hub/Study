@@ -3,6 +3,7 @@ import type { PetDb, Schedule } from '../types.ts';
 import { abnormalItems, latestVaccines, vaccineStatus } from './health.ts';
 import { poopSignal, vomitSignal, type Level } from './logs.ts';
 import { weightTrend } from './weight.ts';
+import { findUnusual, usualLine } from './unusual.ts';
 
 export interface StatusItem {
   key: string;
@@ -34,6 +35,15 @@ export function statusItems(db: PetDb, petId: string, now = new Date()): StatusI
 
   const w = weightTrend(db.weights.filter((x) => x.petId === petId));
   items.push({ key: 'weight', level: w.level, icon: '⚖️', text: w.message });
+
+  // 평소와 다름: 이 아이의 2주 평균과 비교 (체중은 한 달 변화 알림이 이미 떴으면 겹쳐서 안 보여 줌)
+  const unusual = findUnusual(db.logs, db.weights, petId, now);
+  for (const u of unusual.items) {
+    if (u.key === 'weight' && w.level !== 'ok') continue;
+    items.push({ key: `unusual-${u.key}`, level: u.level, icon: u.icon, text: `평소와 다름: ${u.text}` });
+  }
+  const usual = usualLine(unusual);
+  if (usual) items.push({ key: 'usual', level: 'ok', icon: '📈', text: usual });
 
   const vaccines = latestVaccines(db.vaccines.filter((v) => v.petId === petId));
   const overdue = vaccines.filter((v) => vaccineStatus(v, now) === 'overdue');
