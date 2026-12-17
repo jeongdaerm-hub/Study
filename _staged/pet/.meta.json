@@ -1,1 +1,1 @@
-{"commit": "36bab0f553e8e737268d426363ac90fe6730cf74", "tree": "dc353cb4f52aef1ef4178341a325de25f2ccd9bf", "branch": "claude/pet-p2-timeline", "notes": "다로펫: 입력·수정 화면에서 폰 [뒤로]는 화면만 닫기 (종료 확인 안 뜨게)", "tests": []}
+{"commit": "969252e1b0c5f5e987aa5b65a67665e83c2b47fb", "tree": "d1c84c140f0831e972239ff080f39d3044181d04", "branch": "claude/pet-p2-timeline", "notes": "다로펫: 폰 [뒤로]는 열린 화면을 다 닫고 홈으로, 홈에서만 종료 확인", "tests": []}

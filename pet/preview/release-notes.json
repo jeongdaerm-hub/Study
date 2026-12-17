@@ -1,1 +1,1 @@
-{"build": "36bab0f-202612171228", "notes": "다로펫: 입력·수정 화면에서 폰 [뒤로]는 화면만 닫기 (종료 확인 안 뜨게)", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/50052845665"}
+{"build": "969252e-202612171232", "notes": "다로펫: 폰 [뒤로]는 열린 화면을 다 닫고 홈으로, 홈에서만 종료 확인", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/50053436199"}
