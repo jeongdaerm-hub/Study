@@ -36,10 +36,15 @@ function Main() {
   // 등록 전에는 설정 외 탭은 홈으로 보임
   const current: Tab = hasPet || tab === 'settings' ? tab : 'home';
 
-  // 폰 [뒤로]: 다른 탭이면 홈으로, 홈이면 종료할지 물어봄
+  // 폰 [뒤로]: 확인 창·열린 화면 먼저 닫고, 다른 탭이면 홈으로, 홈이면 종료할지 물어봄
   const dialog = useDialog();
   useShellBackButton(async () => {
-    // 병원 요약·응급 카드가 열려 있으면 그것만 닫음
+    // 확인 창이 떠 있으면 그것만 [취소]로 닫음
+    if (dialog.isOpen()) {
+      dialog.dismiss();
+      return 'stay';
+    }
+    // 열린 화면(병원 요약·응급 카드·입력/수정 화면 등)이 있으면 맨 위 것만 닫음
     if (closeTop()) return 'stay';
     if (current !== 'home') {
       setTab('home');

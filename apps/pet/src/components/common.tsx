@@ -122,6 +122,8 @@ export function FormModal({
   children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  // 폰 [뒤로] = [취소]: 이 화면만 닫고 아래 화면으로 (앱 종료 확인으로 가지 않게)
+  useBackClose(onClose);
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

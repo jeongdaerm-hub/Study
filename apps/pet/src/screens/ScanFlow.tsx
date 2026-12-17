@@ -21,6 +21,7 @@ import { detectEngine, ScanFailure, type ScanEngine } from '../scan/engines.ts';
 import { cleanText, LIMITS, parseNumber } from '../logic/validate.ts';
 import { dateFromKey, OptionalDate } from '../components/OptionalDate.tsx';
 import { Card, headerInset, s } from '../components/common.tsx';
+import { useBackClose } from '../components/backStack.ts';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check } from './HomeScreen.tsx';
 import { color } from '../theme.ts';
@@ -35,6 +36,8 @@ const FOLLOW_LABEL = { vaccine: '접종', medicine: '투약', hospital: '병원 
  * 건강수첩 사진 → AI 판독 → 확인·수정 → 기록·일정 저장
  */
 export function ScanFlow({ onClose }: { onClose: () => void }) {
+  // 폰 [뒤로] = [닫기]
+  useBackClose(onClose);
   const pet = useCurrentPet();
   const { db, importScan, upsert } = useAppData();
   const { notify, confirm } = useDialog();
