@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PhotoImage } from './PhotoImage.tsx';
 import { useBackClose } from './backStack.ts';
 
 /**
  * 사진 크게 보기: 검은 화면에 한 장씩, 여러 장이면 ‹ › 로 넘김
- * 닫기 버튼·폰 [뒤로]로 닫힘 (뒤로는 이 화면만 닫고 아래 화면은 그대로)
+ *  - 모달 위에 모달을 또 띄우면 폰에서 안 뜰 수 있어서, 열린 화면(ViewModal) 안에 겹쳐 그림 → ViewModal의 overlay로 넘길 것
+ *  - 닫기 버튼·폰 [뒤로]로 닫힘 (뒤로는 이 겹침만 닫고 아래 화면은 그대로)
  */
 export function PhotoViewer({ photos, start = 0, caption, onClose }: { photos: string[]; start?: number; caption?: string; onClose: () => void }) {
   const [i, setI] = useState(Math.min(Math.max(start, 0), Math.max(photos.length - 1, 0)));
@@ -15,26 +16,24 @@ export function PhotoViewer({ photos, start = 0, caption, onClose }: { photos: s
   const uri = photos[i];
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 44, paddingBottom: 8 }}>
-          <Text style={{ color: '#fff', fontSize: 14 }}>{[caption, many ? `${i + 1}/${photos.length}` : ''].filter(Boolean).join(' · ')}</Text>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="사진 닫기">
-            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>닫기</Text>
-          </Pressable>
-        </View>
-        <View style={{ flex: 1, justifyContent: 'center' }}>
-          {uri ? <PhotoImage key={uri} uri={uri} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : null}
-          {many && (
-            <>
-              <Arrow label="‹" side="left" onPress={() => go(-1)} />
-              <Arrow label="›" side="right" onPress={() => go(1)} />
-            </>
-          )}
-        </View>
-        <View style={{ height: 40 }} />
+    <View style={[StyleSheet.absoluteFill, { zIndex: 50, elevation: 50, backgroundColor: 'rgba(0,0,0,0.95)' }]} accessibilityViewIsModal>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 44, paddingBottom: 8 }}>
+        <Text style={{ color: '#fff', fontSize: 14 }}>{[caption, many ? `${i + 1}/${photos.length}` : ''].filter(Boolean).join(' · ')}</Text>
+        <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="사진 닫기">
+          <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>닫기</Text>
+        </Pressable>
       </View>
-    </Modal>
+      <View style={{ flex: 1, justifyContent: 'center' }}>
+        {uri ? <PhotoImage key={uri} uri={uri} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : null}
+        {many && (
+          <>
+            <Arrow label="‹" side="left" onPress={() => go(-1)} />
+            <Arrow label="›" side="right" onPress={() => go(1)} />
+          </>
+        )}
+      </View>
+      <View style={{ height: 40 }} />
+    </View>
   );
 }
 

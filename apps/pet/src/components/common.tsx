@@ -157,12 +157,15 @@ export function ViewModal({
   onClose,
   action,
   footer,
+  overlay,
   children,
 }: {
   title: string;
   onClose: () => void;
   action?: { label: string; onPress: () => void };
   footer?: React.ReactNode;
+  /** 화면 전체를 덮는 겹침 (사진 크게 보기 등). 모달 위에 모달을 또 띄우지 않으려고 이 안에 그림 */
+  overlay?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -191,6 +194,7 @@ export function ViewModal({
             <View style={s.inner}>{footer}</View>
           </View>
         )}
+        {overlay}
         <DialogHost />
       </View>
     </Modal>

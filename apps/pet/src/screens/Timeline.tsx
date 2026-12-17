@@ -24,7 +24,11 @@ export function TimelineScreen({ pet, onClose }: { pet: Pet; onClose: () => void
   const years = groupByYear(all.slice(0, limit));
 
   return (
-    <ViewModal title={`${pet.name}의 타임라인`} onClose={onClose}>
+    <ViewModal
+      title={`${pet.name}의 타임라인`}
+      onClose={onClose}
+      overlay={view && <PhotoViewer photos={view.photos} start={view.start} caption={view.caption} onClose={() => setView(null)} />}
+    >
       <Card style={{ borderLeftWidth: 4, borderLeftColor: color.primary }}>
         <View style={s.row}>
           <PetAvatar pet={pet} size={48} />
@@ -70,7 +74,6 @@ export function TimelineScreen({ pet, onClose }: { pet: Pet; onClose: () => void
           <Text style={{ color: color.primary, fontWeight: '700' }}>더 보기 ({all.length - limit}개 남음)</Text>
         </Pressable>
       )}
-      {view && <PhotoViewer photos={view.photos} start={view.start} caption={view.caption} onClose={() => setView(null)} />}
     </ViewModal>
   );
 }
@@ -80,13 +83,13 @@ function MomentRow({ m, lead, onPhoto }: { m: Moment; lead: string; onPhoto: (m:
   const rest = (m.photos?.length ?? 0) - shown.length;
   return (
     <View style={{ marginTop: 4 }}>
-      <View style={[s.row, { alignItems: 'flex-start' }]}>
+      <Pressable disabled={!shown.length} onPress={() => onPhoto(m, 0)} style={[s.row, { alignItems: 'flex-start' }]} accessibilityRole={shown.length ? 'button' : undefined}>
         <Text style={{ fontSize: 18 }}>{m.icon}</Text>
         <View style={{ flex: 1 }}>
           <Text style={{ color: color.text, fontWeight: '700' }}>{m.title}</Text>
           <Text style={s.sub}>{[lead, m.sub].filter(Boolean).join(' · ')}</Text>
         </View>
-      </View>
+      </Pressable>
       {shown.length > 0 && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8, marginLeft: 28 }}>
           {shown.map((p, i) => (
