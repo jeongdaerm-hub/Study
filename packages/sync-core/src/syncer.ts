@@ -17,6 +17,7 @@ import {
   type FamilyInfo,
   type Session,
 } from './client.ts';
+import { deletePhoto, downloadPhoto, uploadPhoto, type UploadResult } from './photos.ts';
 import { EMPTY_STATE, enqueue, keyOf, planPull, pullFrom, sameShared, sanitizeState, type OutboxOp, type RemoteChange, type SyncState } from './engine.ts';
 
 /** 앱이 주는 저장소 (AsyncStorage 등) */
@@ -218,6 +219,30 @@ export class Syncer {
     this.state = EMPTY_STATE;
     await this.saveState();
     this.emit({ family: null });
+  }
+
+  // ── 가족 사진 보관함 ──
+  /** 사진을 주고받을 수 있는 가족 (로그인 + 가족 있음, 없으면 null). 계정을 새로 만들지 않음 */
+  get photoFamilyId(): string | null {
+    return this.opts.config && this.session && this.state.familyId ? this.state.familyId : null;
+  }
+
+  async uploadPhoto(id: string, jpeg: Blob): Promise<UploadResult> {
+    const fid = this.photoFamilyId;
+    if (!fid) throw new SyncError('not_in_family', friendly('not_in_family'));
+    return uploadPhoto(this.cfg(), await this.token(), fid, id, jpeg);
+  }
+
+  async downloadPhoto(id: string): Promise<Blob | null> {
+    const fid = this.photoFamilyId;
+    if (!fid) return null;
+    return downloadPhoto(this.cfg(), await this.token(), fid, id);
+  }
+
+  async deletePhoto(id: string): Promise<void> {
+    const fid = this.photoFamilyId;
+    if (!fid) return;
+    await deletePhoto(this.cfg(), await this.token(), fid, id);
   }
 
   // ── 동기화 ──

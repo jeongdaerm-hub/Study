@@ -86,6 +86,31 @@ select public.leave_family();
 select count(*) = 0 as left_sees_nothing from public.items;
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
 select role = 'owner' as darae_now_owner from public.family_members where user_id = '22222222-2222-2222-2222-222222222222';
+-- 5-1) 가족 사진 보관함: 같은 가족만 읽고 쓰고 지움, 경로는 <가족 id>/<사진 id>.jpg 만
+reset role;
+select (select public from storage.buckets where id = 'family-photos') = false as photo_bucket_private;
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select public.my_family_id()::text as fid \gset
+insert into storage.objects (bucket_id, name) values ('family-photos', :'fid' || '/ph1.jpg'), ('family-photos', :'fid' || '/ph2.jpg');
+select count(*) = 2 as family_sees_photos from storage.objects;
+select pg_temp.expect_error(format($q$insert into storage.objects (bucket_id, name) values ('family-photos', %L)$q$, :'fid' || '/../x.jpg'), 'row-level security');
+select pg_temp.expect_error($q$insert into storage.objects (bucket_id, name) values ('family-photos', '0b6f2c1e-1111-4222-8333-444455556666/x.jpg')$q$, 'row-level security');
+select pg_temp.expect_error($q$insert into storage.objects (bucket_id, name) values ('family-photos', 'not-a-uuid/x.jpg')$q$, 'row-level security');
+select pg_temp.expect_error(format($q$insert into storage.objects (bucket_id, name) values ('family-photos', %L)$q$, :'fid' || '/x.png'), 'row-level security');
+delete from storage.objects where name = :'fid' || '/ph2.jpg';
+select count(*) = 1 as family_deletes_photo from storage.objects;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select count(*) = 0 as left_member_sees_no_photos from storage.objects;
+select pg_temp.expect_error(format($q$insert into storage.objects (bucket_id, name) values ('family-photos', %L)$q$, :'fid' || '/ph3.jpg'), 'row-level security');
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select count(*) = 0 as stranger_sees_no_photos from storage.objects;
+with d as (delete from storage.objects returning 1) select count(*) = 0 as stranger_cannot_delete from d;
+reset role;
+select (set_config('request.jwt.claim.sub', '', false) || set_config('role', 'anon', false)) = 'anon' as anon_mode_photos;
+select count(*) = 0 as anon_sees_no_photos from storage.objects;
+reset role;
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select count(*) = 1 as family_still_has_photo from storage.objects;
 -- 6) 마지막 사람이 나가면 가족·기록 삭제
 select public.leave_family();
 reset role;

@@ -104,6 +104,13 @@ function when(ms: number | null) {
   return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** 가족 사진 공유 상태 한 줄 */
+export function photoLine(r: { state: 'off' | 'ok' | 'no_bucket' | 'error'; uploaded: number; removed: number }): string {
+  if (r.state === 'no_bucket') return '가족 사진 보관함 준비 전 · 사진은 이 폰에만';
+  if (r.state === 'error') return '사진을 다 올리지 못했어요 · 다음 동기화 때 다시';
+  return r.uploaded ? `가족과 함께 봐요 · 방금 ${r.uploaded}장 올림` : '가족과 함께 봐요';
+}
+
 function InFamily() {
   const t = useTheme();
   const f = useFamily();
@@ -150,6 +157,12 @@ function InFamily() {
           {st.syncing ? '주고받는 중…' : st.error ? st.error : `마지막 ${when(st.lastSyncedAt)}${st.pending ? ` · 보낼 기록 ${st.pending}건` : ''}`}
         </Text>
       </View>
+      {f.photoShare && (
+        <View style={s.row}>
+          <Text style={{ color: t.sub }}>사진</Text>
+          <Text style={{ color: f.photoShare.state === 'error' ? t.danger : t.text, flexShrink: 1, textAlign: 'right' }}>{photoLine(f.photoShare)}</Text>
+        </View>
+      )}
       <Text style={[s.hint, { color: t.sub }]}>앱을 지우면 이 폰은 가족에서 빠져요. 다시 들어오려면 가족에게 초대 코드를 받아 주세요 (기록은 서버에 그대로 있어요).</Text>
       {st.conflicts > 0 && (
         <Text style={[s.hint, { color: t.warn }]}>같은 기록을 가족이 먼저 고쳐서, 가족이 저장한 내용으로 맞췄어요 ({st.conflicts}건).</Text>
