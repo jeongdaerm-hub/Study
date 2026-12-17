@@ -1,5 +1,5 @@
 {
- "current": "r11",
+ "current": "r12",
  "releases": [
   {
    "n": 1,
@@ -120,6 +120,16 @@
    "tests": [],
    "at": "2026-12-16T02:17:31Z",
    "archived": true
+  },
+  {
+   "n": 12,
+   "build": "9f71c95-202612160609",
+   "commit": "9f71c95985b0e5e9f3007d4817f292dde63bcd8c",
+   "tree": "56c08fb19a61743cc6df90991c6ba548edcf9d81",
+   "notes": "feat(pet): 반려동물 합치기 (같은 아이가 둘로 생겼을 때)",
+   "tests": [],
+   "at": "2026-12-17T00:11:13Z",
+   "archived": true
   }
  ],
  "events": [
@@ -177,6 +187,11 @@
    "type": "release",
    "to": "r11",
    "at": "2026-12-16T02:17:31Z"
+  },
+  {
+   "type": "release",
+   "to": "r12",
+   "at": "2026-12-17T00:11:13Z"
   }
  ]
 }
