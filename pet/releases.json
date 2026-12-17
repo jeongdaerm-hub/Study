@@ -1,5 +1,5 @@
 {
- "current": "r14",
+ "current": "r15",
  "releases": [
   {
    "n": 1,
@@ -150,6 +150,16 @@
    "tests": [],
    "at": "2026-12-17T03:55:03Z",
    "archived": true
+  },
+  {
+   "n": 15,
+   "build": "8df0625-202612170419",
+   "commit": "8df0625aaafadf002e26879e3f7684e30eb44391",
+   "tree": "f7392c10126b3375b1e36f20bcd80e5edc5fb8d5",
+   "notes": "Merge pull request #37 from jeongdaerm-hub/claude/pet-p1-cost",
+   "tests": [],
+   "at": "2026-12-17T04:36:19Z",
+   "archived": true
   }
  ],
  "events": [
@@ -222,6 +232,11 @@
    "type": "release",
    "to": "r14",
    "at": "2026-12-17T03:55:03Z"
+  },
+  {
+   "type": "release",
+   "to": "r15",
+   "at": "2026-12-17T04:36:19Z"
   }
  ]
 }
