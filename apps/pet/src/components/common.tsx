@@ -16,6 +16,7 @@ import { DialogHost, Label, PrimaryButton } from '@daro/app-core';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color } from '../theme.ts';
 import type { Level } from '../logic/logs.ts';
+import { useBackClose } from './backStack.ts';
 
 export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
   return <View style={[s.card, style]}>{children}</View>;
@@ -146,6 +147,52 @@ export function FormModal({
         {/* 이 화면이 열려 있는 동안 확인 창은 여기 그려짐 */}
         <DialogHost />
       </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+/** 보기 전용 화면 틀: 상단 닫기 / 오른쪽 동작 하나 (병원 요약·응급 카드). 폰 [뒤로]로도 닫힘 */
+export function ViewModal({
+  title,
+  onClose,
+  action,
+  footer,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  action?: { label: string; onPress: () => void };
+  footer?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  useBackClose(onClose);
+  return (
+    <Modal visible animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: color.bg }}>
+        <View style={[s.header, headerInset(insets.top)]}>
+          <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button">
+            <Text style={s.headerBtn}>닫기</Text>
+          </Pressable>
+          <Text style={s.headerTitle}>{title}</Text>
+          {action ? (
+            <Pressable onPress={action.onPress} hitSlop={8} accessibilityRole="button">
+              <Text style={[s.headerBtn, { color: color.primary, fontWeight: '700', textAlign: 'right' }]}>{action.label}</Text>
+            </Pressable>
+          ) : (
+            <View style={{ width: 40 }} />
+          )}
+        </View>
+        <ScrollView contentContainerStyle={[s.body, { paddingBottom: 24 }]}>
+          <View style={s.inner}>{children}</View>
+        </ScrollView>
+        {footer && (
+          <View style={{ padding: 12, paddingBottom: 12 + insets.bottom, borderTopWidth: 1, borderColor: color.line, backgroundColor: '#fff' }}>
+            <View style={s.inner}>{footer}</View>
+          </View>
+        )}
+        <DialogHost />
+      </View>
     </Modal>
   );
 }

@@ -7,7 +7,7 @@
  *    그 급식기가 만든 식사 기록 중 to 쪽에 같은 날·같은 시간 자동 기록이 있으면 지움 (밥이 두 번 잡히지 않게)
  *  - 순수 함수: 저장은 부르는 쪽(AppData.mergePets)이 함
  */
-import type { DailyLog, LabItem, LabResult, PetDb } from '../types.ts';
+import type { DailyLog, LabItem, LabResult, Pet, PetDb } from '../types.ts';
 
 export type MergeCollection = 'visits' | 'labs' | 'vaccines' | 'weights' | 'logs' | 'schedules' | 'feeders';
 export const MERGE_COLLECTIONS: readonly MergeCollection[] = ['visits', 'labs', 'vaccines', 'weights', 'logs', 'schedules', 'feeders'];
@@ -109,4 +109,16 @@ export function planMerge(db: PetDb, fromId: string, toId: string): MergePlan {
     (lists as Record<string, unknown>)[c] = next;
   }
   return { lists, moved, dropped, droppedPhotos };
+}
+
+/** 응급 카드 칸: 합칠 대상에 비어 있는 칸만 옮겨 온 반려동물 것으로 채움 (적어 둔 내용은 그대로) */
+export const EMERGENCY_FIELDS = ['allergies', 'conditions', 'medicines', 'vetName', 'vetPhone'] as const;
+export function fillEmergencyInfo(to: Pet, from: Pet): Pet {
+  const out: Pet = { ...to };
+  for (const k of EMERGENCY_FIELDS) {
+    const mine = typeof to[k] === 'string' ? to[k].trim() : '';
+    const theirs = typeof from[k] === 'string' ? from[k].trim() : '';
+    if (!mine && theirs) out[k] = theirs;
+  }
+  return out;
 }

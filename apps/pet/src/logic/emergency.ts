@@ -1,0 +1,103 @@
+/**
+ * F6 응급 카드: 응급할 때 바로 보여 줄 한 장
+ *  - 반려동물 정보에 적어 둔 알러지·지병·약·주치 병원 + 기록에서 뽑은 체중·투약 일정·최근 진료
+ *  - 폰에 저장된 기록만 써서 인터넷이 없어도 열림
+ */
+import { toDateKey } from '@daro/app-core/logic.ts';
+import type { Pet, PetDb } from '../types.ts';
+import { SEX_LABEL, SPECIES_LABEL } from '../labels.ts';
+import { ageText } from './age.ts';
+import { sortByDate } from './weight.ts';
+import { latestVaccines } from './health.ts';
+
+/** 저장된 값이 글자가 아니면(손상·옛 버전) 빈칸으로 */
+export const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+/** 반려동물 소개 한 줄: '고양이 · 먼치킨 · 6살 · 남아(중성화)' */
+export function petLine(pet: Pet, today = new Date()): string {
+  return [
+    SPECIES_LABEL[pet.species],
+    text(pet.breed),
+    ageText(pet.birthDate, today),
+    (SEX_LABEL[pet.sex] ?? '') + (pet.neutered ? '(중성화)' : ''),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** 일정에 등록된 투약 (반복 중이거나 아직 안 끝난 것), 제목 기준 중복 없이 */
+export function scheduledMedicines(db: PetDb, petId: string, now = new Date()): string[] {
+  const today = toDateKey(now);
+  const out: string[] = [];
+  for (const s of db.schedules) {
+    if (s.petId !== petId || s.type !== 'medicine') continue;
+    const active = s.repeat !== 'none' || (!s.done && toDateKey(new Date(s.dateTime)) >= today);
+    const title = text(s.title);
+    if (active && title && !out.includes(title)) out.push(title);
+  }
+  return out;
+}
+
+export interface EmergencyCard {
+  name: string;
+  line: string;
+  weight?: { kg: number; date: string };
+  allergies: string;
+  conditions: string;
+  medicines: string;
+  scheduledMeds: string[];
+  vetName: string;
+  vetPhone: string;
+  /** 주치 병원을 안 적었을 때: 가장 최근 진료 병원 */
+  recentHospital?: string;
+  lastVisit?: { date: string; hospital: string; reason: string };
+  vaccines: { name: string; date: string }[];
+  /** 비어 있는 칸 (채우라고 안내) */
+  missing: string[];
+}
+
+export function buildEmergencyCard(db: PetDb, pet: Pet, now = new Date()): EmergencyCard {
+  const weights = sortByDate(db.weights.filter((w) => w.petId === pet.id));
+  const latest = weights[weights.length - 1];
+  const visits = db.visits.filter((v) => v.petId === pet.id).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const last = visits[0];
+  const vaccines = latestVaccines(db.vaccines.filter((v) => v.petId === pet.id))
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .map((v) => ({ name: text(v.name), date: v.date }));
+
+  const card: EmergencyCard = {
+    name: pet.name,
+    line: petLine(pet, now),
+    weight: latest ? { kg: latest.kg, date: latest.date } : undefined,
+    allergies: text(pet.allergies),
+    conditions: text(pet.conditions),
+    medicines: text(pet.medicines),
+    scheduledMeds: scheduledMedicines(db, pet.id, now),
+    vetName: text(pet.vetName),
+    vetPhone: text(pet.vetPhone),
+    lastVisit: last ? { date: last.date, hospital: text(last.hospital), reason: text(last.reason) } : undefined,
+    vaccines,
+    missing: [],
+  };
+  if (!card.vetName) card.recentHospital = visits.map((v) => text(v.hospital)).find(Boolean);
+  if (!card.allergies) card.missing.push('알러지');
+  if (!card.conditions) card.missing.push('지병·주의할 점');
+  if (!card.medicines && !card.scheduledMeds.length) card.missing.push('먹는 약');
+  if (!card.vetPhone) card.missing.push('주치 병원 전화');
+  return card;
+}
+
+/** 복사해서 메시지로 보낼 글 */
+export function emergencyText(c: EmergencyCard): string {
+  const lines = [`🚑 ${c.name} 응급 카드`, c.line];
+  lines.push(`체중: ${c.weight ? `${c.weight.kg}kg (${c.weight.date})` : '기록 없음'}`);
+  lines.push(`알러지: ${c.allergies || '적어 둔 내용 없음'}`);
+  lines.push(`지병·주의: ${c.conditions || '적어 둔 내용 없음'}`);
+  const meds = [c.medicines, ...c.scheduledMeds].filter(Boolean).join(', ');
+  lines.push(`먹는 약: ${meds || '적어 둔 내용 없음'}`);
+  const vet = [c.vetName || (c.recentHospital ? `${c.recentHospital}(최근 진료)` : ''), c.vetPhone].filter(Boolean).join(' ');
+  lines.push(`주치 병원: ${vet || '적어 둔 내용 없음'}`);
+  if (c.lastVisit) lines.push(`최근 진료: ${c.lastVisit.date} ${c.lastVisit.hospital} ${c.lastVisit.reason}`.trim());
+  if (c.vaccines.length) lines.push(`접종: ${c.vaccines.map((v) => `${v.name} ${v.date}`).join(', ')}`);
+  return lines.join('\n');
+}
