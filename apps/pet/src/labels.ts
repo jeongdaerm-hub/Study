@@ -1,11 +1,11 @@
-import type { LogKind, PoopStatus, ScheduleType, Sex, Species, VomitType } from './types.ts';
+import type { DoseStatus, LogKind, PoopStatus, ScheduleType, Sex, Species, VomitType } from './types.ts';
 
 export const SPECIES_LABEL: Record<Species, string> = { dog: '강아지', cat: '고양이', other: '기타' };
 export const SPECIES_EMOJI: Record<Species, string> = { dog: '🐶', cat: '🐱', other: '🐾' };
 export const SEX_LABEL: Record<Sex, string> = { M: '남아', F: '여아', U: '모름' };
 
-export const LOG_LABEL: Record<LogKind, string> = { meal: '식사', water: '음수', poop: '배변', vomit: '구토', note: '메모' };
-export const LOG_EMOJI: Record<LogKind, string> = { meal: '🍚', water: '💧', poop: '💩', vomit: '🤮', note: '📝' };
+export const LOG_LABEL: Record<LogKind, string> = { meal: '식사', water: '음수', poop: '배변', vomit: '구토', note: '메모', medicine: '투약' };
+export const LOG_EMOJI: Record<LogKind, string> = { meal: '🍚', water: '💧', poop: '💩', vomit: '🤮', note: '📝', medicine: '💊' };
 
 export const POOP_LABEL: Record<PoopStatus, string> = {
   normal: '정상',
@@ -38,3 +38,5 @@ export const SCHEDULE_EMOJI: Record<ScheduleType, string> = {
   grooming: '✂️',
   etc: '📌',
 };
+
+export const DOSE_LABEL: Record<DoseStatus, string> = { given: '줬어요', skipped: '건너뜀' };

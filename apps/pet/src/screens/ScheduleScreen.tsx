@@ -10,11 +10,14 @@ import { Check } from './HomeScreen.tsx';
 import { ScheduleEditor } from './ScheduleEditor.tsx';
 import { color } from '../theme.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
+import { useDoseActions } from '../components/useDoseActions.ts';
+import { doseText } from '../logic/doses.ts';
 
 type Filter = 'todo' | 'done';
 
 export function ScheduleScreen({ onAddPet }: { onAddPet: () => void }) {
-  const { db, toggleScheduleDone } = useAppData();
+  const { db } = useAppData();
+  const dose = useDoseActions();
   const pet = useCurrentPet();
   const [filter, setFilter] = useState<Filter>('todo');
   const [editing, setEditing] = useState<Schedule | 'new' | null>(null);
@@ -61,7 +64,7 @@ export function ScheduleScreen({ onAddPet }: { onAddPet: () => void }) {
             {items.map((x) => (
               <View key={x.id} style={s.rowItem}>
                 <Pressable
-                  onPress={() => toggleScheduleDone(x.id)}
+                  onPress={() => void dose.toggle(x)}
                   hitSlop={10}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: x.done }}
@@ -85,7 +88,22 @@ export function ScheduleScreen({ onAddPet }: { onAddPet: () => void }) {
                     {x.notificationId ? ' · 🔔' : ''}
                   </Text>
                   {!!x.memo && <Text style={s.sub} numberOfLines={1}>{x.memo}</Text>}
+                  {(() => {
+                    const last = dose.last(x);
+                    return last ? <Text style={s.sub}>💊 마지막 기록: {doseText(last)}</Text> : null;
+                  })()}
                 </Pressable>
+                {x.type === 'medicine' && !x.done && (
+                  <Pressable
+                    onPress={() => void dose.skip(x)}
+                    hitSlop={8}
+                    style={{ borderWidth: 1, borderColor: color.line, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${x.title} 건너뜀`}
+                  >
+                    <Text style={{ color: color.sub, fontSize: 13, fontWeight: '600' }}>건너뜀</Text>
+                  </Pressable>
+                )}
               </View>
             ))}
           </Card>

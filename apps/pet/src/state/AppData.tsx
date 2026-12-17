@@ -16,7 +16,8 @@ import {
   saveList,
   storageKey,
 } from '@daro/app-core';
-import type { Collection, FeederPlan, PetDb, Schedule, ScheduleType, Vaccination } from '../types.ts';
+import type { Collection, DoseStatus, FeederPlan, PetDb, Schedule, ScheduleType, Vaccination } from '../types.ts';
+import { doseForOccurrence, doseLog } from '../logic/doses.ts';
 import { feederReminders, runFeeders } from '../logic/feeder.ts';
 import { preventionSchedule } from '../logic/health.ts';
 import type { ImportItem } from '@daro/health-scan';
@@ -94,6 +95,8 @@ interface AppData {
   mergePets: (fromId: string, toId: string) => Promise<{ moved: number; dropped: number }>;
   saveSchedule: (s: Schedule) => Promise<void>;
   toggleScheduleDone: (id: string) => Promise<void>;
+  /** 투약 일정 [줬어요]/[건너뜀] → 생활일지에 투약 기록 + 이번 회차 끝 */
+  recordDose: (id: string, status: DoseStatus) => Promise<void>;
   saveVaccine: (v: Vaccination) => Promise<void>;
   /** 자동 급식기 저장 (지금부터 급식을 기록) */
   saveFeeder: (f: FeederPlan) => Promise<void>;
@@ -292,10 +295,32 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [persist],
   );
 
+  /** 이번 회차 끝: 반복 일정은 다음 회차로, 아니면 완료 */
+  const finishOccurrence = (s: Schedule): Schedule =>
+    s.repeat !== 'none' ? rollForward(s, new Date(new Date(s.dateTime).getTime() + 1)) : { ...s, done: true };
+
+  /** 투약 일정 [줬어요]/[건너뜀]: 생활일지에 투약 기록을 남기고 이번 회차를 끝냄 */
+  const recordDose = useCallback(
+    async (id: string, status: DoseStatus) => {
+      const s = ref.current.schedules.find((x) => x.id === id);
+      if (!s || s.done) return;
+      await upsert('logs', doseLog(s, status, new Date(), newId()));
+      await saveSchedule(finishOccurrence(s));
+    },
+    [upsert, saveSchedule],
+  );
+
   const toggleScheduleDone = useCallback(
     async (id: string) => {
       const s = ref.current.schedules.find((x) => x.id === id);
       if (!s) return;
+      // 투약 일정 완료 = [줬어요] (시간을 생활일지에 남김)
+      if (s.type === 'medicine' && !s.done) return recordDose(id, 'given');
+      if (s.type === 'medicine' && s.done) {
+        // 완료를 되돌리면 이 회차에 남긴 투약 기록도 지움
+        const log = doseForOccurrence(ref.current.logs, s);
+        if (log) await remove('logs', log.id);
+      }
       // 반복 일정의 '완료' = 이번 회차 끝 → 다음 회차로 이동
       const next =
         s.repeat !== 'none' && !s.done
@@ -303,7 +328,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           : { ...s, done: !s.done };
       await saveSchedule(next);
     },
-    [saveSchedule],
+    [saveSchedule, recordDose, remove],
   );
 
   /** 접종 저장: 다음 접종일이 있으면 일정·알림 자동 등록 (하루 전 알림) */
@@ -588,6 +613,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       mergePets,
       saveSchedule,
       toggleScheduleDone,
+      recordDose,
       saveVaccine,
       saveFeeder,
       loadSample,
@@ -595,7 +621,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       importScan,
       syncSource,
     }),
-    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, mergePets, saveSchedule, toggleScheduleDone, saveVaccine, saveFeeder, loadSample, restoreBackup, importScan, syncSource],
+    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, mergePets, saveSchedule, toggleScheduleDone, recordDose, saveVaccine, saveFeeder, loadSample, restoreBackup, importScan, syncSource],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

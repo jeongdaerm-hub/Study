@@ -116,7 +116,8 @@ export const isLog = (x: unknown): x is DailyLog =>
   isDateKey(x.date) &&
   typeof x.time === 'string' &&
   TIME_RE.test(x.time) &&
-  oneOf(x, 'kind', ['meal', 'water', 'poop', 'vomit', 'note']) &&
+  oneOf(x, 'kind', ['meal', 'water', 'poop', 'vomit', 'note', 'medicine']) &&
+  (x.dose === undefined || oneOf(x, 'dose', ['given', 'skipped'])) &&
   strArr(x, 'photos');
 
 const isDays = (v: unknown) =>

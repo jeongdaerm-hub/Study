@@ -75,6 +75,11 @@ export function VetBriefScreen({ pet, onClose }: { pet: Pet; onClose: () => void
         <Row label="알러지" value={b.allergies || '적어 둔 내용 없음'} warn={!!b.allergies} />
         {!!b.conditions && <Row label="지병·주의할 점" value={b.conditions} warn />}
         <Row label="먹는 약" value={b.medicines.join(', ') || '적어 둔 내용 없음'} />
+        {(b.doses.given > 0 || b.doses.skipped > 0) && (
+          <Row label="투약 기록" value={`줬어요 ${b.doses.given}회 · 건너뜀 ${b.doses.skipped}회`} warn={b.doses.skipped > 0}>
+            <Events list={b.doses.list.slice(0, 10)} />
+          </Row>
+        )}
         {b.lab && (
           <Row label={`최근 검사 (${b.lab.date})`} value={b.lab.out.length ? `범위 밖 ${b.lab.out.length}개` : '범위 밖 수치 없음'} warn={b.lab.out.length > 0}>
             {b.lab.out.map((o) => (
