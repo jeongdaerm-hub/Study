@@ -27,7 +27,7 @@ import { buildSample } from '../data/sample.ts';
 import { BACKUP_COLLECTIONS, mergeRestore } from '../logic/backup.ts';
 import { mapPhotos } from '../logic/photoRefs.ts';
 import { movePhotosOut } from '../logic/storageMigration.ts';
-import { MERGE_COLLECTIONS, planMerge } from '../logic/mergePets.ts';
+import { fillEmergencyInfo, MERGE_COLLECTIONS, planMerge } from '../logic/mergePets.ts';
 
 /** 컬렉션별 저장 키 + 형식 검사기 */
 const COLLECTIONS: { [K in Collection]: (x: unknown) => x is PetDb[K][number] } = {
@@ -271,8 +271,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         await deletePhotos(gone.flatMap(photosOf));
         await persist(c, next as never);
       }
-      await deletePhotos(photosOf(ref.current.pets.find((p) => p.id === fromId) ?? {}));
-      await persist('pets', ref.current.pets.filter((p) => p.id !== fromId));
+      const from = ref.current.pets.find((p) => p.id === fromId);
+      await deletePhotos(photosOf(from ?? {}));
+      // 응급 카드 칸은 합칠 대상에 비어 있는 것만 채움
+      await persist('pets', ref.current.pets.filter((p) => p.id !== fromId).map((p) => (p.id === toId && from ? fillEmergencyInfo(p, from) : p)));
       if (currentPetId === fromId) setCurrentPetId(toId);
       return { moved, dropped };
     },

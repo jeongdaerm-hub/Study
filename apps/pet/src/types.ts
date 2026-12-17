@@ -16,6 +16,17 @@ export interface Pet {
   /** 프로필 사진 */
   photo?: string;
   createdAt: number;
+  /* ── 응급 카드 (모두 선택, 없으면 빈칸) ── */
+  /** 알러지 (예: 닭고기, 페니실린) */
+  allergies?: string;
+  /** 지병·주의할 점 (예: 심장병, 마취 주의) */
+  conditions?: string;
+  /** 지금 먹는 약 */
+  medicines?: string;
+  /** 주치 병원 이름 */
+  vetName?: string;
+  /** 주치 병원 전화 */
+  vetPhone?: string;
 }
 
 /* ───────── 건강수첩 ───────── */

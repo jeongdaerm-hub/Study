@@ -11,6 +11,7 @@ import { ScheduleScreen } from './src/screens/ScheduleScreen.tsx';
 import { PetForm } from './src/screens/PetForm.tsx';
 import { SettingsScreen } from './src/screens/SettingsScreen.tsx';
 import { color } from './src/theme.ts';
+import { closeTop } from './src/components/backStack.ts';
 
 type Tab = 'home' | 'health' | 'weight' | 'log' | 'schedule' | 'settings';
 const TABS: { key: Tab; label: string; icon: string }[] = [
@@ -38,6 +39,8 @@ function Main() {
   // 폰 [뒤로]: 다른 탭이면 홈으로, 홈이면 종료할지 물어봄
   const dialog = useDialog();
   useShellBackButton(async () => {
+    // 병원 요약·응급 카드가 열려 있으면 그것만 닫음
+    if (closeTop()) return 'stay';
     if (current !== 'home') {
       setTab('home');
       return 'stay';

@@ -12,6 +12,8 @@ import { Card, EmptyState, LevelBadge, levelColor, Screen, SectionTitle, s } fro
 import { PetAvatar, PetSwitcher } from '../components/PetSwitcher.tsx';
 import { PetForm } from './PetForm.tsx';
 import { LogEditor } from './LogEditor.tsx';
+import { VetBriefScreen } from './VetBrief.tsx';
+import { EmergencyCardScreen } from './EmergencyCard.tsx';
 import { color } from '../theme.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
 
@@ -22,6 +24,7 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
   const pet = useCurrentPet();
   const [petForm, setPetForm] = useState<'new' | 'edit' | null>(null);
   const [quick, setQuick] = useState<LogKind | null>(null);
+  const [sheet, setSheet] = useState<'brief' | 'emergency' | null>(null);
   const quickDelete = useQuickDelete();
   const now = new Date();
   const today = toDateKey(now);
@@ -90,6 +93,18 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
         </View>
       </Card>
 
+      {/* 병원 갈 때 · 응급할 때 */}
+      <View style={[s.row, { gap: 8, marginBottom: 12 }]}>
+        <Pressable onPress={() => setSheet('brief')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="병원 갈 때 요약 보기">
+          <Text style={{ fontSize: 20 }}>🏥</Text>
+          <Text style={{ color: color.text, fontWeight: '700' }}>병원 갈 때 요약</Text>
+        </Pressable>
+        <Pressable onPress={() => setSheet('emergency')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="응급 카드 보기">
+          <Text style={{ fontSize: 20 }}>🚑</Text>
+          <Text style={{ color: color.text, fontWeight: '700' }}>응급 카드</Text>
+        </Pressable>
+      </View>
+
       {/* 상태 */}
       <SectionTitle title={`${pet.name} 상태`} />
       <Card style={{ borderLeftWidth: 4, borderLeftColor: levelColor(level) }}>
@@ -153,11 +168,14 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
       </View>
 
       {petForm && <PetForm initial={petForm === 'edit' ? pet : undefined} onClose={() => setPetForm(null)} />}
+      {sheet === 'brief' && <VetBriefScreen pet={pet} onClose={() => setSheet(null)} />}
+      {sheet === 'emergency' && <EmergencyCardScreen pet={pet} onClose={() => setSheet(null)} />}
       {quick && <LogEditor petId={pet.id} kind={quick} date={today} onClose={() => setQuick(null)} />}
     </Screen>
   );
 }
 
+const sheetStyle = { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 12 };
 const quickStyle = { flex: 1, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 14, alignItems: 'center' as const };
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {

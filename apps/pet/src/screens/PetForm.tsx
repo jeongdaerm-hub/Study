@@ -29,6 +29,8 @@ export function PetForm({ initial, onClose }: { initial?: Pet; onClose: () => vo
     const err = validateRequired('이름', name, LIMITS.name);
     if (err) return notify('입력 확인', err);
     const pet: Pet = {
+      // 이 화면에 없는 칸(응급 카드 등)은 그대로 둠
+      ...initial,
       id: initial?.id ?? newId(),
       name: cleanText(name, LIMITS.name),
       species,

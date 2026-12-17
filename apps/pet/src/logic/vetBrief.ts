@@ -1,0 +1,173 @@
+/**
+ * F2 병원 갈 때 한 장 요약: 진료실에서 '언제부터, 얼마나'를 바로 말할 수 있게
+ *  - 최근 N일(기본 14일)의 이상 배변·구토·메모, 식사·음수 평균, 체중 변화
+ *  - 알러지·먹는 약(응급 카드와 같은 칸), 최근 검사에서 범위 밖 수치, 최근 진료
+ *  - 기록을 바꾸지 않고 읽기만 함
+ */
+import { addDays, toDateKey } from '@daro/app-core/logic.ts';
+import type { PetDb, Pet } from '../types.ts';
+import { POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import { abnormalItems, labFlag } from './health.ts';
+import { sortByDate, weightTrend } from './weight.ts';
+import { petLine, scheduledMedicines, text } from './emergency.ts';
+
+export interface BriefEvent {
+  date: string;
+  time: string;
+  what: string;
+  memo: string;
+}
+
+export interface VetBrief {
+  name: string;
+  line: string;
+  from: string;
+  to: string;
+  days: number;
+  weight: { latest?: { kg: number; date: string }; start?: { kg: number; date: string }; monthPct?: number };
+  /** 사람이 남긴 식사 기록 (자동 급식기 기록 제외) */
+  meals: { days: number; perDayG?: number; perDayCount?: number };
+  /** 자동 급식기가 만든 기록 수 (실제로 먹은 양과 다를 수 있음) */
+  autoMeals: number;
+  water: { days: number; perDayMl?: number };
+  poopCount: number;
+  poopIssues: BriefEvent[];
+  vomits: BriefEvent[];
+  notes: BriefEvent[];
+  allergies: string;
+  conditions: string;
+  medicines: string[];
+  lab?: { date: string; title: string; out: string[] };
+  visits: { date: string; hospital: string; reason: string; diagnosis: string }[];
+}
+
+const byTime = (a: BriefEvent, b: BriefEvent) => (a.date + a.time < b.date + b.time ? 1 : -1);
+
+export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14): VetBrief {
+  const to = toDateKey(now);
+  const from = toDateKey(addDays(now, -(days - 1)));
+  const inRange = (d: string) => d >= from && d <= to;
+  const logs = db.logs.filter((l) => l.petId === pet.id && inRange(l.date));
+
+  // 식사·음수: 기록이 있는 날만 평균 (기록 안 한 날을 0으로 치면 실제보다 적게 보임)
+  const mealDays = new Map<string, { g: number; n: number }>();
+  const waterDays = new Map<string, number>();
+  let autoMeals = 0;
+  const poopIssues: BriefEvent[] = [];
+  const vomits: BriefEvent[] = [];
+  const notes: BriefEvent[] = [];
+  let poopCount = 0;
+  for (const l of logs) {
+    const memo = text(l.memo);
+    if (l.kind === 'meal') {
+      if (l.feederId) {
+        autoMeals++;
+        continue;
+      }
+      const d = mealDays.get(l.date) ?? { g: 0, n: 0 };
+      d.g += l.amount ?? 0;
+      d.n += 1;
+      mealDays.set(l.date, d);
+    } else if (l.kind === 'water') {
+      waterDays.set(l.date, (waterDays.get(l.date) ?? 0) + (l.amount ?? 0));
+    } else if (l.kind === 'poop') {
+      if (l.poop !== 'none') poopCount++;
+      if (l.poop && l.poop !== 'normal') poopIssues.push({ date: l.date, time: l.time, what: POOP_LABEL[l.poop] ?? '이상', memo });
+    } else if (l.kind === 'vomit') {
+      vomits.push({ date: l.date, time: l.time, what: l.vomit ? VOMIT_LABEL[l.vomit] ?? '구토' : '구토', memo });
+    } else if (l.kind === 'note' && memo) {
+      notes.push({ date: l.date, time: l.time, what: '메모', memo });
+    }
+  }
+  const mealList = [...mealDays.values()];
+  const gramDays = mealList.filter((d) => d.g > 0);
+  const waterList = [...waterDays.values()].filter((ml) => ml > 0);
+  const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : undefined);
+
+  const weights = sortByDate(db.weights.filter((w) => w.petId === pet.id));
+  const latest = weights[weights.length - 1];
+  // 기간 시작 무렵(그 전 마지막 기록 또는 기간 안 첫 기록)과 비교
+  const before = weights.filter((w) => w.date < from);
+  const startW = before[before.length - 1] ?? weights.find((w) => inRange(w.date));
+  const trend = weightTrend(weights);
+
+  const lab = db.labs.filter((l) => l.petId === pet.id).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0];
+  const visits = db.visits
+    .filter((v) => v.petId === pet.id)
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+    .slice(0, 3)
+    .map((v) => ({ date: v.date, hospital: text(v.hospital), reason: text(v.reason), diagnosis: text(v.diagnosis) }));
+
+  return {
+    name: pet.name,
+    line: petLine(pet, now),
+    from,
+    to,
+    days,
+    weight: {
+      latest: latest ? { kg: latest.kg, date: latest.date } : undefined,
+      start: startW && startW !== latest ? { kg: startW.kg, date: startW.date } : undefined,
+      monthPct: trend.monthPct,
+    },
+    meals: {
+      days: mealList.length,
+      perDayG: avg(gramDays.map((d) => d.g)),
+      perDayCount: mealList.length ? Math.round((mealList.reduce((a, d) => a + d.n, 0) / mealList.length) * 10) / 10 : undefined,
+    },
+    autoMeals,
+    water: { days: waterList.length, perDayMl: avg(waterList) },
+    poopCount,
+    poopIssues: poopIssues.sort(byTime),
+    vomits: vomits.sort(byTime),
+    notes: notes.sort(byTime).slice(0, 10),
+    allergies: text(pet.allergies),
+    conditions: text(pet.conditions),
+    medicines: [text(pet.medicines), ...scheduledMedicines(db, pet.id, now)].filter(Boolean),
+    lab: lab
+      ? {
+          date: lab.date,
+          title: text(lab.title),
+          out: abnormalItems(lab).map((i) => `${i.name} ${i.value}${i.unit ? ` ${i.unit}` : ''} (${labFlag(i) === 'high' ? '높음' : '낮음'})`),
+        }
+      : undefined,
+    visits,
+  };
+}
+
+const ev = (e: BriefEvent) => `${e.date.slice(5)} ${e.time} ${e.what}${e.memo ? ` - ${e.memo}` : ''}`;
+
+/** 복사해서 병원·가족에게 보낼 글 */
+export function vetBriefText(b: VetBrief): string {
+  const L: string[] = [`🏥 ${b.name} 진료용 요약 (${b.from} ~ ${b.to}, ${b.days}일)`, b.line, ''];
+  const w = b.weight;
+  if (w.latest) {
+    const diff = w.start ? Math.round((w.latest.kg - w.start.kg) * 100) / 100 : undefined;
+    L.push(
+      `체중: ${w.latest.kg}kg (${w.latest.date})` +
+        (w.start && diff !== undefined ? `, ${w.start.date} ${w.start.kg}kg 대비 ${diff > 0 ? '+' : ''}${diff}kg` : '') +
+        (w.monthPct !== undefined ? `, 한 달 ${w.monthPct > 0 ? '+' : ''}${w.monthPct}%` : ''),
+    );
+  } else L.push('체중: 기록 없음');
+  L.push(
+    b.meals.days
+      ? `식사: 기록한 ${b.meals.days}일 평균 하루 ${b.meals.perDayCount}회${b.meals.perDayG ? ` ${b.meals.perDayG}g` : ''}`
+      : '식사: 직접 남긴 기록 없음',
+  );
+  if (b.autoMeals) L.push(`(자동 급식기 기록 ${b.autoMeals}회는 위 평균에서 뺐어요. 실제로 먹은 양과 다를 수 있어요)`);
+  L.push(b.water.days ? `음수: 기록한 ${b.water.days}일 평균 하루 ${b.water.perDayMl}ml` : '음수: 기록 없음');
+  L.push(`배변: ${b.poopCount}회, 이상 ${b.poopIssues.length}회`);
+  b.poopIssues.forEach((e) => L.push(`  · ${ev(e)}`));
+  L.push(`구토: ${b.vomits.length}회`);
+  b.vomits.forEach((e) => L.push(`  · ${ev(e)}`));
+  if (b.notes.length) {
+    L.push('메모:');
+    b.notes.forEach((e) => L.push(`  · ${ev(e)}`));
+  }
+  L.push('');
+  L.push(`알러지: ${b.allergies || '적어 둔 내용 없음'}`);
+  if (b.conditions) L.push(`지병·주의: ${b.conditions}`);
+  L.push(`먹는 약: ${b.medicines.join(', ') || '적어 둔 내용 없음'}`);
+  if (b.lab) L.push(`최근 검사(${b.lab.date}${b.lab.title ? ` ${b.lab.title}` : ''}): ${b.lab.out.length ? `범위 밖 ${b.lab.out.join(', ')}` : '범위 밖 수치 없음'}`);
+  b.visits.forEach((v) => L.push(`진료 ${v.date} ${v.hospital}: ${[v.reason, v.diagnosis].filter(Boolean).join(' / ')}`));
+  return L.join('\n');
+}
