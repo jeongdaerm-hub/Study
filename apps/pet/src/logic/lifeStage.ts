@@ -78,6 +78,13 @@ export function ageMonths(birthDate: string, today = new Date()): number | undef
   return Math.max(0, months);
 }
 
+/** 단계가 바뀌는 날 목록 (타임라인용): [{ label: '성견', dateKey }] */
+export function stageChanges(species: Species, birthDate: string): { label: string; dateKey: string }[] {
+  if (!DATE_RE.test(birthDate ?? '')) return [];
+  const list = STAGE_START[species] ?? STAGE_START.other;
+  return list.slice(1).map(([s, m]) => ({ label: STAGE_LABEL[species]?.[s] ?? STAGE_LABEL.other[s], dateKey: addMonthsKey(birthDate, m) }));
+}
+
 export function lifeStage(species: Species, months: number): LifeStage {
   const list = STAGE_START[species] ?? STAGE_START.other;
   let stage: LifeStage = 'baby';

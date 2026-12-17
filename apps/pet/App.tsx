@@ -11,7 +11,7 @@ import { ScheduleScreen } from './src/screens/ScheduleScreen.tsx';
 import { PetForm } from './src/screens/PetForm.tsx';
 import { SettingsScreen } from './src/screens/SettingsScreen.tsx';
 import { color } from './src/theme.ts';
-import { closeTop } from './src/components/backStack.ts';
+import { closeAll } from './src/components/backStack.ts';
 
 type Tab = 'home' | 'health' | 'weight' | 'log' | 'schedule' | 'settings';
 const TABS: { key: Tab; label: string; icon: string }[] = [
@@ -36,12 +36,17 @@ function Main() {
   // 등록 전에는 설정 외 탭은 홈으로 보임
   const current: Tab = hasPet || tab === 'settings' ? tab : 'home';
 
-  // 폰 [뒤로]: 다른 탭이면 홈으로, 홈이면 종료할지 물어봄
+  // 폰 [뒤로]: 확인 창이면 취소, 아니면 열린 화면 다 닫고 홈으로, 이미 홈이면 종료할지 물어봄
   const dialog = useDialog();
   useShellBackButton(async () => {
-    // 병원 요약·응급 카드가 열려 있으면 그것만 닫음
-    if (closeTop()) return 'stay';
-    if (current !== 'home') {
+    // 확인 창이 떠 있으면 그것만 [취소]로 닫음
+    if (dialog.isOpen()) {
+      dialog.dismiss();
+      return 'stay';
+    }
+    // 열린 화면(입력/수정·병원 요약·타임라인 등)은 전부 닫고 홈으로 (댈댈 요청: [뒤로] = 홈, 홈에서만 종료 확인)
+    const closed = closeAll();
+    if (closed || current !== 'home') {
       setTab('home');
       return 'stay';
     }

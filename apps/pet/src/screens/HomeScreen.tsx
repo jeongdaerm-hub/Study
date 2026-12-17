@@ -15,6 +15,8 @@ import { LogEditor } from './LogEditor.tsx';
 import { VetBriefScreen } from './VetBrief.tsx';
 import { EmergencyCardScreen } from './EmergencyCard.tsx';
 import { HandoverScreen } from './Handover.tsx';
+import { TimelineScreen } from './Timeline.tsx';
+import { buildTimeline, onThisDay, onThisDayLine } from '../logic/timeline.ts';
 import { handoverOf, homeLine } from '../logic/handover.ts';
 import { color } from '../theme.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
@@ -30,7 +32,7 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
   const pet = useCurrentPet();
   const [petForm, setPetForm] = useState<'new' | 'edit' | null>(null);
   const [quick, setQuick] = useState<LogKind | null>(null);
-  const [sheet, setSheet] = useState<'brief' | 'emergency' | 'handover' | null>(null);
+  const [sheet, setSheet] = useState<'brief' | 'emergency' | 'handover' | 'timeline' | null>(null);
   const quickDelete = useQuickDelete();
   const now = new Date();
   const today = toDateKey(now);
@@ -74,6 +76,7 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
   const handover = handoverOf(pet);
   const care = handover ? homeLine(handover, db.logs, pet.id, today) : undefined;
   const water = recommendedWaterMl(weight.latest?.kg);
+  const memory = onThisDayLine(onThisDay(buildTimeline(pet, db, now), now));
   const info = [SPECIES_LABEL[pet.species], pet.breed, ageText(pet.birthDate), SEX_LABEL[pet.sex] + (pet.neutered ? '(중성화)' : '')]
     .filter(Boolean)
     .join(' · ');
@@ -99,6 +102,10 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
           <Stat label="오늘 음수" value={`${sum.waterMl}ml`} sub={water ? `참고 ${water}ml` : ''} />
           <Stat label="배변/구토" value={`${sum.poopCount}/${sum.vomitCount}`} sub="회" />
         </View>
+        <Pressable onPress={() => setSheet('timeline')} style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#EEE' }} accessibilityRole="button" accessibilityLabel={`${pet.name}의 타임라인 보기`}>
+          {memory && <Text style={{ color: color.text, fontWeight: '700', marginBottom: 2 }}>📅 {memory}</Text>}
+          <Text style={{ color: color.primary, fontWeight: '700' }}>📖 {pet.name}의 타임라인 ›</Text>
+        </Pressable>
       </Card>
 
       {/* 병원 갈 때 · 응급할 때 */}
@@ -202,6 +209,7 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
       {sheet === 'brief' && <VetBriefScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'emergency' && <EmergencyCardScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'handover' && <HandoverScreen pet={pet} onClose={() => setSheet(null)} />}
+      {sheet === 'timeline' && <TimelineScreen pet={pet} onClose={() => setSheet(null)} />}
       {quick && <LogEditor petId={pet.id} kind={quick} date={today} onClose={() => setQuick(null)} />}
     </Screen>
   );

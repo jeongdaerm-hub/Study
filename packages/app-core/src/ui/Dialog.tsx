@@ -19,6 +19,10 @@ interface ConfirmOptions {
 interface DialogApi {
   confirm: (o: ConfirmOptions) => Promise<boolean>;
   notify: (title: string, message?: string) => Promise<void>;
+  /** 확인 창이 지금 떠 있는지 (폰 [뒤로] 처리용) */
+  isOpen: () => boolean;
+  /** 떠 있는 확인 창을 [취소]로 닫음 (폰 [뒤로] = 취소) */
+  dismiss: () => void;
 }
 
 interface Internal {
@@ -62,7 +66,11 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
     return () => setHosts((h) => h.filter((x) => x !== id));
   }, []);
 
-  const api = useMemo(() => ({ confirm, notify }), [confirm, notify]);
+  const isOpen = useCallback(() => resolver.current !== null, []);
+  const dismiss = useCallback(() => {
+    if (resolver.current) close(false);
+  }, [close]);
+  const api = useMemo(() => ({ confirm, notify, isOpen, dismiss }), [confirm, notify, isOpen, dismiss]);
   const internal = useMemo(
     () => ({ opts, close, topHost: hosts.length ? hosts[hosts.length - 1] : null, register }),
     [opts, close, hosts, register],

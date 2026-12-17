@@ -122,6 +122,8 @@ export function FormModal({
   children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  // 폰 [뒤로] = [취소]: 이 화면만 닫고 아래 화면으로 (앱 종료 확인으로 가지 않게)
+  useBackClose(onClose);
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -157,12 +159,15 @@ export function ViewModal({
   onClose,
   action,
   footer,
+  overlay,
   children,
 }: {
   title: string;
   onClose: () => void;
   action?: { label: string; onPress: () => void };
   footer?: React.ReactNode;
+  /** 화면 전체를 덮는 겹침 (사진 크게 보기 등). 모달 위에 모달을 또 띄우지 않으려고 이 안에 그림 */
+  overlay?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -191,6 +196,7 @@ export function ViewModal({
             <View style={s.inner}>{footer}</View>
           </View>
         )}
+        {overlay}
         <DialogHost />
       </View>
     </Modal>
