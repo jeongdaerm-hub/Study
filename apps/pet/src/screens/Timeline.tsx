@@ -31,7 +31,9 @@ export function TimelineScreen({ pet, onClose }: { pet: Pet; onClose: () => void
     >
       <Card style={{ borderLeftWidth: 4, borderLeftColor: color.primary }}>
         <View style={s.row}>
-          <PetAvatar pet={pet} size={48} />
+          <Pressable disabled={!pet.photo} onPress={() => pet.photo && setView({ photos: [pet.photo], start: 0, caption: pet.name })} accessibilityRole={pet.photo ? 'button' : undefined} accessibilityLabel={pet.photo ? `${pet.name} 사진 크게 보기` : undefined}>
+            <PetAvatar pet={pet} size={48} />
+          </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={s.title}>{pet.name}</Text>
             <Text style={s.sub}>{[ageText(pet.birthDate), `기록된 순간 ${all.length}개`].filter(Boolean).join(' · ')}</Text>
