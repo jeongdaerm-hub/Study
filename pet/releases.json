@@ -1,5 +1,5 @@
 {
- "current": "r18",
+ "current": "r19",
  "releases": [
   {
    "n": 1,
@@ -190,6 +190,16 @@
    "tests": [],
    "at": "2026-12-17T08:08:15Z",
    "archived": true
+  },
+  {
+   "n": 19,
+   "build": "6919dad-202612171236",
+   "commit": "6919dadeea7f13259c2f446794797d8359e8ca43",
+   "tree": "d1c84c140f0831e972239ff080f39d3044181d04",
+   "notes": "Merge pull request #41 from jeongdaerm-hub/claude/pet-p2-timeline",
+   "tests": [],
+   "at": "2026-12-17T12:37:37Z",
+   "archived": true
   }
  ],
  "events": [
@@ -282,6 +292,11 @@
    "type": "release",
    "to": "r18",
    "at": "2026-12-17T08:08:15Z"
+  },
+  {
+   "type": "release",
+   "to": "r19",
+   "at": "2026-12-17T12:37:37Z"
   }
  ]
 }
