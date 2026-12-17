@@ -11,3 +11,4 @@ export * from './src/update/buildInfo.ts';
 export * from './src/admin/adminCode.ts';
 export * from './src/admin/sha256.ts';
 export { isPhotoRef, isDataUri, createPhotoStore, PHOTO_REF_PREFIX, type PhotoStore, type PhotoBackend } from './src/storage/photoStore.ts';
+export { createPhotoSharer, dataUriToBlob, blobToDataUri, type PhotoShareDeps, type PhotoShareResult, type PhotoShareState } from './src/family/photoShare.ts';

@@ -29,6 +29,7 @@ import { BACKUP_COLLECTIONS, mergeRestore } from '../logic/backup.ts';
 import { mapPhotos } from '../logic/photoRefs.ts';
 import { movePhotosOut } from '../logic/storageMigration.ts';
 import { fillEmergencyInfo, MERGE_COLLECTIONS, planMerge } from '../logic/mergePets.ts';
+import { applyRemotePhotos, referencedPhotoIds, withPhotoIdsList } from '../logic/sharedPhotos.ts';
 
 /** 컬렉션별 저장 키 + 형식 검사기 */
 const COLLECTIONS: { [K in Collection]: (x: unknown) => x is PetDb[K][number] } = {
@@ -69,6 +70,8 @@ export interface SyncSource {
   subscribe: (listener: (ops: OutboxOp[]) => void) => () => void;
   /** 저장된 기록을 다 읽으면 끝남 (동기화는 이 뒤에 시작해야 받은 기록이 덮이지 않음) */
   whenReady: () => Promise<void>;
+  /** 기록에 쓰인 사진 아이디 (가족 사진 보관함으로 함께 봄) */
+  photoIds: () => string[];
 }
 
 /** 한 번만 열리는 문: 최초 로드가 끝나면 open() */
@@ -149,11 +152,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   /** 같은 목록의 저장소 쓰기를 순서대로 → 늦게 끝난 옛 쓰기가 새 값을 덮지 않음 */
   const writes = useRef(createKeyedQueue()).current;
   const listeners = useRef(new Set<(ops: OutboxOp[]) => void>());
+  /** 듣는 쪽(가족 동기화)이 붙기 전에 생긴 변경 (업데이트 뒤 처음 붙인 사진 아이디 등) */
+  const pendingOps = useRef<OutboxOp[]>([]);
   /** 최초 로드가 끝나면 열림 → 그 전에 온 가족 기록은 기다렸다가 반영 */
   const loadGate = useRef(createGate()).current;
 
   /** 저장 (remote=true 면 다른 폰에서 받은 것 → 다시 보내지 않음) */
-  const persist = useCallback(async <C extends Collection>(c: C, list: PetDb[C], remote = false): Promise<boolean> => {
+  const persist = useCallback(async <C extends Collection>(c: C, input: PetDb[C], remote = false): Promise<boolean> => {
+    // 사진 아이디(가족과 함께 보는 값)를 사진 목록에 맞춤
+    const list = withPhotoIdsList(c, input as unknown as object[]) as unknown as PetDb[C];
     const prev = ref.current[c];
     const next = { ...ref.current, [c]: list };
     ref.current = next;
@@ -177,11 +184,21 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         ),
       );
       // 기록 속 사진(data URI)을 IndexedDB 로 옮겨 저장 공간 확보 (못 옮기면 그대로)
-      const { db: loaded } = await movePhotosOut(Object.fromEntries(entries) as unknown as PetDb, {
+      const { db: moved } = await movePhotosOut(Object.fromEntries(entries) as unknown as PetDb, {
         save: (c, list) => saveList(keyOf(c), list),
         putPhoto: (u) => webPhotos.put(u),
         removePhotos: (refs) => webPhotos.remove(refs),
       });
+      // 업데이트 뒤 처음: 사진이 있는 기록에 사진 아이디를 붙여 가족에게 보냄 (가족이 없으면 보내지 않음)
+      const loaded = { ...moved };
+      const bootOps: OutboxOp[] = [];
+      for (const c of Object.keys(COLLECTIONS) as Collection[]) {
+        const next = withPhotoIdsList(c, moved[c] as unknown as object[]) as unknown as PetDb[typeof c];
+        if (next === moved[c]) continue;
+        (loaded as Record<Collection, unknown>)[c] = next;
+        bootOps.push(...diffList(c, moved[c] as unknown as Row[], next as unknown as Row[]));
+        await saveList(keyOf(c), next as unknown[]);
+      }
       const granted = await initNotifications('반려동물 일정', PET_CHANNEL).catch(() => false);
       loaded.schedules = await Promise.all(
         loaded.schedules.map(async (item) => {
@@ -198,6 +215,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setCurrent(loaded.pets.some((p) => p.id === saved) ? saved : (loaded.pets[0]?.id ?? null));
       setReady(true);
       loadGate.open();
+      if (bootOps.length) {
+        if (listeners.current.size) for (const fn of listeners.current) fn(bootOps);
+        else pendingOps.current.push(...bootOps);
+      }
     })();
   }, []);
 
@@ -556,8 +577,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             edits.push({ id: ch.id, row: null });
             continue;
           }
-          const merged = mergeLocal(ch.data, local, REMOTE_DEFAULTS[c] ?? {}) as Row;
+          // 가족이 붙인 사진 아이디대로 이 폰의 사진 목록을 맞춤 (없는 사진은 가족 사진 보관함에서 받아 옴)
+          const { row: merged, drop } = applyRemotePhotos(c, mergeLocal(ch.data, local, REMOTE_DEFAULTS[c] ?? {}), local) as { row: Row; drop: string[] };
           if (merged.id !== ch.id || !COLLECTIONS[c](merged)) continue; // 형식이 맞지 않으면 무시
+          if (drop.length) await deletePhotos(drop);
           if (c === 'schedules') {
             const s = merged as unknown as Schedule;
             await cancelReminder(s.notificationId);
@@ -592,8 +615,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         (Object.keys(COLLECTIONS) as Collection[]).flatMap((c) => diffList(c, [], ref.current[c] as unknown as Row[])),
       applyRemote,
       whenReady: () => loadGate.promise,
+      photoIds: () => referencedPhotoIds(ref.current),
       subscribe: (fn) => {
         listeners.current.add(fn);
+        if (pendingOps.current.length) {
+          const ops = pendingOps.current;
+          pendingOps.current = [];
+          fn(ops);
+        }
         return () => listeners.current.delete(fn);
       },
     }),

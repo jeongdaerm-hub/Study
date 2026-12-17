@@ -26,10 +26,71 @@ export interface PhotoStore {
   resolve(uri: string): Promise<string | null>;
   /** 참조만 지움 (다른 주소는 무시) */
   remove(uris: readonly string[]): Promise<void>;
+  /** 이 폰에 있는 사진만 (가족 보관함에서 받지 않음). 올리기용 */
+  local(ref: string): Promise<string | null>;
+  /**
+   * 이 폰에 없는 참조를 가져올 곳 (가족 사진 보관함). 받은 사진은 같은 아이디로 이 폰에 저장
+   * null 이면 끔. 바꾸면 '없음' 기억을 지움
+   */
+  setFallback(fetch: ((id: string) => Promise<string | null>) | null): void;
 }
 
-export function createPhotoStore(backend: () => Promise<PhotoBackend | null>): PhotoStore {
+/** 가족 보관함에서 못 받은 사진은 잠시 다시 묻지 않음 (화면을 그릴 때마다 서버에 묻지 않게) */
+const MISS_TTL_MS = 2 * 60_000;
+
+export function createPhotoStore(backend: () => Promise<PhotoBackend | null>, now: () => number = Date.now): PhotoStore {
   const cache = new Map<string, string>();
+  let fallback: ((id: string) => Promise<string | null>) | null = null;
+  const misses = new Map<string, number>();
+  const inflight = new Map<string, Promise<string | null>>();
+
+  const localGet = async (ref: string): Promise<string | null> => {
+    const hit = cache.get(ref);
+    if (hit) return hit;
+    try {
+      const b = await backend();
+      const data = b ? await b.get(ref.slice(PHOTO_REF_PREFIX.length)) : undefined;
+      if (!isDataUri(data)) return null;
+      cache.set(ref, data);
+      return data;
+    } catch {
+      return null;
+    }
+  };
+
+  /** 가족 보관함에서 받아 이 폰에 같은 아이디로 저장 */
+  const fetchRemote = (ref: string): Promise<string | null> => {
+    const fb = fallback;
+    if (!fb) return Promise.resolve(null);
+    const missedAt = misses.get(ref);
+    if (missedAt !== undefined && now() - missedAt < MISS_TTL_MS) return Promise.resolve(null);
+    let p = inflight.get(ref);
+    if (p) return p;
+    p = (async () => {
+      const id = ref.slice(PHOTO_REF_PREFIX.length);
+      let data: string | null = null;
+      try {
+        data = await fb(id);
+      } catch {
+        data = null;
+      }
+      if (!isDataUri(data)) {
+        misses.set(ref, now());
+        return null;
+      }
+      cache.set(ref, data);
+      try {
+        const b = await backend();
+        await b?.put(id, data);
+      } catch {
+        // 저장 못 해도 이번엔 보여 줌 (다음에 다시 받음)
+      }
+      return data;
+    })().finally(() => inflight.delete(ref));
+    inflight.set(ref, p);
+    return p;
+  };
+
   return {
     async put(dataUri) {
       if (!isDataUri(dataUri)) return null;
@@ -48,17 +109,14 @@ export function createPhotoStore(backend: () => Promise<PhotoBackend | null>): P
     },
     async resolve(uri) {
       if (!isPhotoRef(uri)) return uri;
-      const hit = cache.get(uri);
-      if (hit) return hit;
-      try {
-        const b = await backend();
-        const data = b ? await b.get(uri.slice(PHOTO_REF_PREFIX.length)) : undefined;
-        if (!isDataUri(data)) return null;
-        cache.set(uri, data);
-        return data;
-      } catch {
-        return null;
-      }
+      return (await localGet(uri)) ?? fetchRemote(uri);
+    },
+    async local(ref) {
+      return isPhotoRef(ref) ? localGet(ref) : null;
+    },
+    setFallback(fn) {
+      fallback = fn;
+      misses.clear();
     },
     async remove(uris) {
       const refs = uris.filter(isPhotoRef);

@@ -24,7 +24,7 @@ export interface MergePlan {
 }
 
 /** 내용 비교용 키: 저장 위치·알림·사진 같은 이 폰 전용 값은 빼고 비교 */
-const IGNORE = new Set(['id', 'petId', 'notificationId', 'photos', 'photo', 'scheduleId', 'createdAt', 'updatedAt', 'feederId']);
+const IGNORE = new Set(['id', 'petId', 'notificationId', 'photos', 'photo', 'photoIds', 'photoId', 'scheduleId', 'createdAt', 'updatedAt', 'feederId']);
 export function contentKey(x: object): string {
   const o = x as Record<string, unknown>;
   return JSON.stringify(
