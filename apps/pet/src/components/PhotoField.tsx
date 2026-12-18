@@ -81,7 +81,7 @@ export function PhotoField({
 
 const st = StyleSheet.create({
   thumb: { width: 80, height: 80, borderRadius: 10 },
-  add: { borderWidth: 1, borderStyle: 'dashed', borderColor: color.line, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  add: { borderWidth: 1, borderStyle: 'dashed', borderColor: color.line, alignItems: 'center', justifyContent: 'center', backgroundColor: color.card },
   addText: { textAlign: 'center', color: color.sub, fontSize: 12 },
   remove: { position: 'absolute', top: 4, right: 4, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 10, width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
 });

@@ -126,7 +126,7 @@ export function HomeScreen({
           <Stat label="오늘 음수" value={`${sum.waterMl}ml`} sub={water ? `참고 ${water}ml` : ''} />
           <Stat label="배변/구토" value={`${sum.poopCount}/${sum.vomitCount}`} sub="회" />
         </View>
-        <Pressable onPress={() => setSheet('timeline')} style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#EEE' }} accessibilityRole="button" accessibilityLabel={`${pet.name}의 타임라인 보기`}>
+        <Pressable onPress={() => setSheet('timeline')} style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: color.divider }} accessibilityRole="button" accessibilityLabel={`${pet.name}의 타임라인 보기`}>
           {memory && <Text style={{ color: color.text, fontWeight: '700', marginBottom: 2 }}>📅 {memory}</Text>}
           <Text style={{ color: color.primary, fontWeight: '700' }}>📖 {pet.name}의 타임라인 ›</Text>
         </Pressable>
@@ -268,12 +268,12 @@ export function HomeScreen({
   );
 }
 
-const sheetStyle = { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 12 };
+const sheetStyle = { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: color.card, borderRadius: 14, paddingVertical: 12 };
 const skipStyle = { borderWidth: 1, borderColor: color.line, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 };
 const oneTapStyle = { flex: 1, alignItems: 'center' as const, borderWidth: 1, borderColor: color.primary, backgroundColor: color.primarySoft, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 4 };
-const doneStyle = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, backgroundColor: '#fff', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 8 };
+const doneStyle = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, backgroundColor: color.card, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 8 };
 const undoStyle = { paddingHorizontal: 10, paddingVertical: 6 };
-const quickStyle = { flex: 1, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 14, alignItems: 'center' as const };
+const quickStyle = { flex: 1, backgroundColor: color.card, borderRadius: 14, paddingVertical: 14, alignItems: 'center' as const };
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (

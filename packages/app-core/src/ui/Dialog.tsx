@@ -102,7 +102,7 @@ export function DialogHost() {
   const { opts, close } = ctx;
   return (
     <View style={s.dim}>
-      <View style={s.card} accessibilityRole="alert" aria-modal>
+      <View style={[s.card, { backgroundColor: t.card }]} accessibilityRole="alert" aria-modal>
         <Text style={[s.title, { color: t.text }]}>{opts.title}</Text>
         {!!opts.message && <Text style={[s.msg, { color: t.sub }]}>{opts.message}</Text>}
         <View style={s.row}>

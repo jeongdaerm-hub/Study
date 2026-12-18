@@ -192,7 +192,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
                   {engine && (
                     <View style={{ marginTop: 10, gap: 4 }}>
                       <View style={[s.row, { gap: 6 }]}>
-                        <View style={{ backgroundColor: engine.kind === 'demo' ? '#FFF3E0' : '#E8F5E9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }}>
+                        <View style={{ backgroundColor: engine.kind === 'demo' ? color.warnSoft : color.okSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }}>
                           <Text style={{ fontSize: 12, fontWeight: '700', color: engine.kind === 'demo' ? color.warn : color.ok }}>{engine.label}</Text>
                         </View>
                       </View>
@@ -263,13 +263,13 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
             {step === 'review' && (
               <>
                 {engine?.kind === 'demo' && (
-                  <Card style={{ backgroundColor: '#FFF3E0' }}>
+                  <Card style={{ backgroundColor: color.warnSoft }}>
                     <Text style={{ color: color.warn, fontWeight: '700' }}>예시 결과예요</Text>
                     <Text style={[s.hint, { color: color.warn }]}>실제 사진을 분석한 결과가 아니에요. 스캔 서버를 연결하면 실제 분석이 돼요.</Text>
                   </Card>
                 )}
                 {plan?.petNameMismatch && (
-                  <Card style={{ backgroundColor: '#FFEBEE' }}>
+                  <Card style={{ backgroundColor: color.dangerSoft }}>
                     <Text style={{ color: color.danger, fontWeight: '700' }}>
                       ⚠ 문서의 이름 '{plan.petNameMismatch}' ≠ {pet.name}
                     </Text>
@@ -291,7 +291,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
                     <Text style={[s.section, { marginTop: 16, marginBottom: 8 }]}>{KIND_LABEL[kind]}</Text>
                     <Card style={{ paddingVertical: 4 }}>
                       {list.map((it) => (
-                        <View key={it.key} style={{ borderBottomWidth: 1, borderColor: '#F0F0F3' }}>
+                        <View key={it.key} style={{ borderBottomWidth: 1, borderColor: color.divider }}>
                           <View style={[s.row, { paddingVertical: 12 }]}>
                             <Pressable
                               onPress={() => toggle(it.key)}
@@ -358,7 +358,7 @@ export function ScanFlow({ onClose }: { onClose: () => void }) {
 export function PreparingTile() {
   return (
     <View
-      style={{ width: 96, height: 128, borderRadius: 10, backgroundColor: '#F0F0F3', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+      style={{ width: 96, height: 128, borderRadius: 10, backgroundColor: color.soft, alignItems: 'center', justifyContent: 'center', gap: 6 }}
       accessibilityLabel="사진 불러오는 중"
     >
       <ActivityIndicator color={color.primary} />
@@ -371,7 +371,7 @@ function AddTile({ icon, label, onPress }: { icon: string; label: string; onPres
   return (
     <Pressable
       onPress={onPress}
-      style={{ width: 96, height: 128, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: color.line, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}
+      style={{ width: 96, height: 128, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: color.line, alignItems: 'center', justifyContent: 'center', backgroundColor: color.card }}
       accessibilityRole="button"
       accessibilityLabel={`${label}으로 사진 추가`}
     >
@@ -382,7 +382,7 @@ function AddTile({ icon, label, onPress }: { icon: string; label: string; onPres
 }
 
 function Badge({ text, tone }: { text: string; tone: 'ok' | 'warn' | 'sub' }) {
-  const map = { ok: [color.ok, '#E8F5E9'], warn: [color.warn, '#FFF3E0'], sub: [color.sub, '#F0F0F3'] } as const;
+  const map = { ok: [color.ok, color.okSoft], warn: [color.warn, color.warnSoft], sub: [color.sub, color.soft] } as const;
   const [fg, bg] = map[tone];
   return (
     <View style={{ backgroundColor: bg, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>

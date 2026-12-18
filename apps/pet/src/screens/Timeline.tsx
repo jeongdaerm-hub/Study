@@ -43,7 +43,7 @@ export function TimelineScreen({ pet, onClose }: { pet: Pet; onClose: () => void
       </Card>
 
       {memories.length > 0 && (
-        <Card style={{ backgroundColor: '#FFF8E6' }}>
+        <Card style={{ backgroundColor: color.highlight }}>
           <Text style={s.title}>📅 지난해 오늘</Text>
           {memories.map((m) => (
             <MomentRow key={`otd-${m.moment.key}`} m={m.moment} lead={`${m.yearsAgo}년 전`} onPhoto={open} />
@@ -62,7 +62,7 @@ export function TimelineScreen({ pet, onClose }: { pet: Pet; onClose: () => void
             <Text style={[s.title, { marginTop: 8, marginBottom: 6, color: color.sub }]}>{y.year}년</Text>
             <Card>
               {y.moments.map((m, i) => (
-                <View key={m.key} style={i > 0 ? { borderTopWidth: 1, borderTopColor: '#EEE', marginTop: 10, paddingTop: 10 } : undefined}>
+                <View key={m.key} style={i > 0 ? { borderTopWidth: 1, borderTopColor: color.divider, marginTop: 10, paddingTop: 10 } : undefined}>
                   <MomentRow m={m} lead={dayLabel(m.date)} onPhoto={open} />
                 </View>
               ))}

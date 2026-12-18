@@ -11,7 +11,7 @@ import { LogScreen } from './src/screens/LogScreen.tsx';
 import { ScheduleScreen } from './src/screens/ScheduleScreen.tsx';
 import { PetForm } from './src/screens/PetForm.tsx';
 import { SettingsScreen } from './src/screens/SettingsScreen.tsx';
-import { color } from './src/theme.ts';
+import { color, isDark } from './src/theme.ts';
 import { closeAll } from './src/components/backStack.ts';
 
 type Tab = 'home' | 'health' | 'weight' | 'log' | 'schedule' | 'settings';
@@ -156,7 +156,7 @@ function PetShell() {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={s.root} edges={['top', 'bottom', 'left', 'right']}>
-        <StatusBar barStyle="dark-content" />
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
         <ThemeProvider theme={color}>
           <UpdateGate icon="🐾" forceMessage="안전한 반려동물 건강 기록 관리를 위해 최신 앱으로 업데이트가 필요해요." />
           <WebShell />
@@ -172,7 +172,7 @@ function PetWebApp() {
     <SafeAreaProvider>
     {/* 위쪽(시계·배터리)과 좌우만 비움. 아래는 탭 바가 직접 비움 */}
     <SafeAreaView style={s.root} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
       <ThemeProvider theme={color}>
         <DialogProvider>
           <AppDataProvider>
@@ -189,7 +189,7 @@ function PetWebApp() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg, ...(Platform.OS === 'web' ? { height: '100%' as const } : null) },
-  warn: { backgroundColor: '#FFEBEE', padding: 10, alignItems: 'center' },
+  warn: { backgroundColor: color.dangerSoft, padding: 10, alignItems: 'center' },
   tabBar: { flexDirection: 'row', borderTopWidth: 1, borderColor: color.line, backgroundColor: '#fff' },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 8 },
   tabText: { fontSize: 11, color: color.sub, marginTop: 2 },

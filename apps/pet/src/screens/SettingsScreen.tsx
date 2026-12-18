@@ -1,9 +1,10 @@
 import React from 'react';
 import { Text } from 'react-native';
-import { AppInfoAndAdmin, FamilyPanel } from '@daro/app-core';
+import { AppInfoAndAdmin, FamilyPanel, SelectChips } from '@daro/app-core';
 import { useAppData } from '../state/AppData.tsx';
 import { Card, Screen, SectionTitle, s } from '../components/common.tsx';
 import { BackupCard } from './BackupCard.tsx';
+import { readThemeMode, saveThemeMode, type ThemeMode } from '../theme.ts';
 
 /**
  * 설정
@@ -20,6 +21,23 @@ export function SettingsScreen() {
         <Text style={s.title}>반려동물 {db.pets.length}마리</Text>
         <Text style={[s.hint, { marginTop: 6 }]}>
           기록은 이 폰에 저장돼요. 가족 공유를 켜면 가족과 같은 기록을 함께 보고, 앱을 지워도 다시 로그인하면 돌아와요. (사진은 각 폰에만)
+        </Text>
+      </Card>
+      <SectionTitle title="화면 모드" />
+      <Card>
+        <SelectChips<ThemeMode>
+          options={[
+            { value: 'system', label: '📱 폰 설정대로' },
+            { value: 'light', label: '☀️ 밝게' },
+            { value: 'dark', label: '🌙 어둡게' },
+          ]}
+          value={readThemeMode()}
+          onChange={(v) => {
+            if (v !== readThemeMode()) saveThemeMode(v);
+          }}
+        />
+        <Text style={[s.hint, { marginTop: 6 }]}>
+          고르면 화면이 한 번 새로 열리며 바로 바뀌어요. 기록은 그대로예요. 밤에는 '어둡게'가 눈이 덜 부셔요.
         </Text>
       </Card>
       <BackupCard />

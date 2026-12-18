@@ -45,7 +45,7 @@ export function PetSwitcher({ onAdd }: { onAdd: () => void }) {
 
 const st = StyleSheet.create({
   row: { gap: 8, paddingBottom: 12 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingLeft: 6, paddingRight: 12, borderRadius: 22, backgroundColor: '#fff', borderWidth: 1, borderColor: color.line },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingLeft: 6, paddingRight: 12, borderRadius: 22, backgroundColor: color.card, borderWidth: 1, borderColor: color.line },
   chipOn: { borderColor: color.primary, backgroundColor: color.primarySoft },
   name: { fontWeight: '700', color: color.text },
   add: { paddingLeft: 12, borderStyle: 'dashed' },

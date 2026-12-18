@@ -16,7 +16,7 @@ export function FamilyPanel({ examplePet = '다로' }: { examplePet?: string }) 
   return (
     <View>
       <Text style={[s.section, { color: t.text }]}>가족 공유</Text>
-      <View style={s.card}>
+      <View style={[s.card, { backgroundColor: t.card }]}>
         {!st.configured ? (
           <Text style={[s.hint, { color: t.sub }]}>가족 공유 서버가 아직 연결되지 않았어요. 준비되면 여기서 가족과 기록을 함께 볼 수 있어요.</Text>
         ) : !st.family ? (
@@ -72,8 +72,8 @@ function NoFamily({ examplePet }: { examplePet: string }) {
       )}
       {mode === 'create' && (
         <>
-          <TextInput value={name} onChangeText={setName} maxLength={40} placeholder={`가족 이름 (예: ${examplePet}네)`} style={[s.input, { borderColor: t.line, color: t.text }]} accessibilityLabel="가족 이름" />
-          <TextInput value={myName} onChangeText={setMyName} maxLength={20} placeholder="가족에게 보일 내 이름" style={[s.input, { borderColor: t.line, color: t.text }]} accessibilityLabel="내 이름" />
+          <TextInput value={name} onChangeText={setName} maxLength={40} placeholder={`가족 이름 (예: ${examplePet}네)`} style={[s.input, { backgroundColor: t.card, borderColor: t.line, color: t.text }]} accessibilityLabel="가족 이름" />
+          <TextInput value={myName} onChangeText={setMyName} maxLength={20} placeholder="가족에게 보일 내 이름" style={[s.input, { backgroundColor: t.card, borderColor: t.line, color: t.text }]} accessibilityLabel="내 이름" />
           {busy ? <ActivityIndicator color={t.primary} /> : (
             <Btn label="가족 만들기" disabled={!name.trim() || !myName.trim()} onPress={() => run(async () => { if (await confirmMerge()) await f.createFamily(name, myName); })} />
           )}
@@ -81,8 +81,8 @@ function NoFamily({ examplePet }: { examplePet: string }) {
       )}
       {mode === 'join' && (
         <>
-          <TextInput value={code} onChangeText={(v) => setCode(v.toUpperCase())} autoCapitalize="characters" maxLength={8} placeholder="초대 코드 8자리" style={[s.input, { borderColor: t.line, color: t.text, letterSpacing: 2 }]} accessibilityLabel="초대 코드" />
-          <TextInput value={myName} onChangeText={setMyName} maxLength={20} placeholder="가족에게 보일 내 이름" style={[s.input, { borderColor: t.line, color: t.text }]} accessibilityLabel="내 이름" />
+          <TextInput value={code} onChangeText={(v) => setCode(v.toUpperCase())} autoCapitalize="characters" maxLength={8} placeholder="초대 코드 8자리" style={[s.input, { backgroundColor: t.card, borderColor: t.line, color: t.text, letterSpacing: 2 }]} accessibilityLabel="초대 코드" />
+          <TextInput value={myName} onChangeText={setMyName} maxLength={20} placeholder="가족에게 보일 내 이름" style={[s.input, { backgroundColor: t.card, borderColor: t.line, color: t.text }]} accessibilityLabel="내 이름" />
           {busy ? <ActivityIndicator color={t.primary} /> : (
             <Btn label="참여하기" disabled={code.trim().length !== 8 || !myName.trim()} onPress={() => run(async () => { if (await confirmMerge()) await f.joinFamily(code, myName); })} />
           )}
@@ -248,7 +248,7 @@ function Btn({ label, onPress, disabled, outline }: { label: string; onPress: ()
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      style={[s.btn, outline ? { backgroundColor: '#fff', borderWidth: 1, borderColor: t.line } : { backgroundColor: t.primary }, disabled && { opacity: 0.45 }]}
+      style={[s.btn, outline ? { backgroundColor: t.card, borderWidth: 1, borderColor: t.line } : { backgroundColor: t.primary }, disabled && { opacity: 0.45 }]}
     >
       <Text style={[s.btnText, outline && { color: t.text }]}>{label}</Text>
     </Pressable>

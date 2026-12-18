@@ -340,7 +340,7 @@ function HandoverForm({ pet, base, reuse, onClose }: { pet: Pet; base?: CareHand
       <Label>매일 할 일</Label>
       <View style={{ gap: 8 }}>
         {items.map((i) => (
-          <View key={i.id} style={{ borderWidth: 1, borderColor: color.line, borderRadius: 12, padding: 10, gap: 8, backgroundColor: '#fff' }}>
+          <View key={i.id} style={{ borderWidth: 1, borderColor: color.line, borderRadius: 12, padding: 10, gap: 8, backgroundColor: color.card }}>
             <View style={[s.row, { gap: 8 }]}>
               <View style={{ flex: 1 }}>
                 <Field value={i.label} onChangeText={(v) => set(i.id, { label: v })} placeholder="예) 물 갈아 주기" maxLength={LIMITS.short} accessibilityLabel="할 일" />

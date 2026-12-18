@@ -30,7 +30,8 @@ function WebDateTimeField({ value, onChange, modes = ['date', 'time'], maximumDa
     borderRadius: 10,
     border: `1px solid ${t.line}`,
     color: t.text,
-    background: '#fff',
+    background: t.card,
+    colorScheme: t.dark ? 'dark' : 'light',
     minWidth: 0,
   };
   const set = (kind: 'date' | 'time', v: string) => {
@@ -82,12 +83,12 @@ function NativeDateTimeField({ value, onChange, modes = ['date', 'time'], maximu
     <View>
       <View style={s.row}>
         {modes.includes('date') && (
-          <Pressable style={[s.box, { borderColor: t.line }]} onPress={() => setMode('date')}>
+          <Pressable style={[s.box, { borderColor: t.line, backgroundColor: t.card }]} onPress={() => setMode('date')}>
             <Text style={[s.text, { color: t.text }]}>📅 {dateStr(value).replace(/-/g, '.')}</Text>
           </Pressable>
         )}
         {modes.includes('time') && (
-          <Pressable style={[s.box, { borderColor: t.line }]} onPress={() => setMode('time')}>
+          <Pressable style={[s.box, { borderColor: t.line, backgroundColor: t.card }]} onPress={() => setMode('time')}>
             <Text style={[s.text, { color: t.text }]}>⏰ {timeStr(value)}</Text>
           </Pressable>
         )}

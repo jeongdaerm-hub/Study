@@ -61,7 +61,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
       </Pressable>
       <Pressable
         onPress={() => setAgeList(true)}
-        style={[noSelect, { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 12 }]}
+        style={[noSelect, { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: color.card, borderRadius: 14, padding: 14, marginBottom: 12 }]}
         accessibilityRole="button"
         accessibilityLabel="나이별 체크리스트 열기"
       >
@@ -86,7 +86,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
       {tab === 'visit' && (
         <Pressable
           onPress={() => setCostBook(true)}
-          style={[noSelect, { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 10 }]}
+          style={[noSelect, { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: color.card, borderRadius: 14, padding: 14, marginBottom: 10 }]}
           accessibilityRole="button"
           accessibilityLabel="진료비 가계부 열기"
         >
@@ -147,7 +147,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
                     const flagText = f === 'high' ? '▲ 높음' : f === 'low' ? '▼ 낮음' : f === 'normal' ? '정상' : '';
                     const range = i.refMin !== undefined || i.refMax !== undefined ? `${i.refMin ?? ''}~${i.refMax ?? ''}` : '';
                     return (
-                      <View key={i.name} style={[s.row, { paddingVertical: 5, borderTopWidth: 1, borderColor: '#F3F3F6' }]}>
+                      <View key={i.name} style={[s.row, { paddingVertical: 5, borderTopWidth: 1, borderColor: color.divider }]}>
                         <Text style={{ width: 64, fontWeight: '700', color: color.text }}>{i.name}</Text>
                         <Text style={{ flex: 1, color: color.text }}>
                           {i.value} <Text style={{ color: color.sub, fontSize: 12 }}>{i.unit}</Text>

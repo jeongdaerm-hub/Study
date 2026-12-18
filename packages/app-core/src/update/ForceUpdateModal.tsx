@@ -16,13 +16,13 @@ export function ForceUpdateModal({ visible, message, notes, onUpdate }: Props) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={() => {}}>
       <View style={styles.dim}>
-        <View style={styles.card}>
-          <Text style={styles.title}>필수 업데이트 안내</Text>
-          <Text style={styles.body}>
+        <View style={[styles.card, { backgroundColor: t.card }]}>
+          <Text style={[styles.title, { color: t.text }]}>필수 업데이트 안내</Text>
+          <Text style={[styles.body, { color: t.sub }]}>
             {message ?? '안정적인 서비스 이용을 위해 최신 버전으로 업데이트가 필요해요.'}
           </Text>
           {notes?.map((n) => (
-            <Text key={n} style={styles.note}>• {n}</Text>
+            <Text key={n} style={[styles.note, { color: t.sub }]}>• {n}</Text>
           ))}
           <Pressable style={[styles.btn, { backgroundColor: t.primary }]} onPress={onUpdate} accessibilityLabel="지금 업데이트">
             <Text style={styles.btnText}>지금 업데이트</Text>

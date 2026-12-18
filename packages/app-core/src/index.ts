@@ -97,7 +97,7 @@ export {
 } from './logic/recurrence.ts';
 
 // ui
-export { ThemeProvider, useTheme, defaultTheme, type Theme } from './ui/theme.tsx';
+export { ThemeProvider, useTheme, defaultTheme, darkTheme, type Theme } from './ui/theme.tsx';
 export { Chip, ChipRow, SelectChips, PrimaryButton, Fab, Label } from './ui/components.tsx';
 export { DateTimeField } from './ui/DateTimeField.tsx';
 export { DialogProvider, DialogHost, useDialog } from './ui/Dialog.tsx';
