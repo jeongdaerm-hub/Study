@@ -23,7 +23,8 @@ const RULES = [
   { id: 'secret/hardcoded', re: /(password|passwd|secret|api[_-]?key|token)\s*[:=]\s*['"][^'"\s]{8,}['"]/i },
   { id: 'code/eval', re: /\beval\s*\(|new Function\s*\(/, code: true },
   { id: 'code/html-injection', re: /dangerouslySetInnerHTML|\.innerHTML\s*=|document\.write\(/, code: true },
-  { id: 'net/plain-http', re: /['"`]http:\/\/(?!localhost|127\.0\.0\.1)[^'"`\s]+/, code: true, skipTests: true },
+  // 안드로이드 XML 이름표(xmlns:android="http://schemas.android.com/apk/res/android")는 접속 주소가 아니라 예외
+  { id: 'net/plain-http', re: /['"`]http:\/\/(?!localhost|127\.0\.0\.1|schemas\.android\.com\/apk\/res\/android['"`])[^'"`\s]+/, code: true, skipTests: true },
   { id: 'log/console', re: /console\.(log|info|debug)\(/, code: true, appOnly: true },
 ];
 

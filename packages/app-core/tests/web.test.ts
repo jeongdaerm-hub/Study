@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTime, readWebInfo, shouldReturnToOfficial, webUrl } from '../src/web/info.ts';
 import {
+  quickFromShellUrl,
+  quickScript,
+  startUrlWithQuick,
   createSaveSessions, fitsFileSave, isAllowedAppUrl, isAllowedMessageSource, MAX_SAVE_TEXT, PART_CHARS, parseBridgeRequest, replyScript, sanitizeReminder,
   sanitizeSaveBegin, sanitizeSaveEnd, sanitizeSaveFile, sanitizeSavePart, sendInParts, splitParts,
 } from '../src/web/bridge.ts';
@@ -218,4 +221,20 @@ test('나눠 저장 시작: 이전 웹(to 없음)은 폴더, share 는 공유 �
   assert.deepEqual(sanitizeSaveBegin({ name: 'a.json', to: 'folder' }), { name: 'a.json', to: 'folder' });
   assert.equal(sanitizeSaveBegin({ name: 'a.json', to: 'mail' }), null);
   assert.equal(sanitizeSaveBegin({ name: '../a.json', to: 'share' }), null);
+});
+
+test('홈 화면 위젯 주소: daro://quick/<소문자> 만', () => {
+  assert.equal(quickFromShellUrl('daro://quick/meal'), 'meal');
+  assert.equal(quickFromShellUrl('daro://quick/poop/'), 'poop');
+  assert.equal(quickFromShellUrl('daro://quick/Meal'), null);
+  assert.equal(quickFromShellUrl('daro://quick/meal?x=1'), null);
+  assert.equal(quickFromShellUrl('https://evil.example/quick/meal'), null);
+  assert.equal(quickFromShellUrl('daro://quick/'), null);
+  assert.equal(quickFromShellUrl(null), null);
+  assert.equal(startUrlWithQuick('https://a.github.io/Study/pet/', 'meal'), 'https://a.github.io/Study/pet/?quick=meal');
+  assert.equal(startUrlWithQuick('https://a.github.io/Study/pet/?v=1#x', 'water'), 'https://a.github.io/Study/pet/?v=1&quick=water#x');
+  assert.equal(startUrlWithQuick('https://a.github.io/Study/pet/', null), 'https://a.github.io/Study/pet/');
+  assert.equal(startUrlWithQuick('https://a.github.io/Study/pet/', '"><x'), 'https://a.github.io/Study/pet/');
+  assert.ok(quickScript('meal').includes('f("meal")'));
+  assert.equal(quickScript('a");alert(1);("'), 'true;');
 });

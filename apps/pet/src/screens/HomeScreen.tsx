@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { formatDateTime, PrimaryButton, toDateKey, SyncNowChip } from '@daro/app-core';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
@@ -23,10 +23,26 @@ import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuic
 import { useDoseActions } from '../components/useDoseActions.ts';
 import { Check } from '../components/Check.tsx';
 import { doseText } from '../logic/doses.ts';
+import { ONE_TAP_KINDS, ONE_TAP_LABEL, quickText, type OneTapKind } from '../logic/quickLog.ts';
+import { useOneTap } from '../components/useOneTap.ts';
 
 const QUICK: LogKind[] = ['meal', 'water', 'poop', 'vomit'];
 
-export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight' | 'health') => void }) {
+/** 홈 화면 위젯·바로가기에서 온 원탭 기록 요청 (n = 같은 종류를 또 눌러도 새 요청으로) */
+export interface QuickRequest {
+  kind: OneTapKind;
+  n: number;
+}
+
+export function HomeScreen({
+  goTo,
+  quickRequest,
+  onQuickHandled,
+}: {
+  goTo: (tab: 'schedule' | 'log' | 'weight' | 'health') => void;
+  quickRequest?: QuickRequest | null;
+  onQuickHandled?: () => void;
+}) {
   const { db, loadSample } = useAppData();
   const dose = useDoseActions();
   const pet = useCurrentPet();
@@ -34,6 +50,14 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
   const [quick, setQuick] = useState<LogKind | null>(null);
   const [sheet, setSheet] = useState<'brief' | 'emergency' | 'handover' | 'timeline' | null>(null);
   const quickDelete = useQuickDelete();
+  const oneTap = useOneTap();
+  // 위젯·바로가기에서 온 요청: 지금 보고 있는 반려동물로 바로 기록
+  useEffect(() => {
+    if (!quickRequest) return;
+    onQuickHandled?.();
+    if (pet) void oneTap.record(pet.id, quickRequest.kind);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quickRequest]);
   const now = new Date();
   const today = toDateKey(now);
 
@@ -196,6 +220,35 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
 
       {/* 빠른 기록 */}
       <SectionTitle title="빠른 기록" action={{ label: '생활일지 ›', onPress: () => goTo('log') }} />
+      {/* 원탭 기록: 누르면 지금 시각으로 바로 저장 (아래 큰 버튼은 예전처럼 입력 창) */}
+      <View style={[s.row, { gap: 6, marginBottom: 8 }]}>
+        {ONE_TAP_KINDS.map((k) => (
+          <Pressable
+            key={k}
+            onPress={() => void oneTap.record(pet.id, k)}
+            style={oneTapStyle}
+            accessibilityRole="button"
+            accessibilityLabel={`${ONE_TAP_LABEL[k]} 바로 기록`}
+            accessibilityHint="지금 시각으로 바로 저장해요"
+          >
+            <Text style={{ color: color.primary, fontWeight: '700', fontSize: 13 }} numberOfLines={1}>
+              {LOG_EMOJI[k]} {ONE_TAP_LABEL[k]}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {oneTap.done && (
+        <View style={doneStyle} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          <Text style={{ flex: 1, color: color.text, fontSize: 13 }} numberOfLines={2}>
+            {oneTap.done.again ? `방금 기록했어요 (${quickText(oneTap.done.log)})` : `기록했어요 · ${quickText(oneTap.done.log)}`}
+          </Text>
+          {!oneTap.done.again && (
+            <Pressable onPress={() => void oneTap.undo()} style={undoStyle} accessibilityRole="button" accessibilityLabel="방금 기록 되돌리기">
+              <Text style={{ color: color.primary, fontWeight: '700', fontSize: 13 }}>되돌리기</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       <View style={[s.row, { gap: 8 }]}>
         {QUICK.map((k) => (
           <Pressable key={k} onPress={() => setQuick(k)} style={quickStyle} accessibilityRole="button" accessibilityLabel={`${LOG_LABEL[k]} 기록`}>
@@ -217,6 +270,9 @@ export function HomeScreen({ goTo }: { goTo: (tab: 'schedule' | 'log' | 'weight'
 
 const sheetStyle = { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 12 };
 const skipStyle = { borderWidth: 1, borderColor: color.line, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 };
+const oneTapStyle = { flex: 1, alignItems: 'center' as const, borderWidth: 1, borderColor: color.primary, backgroundColor: color.primarySoft, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 4 };
+const doneStyle = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, backgroundColor: '#fff', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 8 };
+const undoStyle = { paddingHorizontal: 10, paddingVertical: 6 };
 const quickStyle = { flex: 1, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 14, alignItems: 'center' as const };
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {

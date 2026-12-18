@@ -83,6 +83,8 @@ export function redirectToChosenChannel(): boolean {
   const w = webInfo()!;
   const want = readChoice() ?? 'production';
   if (want === w.channel) return false;
-  location.replace(webUrl(w, want));
+  // 홈 화면 위젯으로 열린 경우(?quick=meal): 옮겨 가는 주소에도 그대로 (원탭 기록이 사라지지 않게)
+  const quick = /[?&]quick=([a-z]{1,16})(?:&|$)/.exec(location.search)?.[1];
+  location.replace(`${webUrl(w, want)}${quick ? `?quick=${quick}` : ''}`);
   return true;
 }

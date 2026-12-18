@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { canExitDirectly, DialogProvider, FamilySyncProvider, TestBuildRibbon, ThemeProvider, UpdateGate, useDialog, useShellBackButton, WebShell } from '@daro/app-core';
 import { AppDataProvider, useAppData } from './src/state/AppData.tsx';
-import { HomeScreen } from './src/screens/HomeScreen.tsx';
+import { HomeScreen, type QuickRequest } from './src/screens/HomeScreen.tsx';
+import { isOneTapKind, quickFromSearch, searchWithoutQuick } from './src/logic/quickLog.ts';
 import { HealthScreen } from './src/screens/HealthScreen.tsx';
 import { WeightScreen } from './src/screens/WeightScreen.tsx';
 import { LogScreen } from './src/screens/LogScreen.tsx';
@@ -22,6 +23,23 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'schedule', label: '일정', icon: '🔔' },
   { key: 'settings', label: '설정', icon: '⚙️' },
 ];
+/**
+ * 홈 화면 위젯·바로가기 (F9): 앱이 ?quick=meal 주소로 열리거나, 열려 있을 때 window.__daroQuick('meal') 로 부탁
+ * 처음 주소의 quick 은 읽자마자 지움 (새로 고침해도 다시 기록되지 않게)
+ */
+let quickSeq = 0;
+function takeStartQuick(): QuickRequest | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  const kind = quickFromSearch(window.location.search);
+  if (!kind) return null;
+  try {
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${searchWithoutQuick(window.location.search)}${window.location.hash}`);
+  } catch {
+    // 주소를 못 바꿔도 1분 안 중복은 막힘
+  }
+  return { kind, n: ++quickSeq };
+}
+
 // 반려동물을 등록하기 전에는 홈·설정만
 const FIRST_TABS = TABS.filter((t) => t.key === 'home' || t.key === 'settings');
 
@@ -31,6 +49,23 @@ function Main() {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('home');
   const [addPet, setAddPet] = useState(false);
+  const [quick, setQuick] = useState<QuickRequest | null>(takeStartQuick);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const w = window as unknown as { __daroQuick?: (k: unknown) => void };
+    w.__daroQuick = (k) => {
+      if (isOneTapKind(k)) setQuick({ kind: k, n: ++quickSeq });
+    };
+    return () => {
+      delete w.__daroQuick;
+    };
+  }, []);
+  // 기록하려면 홈 화면이 보여야 함 (열린 입력 창은 그대로 둠: 쓰던 내용이 사라지지 않게)
+  useEffect(() => {
+    if (!quick || !ready) return;
+    if (db.pets.length > 0) setTab('home');
+    else setQuick(null); // 반려동물이 없으면 버림 (나중에 등록할 때 엉뚱하게 기록되지 않게)
+  }, [quick, ready, db.pets.length]);
   const hasPet = db.pets.length > 0;
   const onAddPet = () => setAddPet(true);
   // 등록 전에는 설정 외 탭은 홈으로 보임
@@ -63,7 +98,7 @@ function Main() {
   let body: React.ReactNode;
   if (!ready) body = <ActivityIndicator style={{ marginTop: 48 }} color={color.primary} />;
   else if (tab === 'settings') body = <SettingsScreen />;
-  else if (!hasPet || tab === 'home') body = <HomeScreen goTo={setTab} />;
+  else if (!hasPet || tab === 'home') body = <HomeScreen goTo={setTab} quickRequest={hasPet ? quick : null} onQuickHandled={() => setQuick(null)} />;
   else if (tab === 'health') body = <HealthScreen onAddPet={onAddPet} />;
   else if (tab === 'weight') body = <WeightScreen onAddPet={onAddPet} />;
   else if (tab === 'log') body = <LogScreen onAddPet={onAddPet} />;

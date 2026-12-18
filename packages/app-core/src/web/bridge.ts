@@ -212,6 +212,32 @@ export function isAllowedAppUrl(url: string, allowedPrefix: string): boolean {
 }
 
 /**
+ * 홈 화면 위젯 → 앱 (껍데기 쪽): 위젯 버튼은 'daro://quick/meal' 을 달고 앱을 엶
+ *  - 영문 소문자 1~16자만 받음 (어떤 기록인지는 웹이 다시 확인)
+ *  - 다른 모양이면 null (아무것도 안 함)
+ */
+export function quickFromShellUrl(url: unknown): string | null {
+  if (typeof url !== 'string' || url.length > 100) return null;
+  const m = /^daro:\/\/quick\/([a-z]{1,16})\/?$/.exec(url);
+  return m ? m[1] : null;
+}
+
+/** 앱을 처음 열 때: 웹 주소에 ?quick=… 붙이기 (주소에 이미 ? 가 있으면 & 로) */
+export function startUrlWithQuick(start: string, quick: string | null): string {
+  if (!quick || !/^[a-z]{1,16}$/.test(quick)) return start;
+  const hash = start.indexOf('#');
+  const base = hash >= 0 ? start.slice(0, hash) : start;
+  const tail = hash >= 0 ? start.slice(hash) : '';
+  return `${base}${base.includes('?') ? '&' : '?'}quick=${quick}${tail}`;
+}
+
+/** 앱이 열려 있을 때: 웹에 원탭 기록 부탁 (웹에 받는 곳이 없으면 아무 일 없음) */
+export function quickScript(quick: string): string {
+  if (!/^[a-z]{1,16}$/.test(quick)) return 'true;';
+  return `(function(){var f=window.__daroQuick;if(typeof f==='function'){try{f(${JSON.stringify(quick)});}catch(e){}}})();true;`;
+}
+
+/**
  * 웹이 보낸 요청이 우리 화면에서 왔는지 (껍데기 쪽)
  *  - 요즘 안드로이드 WebView(react-native-webview 14, WebMessageListener)는 요청과 함께
  *    페이지 주소가 아니라 '출처'만 줌 (예: https://jeongdaerm-hub.github.io) → 주소 검사만 하면 모든 요청이 막힘
