@@ -1,1 +1,1 @@
-{"commit": "b7e3a633e9a003b3fd637677c65601ef44ab1131", "tree": "8e2935175d32f558b3514570fa822544f937878e", "branch": "claude/pet-dark-mode", "notes": "다로펫: 상태 안내 (빈 화면 문구 통일, 인터넷 끊김 안내, 마지막 동기화 시간)", "tests": []}
+{"commit": "6e64eb98d6a780f72a69505a4ef2759be7e86333", "tree": "e37fb6fdd9600ef83ad31efd4e74f44f0fe19f14", "branch": "claude/pet-dark-mode", "notes": "다로펫: 알림 정리 (하루 한 번 요약 선택, 같은 일정 중복 알림 막기)", "tests": []}
