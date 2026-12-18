@@ -1,1 +1,1 @@
-{"commit": "c8381da5a606a8984dd777876598335d15ff888c", "tree": "105dca82163f1d96ee9c10f0008b16fcab9c73e0", "branch": "claude/pet-dark-mode", "notes": "다로펫: 하단 탭 6개→5개 (설정은 홈 오른쪽 위 ⚙️), 작은 글자 12pt 이상, README 정정", "tests": []}
+{"commit": "b7e3a633e9a003b3fd637677c65601ef44ab1131", "tree": "8e2935175d32f558b3514570fa822544f937878e", "branch": "claude/pet-dark-mode", "notes": "다로펫: 상태 안내 (빈 화면 문구 통일, 인터넷 끊김 안내, 마지막 동기화 시간)", "tests": []}
