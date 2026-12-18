@@ -1,1 +1,1 @@
-{"build": "58a2882-202612180251", "notes": "다로펫: 원탭 기록 + 안드로이드 홈 화면 위젯 (F9)", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/50212586467"}
+{"build": "d3997f5-202612180255", "notes": "다로펫 위젯: CodeQL 지적 2건 고침 (파일 읽기 순서, 스크립트 값 이스케이프)", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/50213057827"}

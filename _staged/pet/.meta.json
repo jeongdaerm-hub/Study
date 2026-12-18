@@ -1,1 +1,1 @@
-{"commit": "58a28823d83180fd3d22010d97097b58229fddb8", "tree": "2846e4c91bf17fc03c949975e4c56b638e616cba", "branch": "claude/pet-p2-quick-widget", "notes": "다로펫: 원탭 기록 + 안드로이드 홈 화면 위젯 (F9)", "tests": []}
+{"commit": "d3997f5e31b35da9462fe0f5eb814c17ca639807", "tree": "e73ea272adf1243e6619fa036afa395c7ce9aa66", "branch": "claude/pet-p2-quick-widget", "notes": "다로펫 위젯: CodeQL 지적 2건 고침 (파일 읽기 순서, 스크립트 값 이스케이프)", "tests": []}
