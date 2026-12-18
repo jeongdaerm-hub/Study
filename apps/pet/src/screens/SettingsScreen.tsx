@@ -5,6 +5,7 @@ import { useAppData } from '../state/AppData.tsx';
 import { Card, Screen, SectionTitle, s } from '../components/common.tsx';
 import { BackupCard } from './BackupCard.tsx';
 import { color, readThemeMode, saveThemeMode, type ThemeMode } from '../theme.ts';
+import { SUMMARY_HOURS, type NotifyMode } from '../logic/reminders.ts';
 
 /**
  * 설정
@@ -13,7 +14,7 @@ import { color, readThemeMode, saveThemeMode, type ThemeMode } from '../theme.ts
  *    (테스트 앱에서는 처음부터 보임)
  */
 export function SettingsScreen({ onBack }: { onBack?: () => void }) {
-  const { db } = useAppData();
+  const { db, notify, setNotify } = useAppData();
   return (
     <Screen>
       {onBack && (
@@ -29,6 +30,33 @@ export function SettingsScreen({ onBack }: { onBack?: () => void }) {
         <Text style={s.title}>반려동물 {db.pets.length}마리</Text>
         <Text style={[s.hint, { marginTop: 6 }]}>
           기록은 이 폰에 저장돼요. 가족 공유를 켜면 가족과 같은 기록을 함께 보고, 앱을 지워도 다시 로그인하면 돌아와요. (사진은 각 폰에만)
+        </Text>
+      </Card>
+      <SectionTitle title="일정 알림" />
+      <Card>
+        <SelectChips<NotifyMode>
+          options={[
+            { value: 'each', label: '🔔 일정마다' },
+            { value: 'summary', label: '📋 하루 한 번 요약' },
+          ]}
+          value={notify.mode}
+          onChange={(mode) => void setNotify({ ...notify, mode })}
+        />
+        {notify.mode === 'summary' && (
+          <View style={{ marginTop: 10 }}>
+            <Text style={[s.sub, { marginBottom: 6 }]}>요약 받을 시각</Text>
+            <SelectChips<number>
+              options={SUMMARY_HOURS.map((h) => ({ value: h, label: h < 12 ? `오전 ${h}시` : `오후 ${h - 12}시` }))}
+              value={notify.summaryHour}
+              onChange={(summaryHour) => void setNotify({ ...notify, summaryHour })}
+            />
+          </View>
+        )}
+        <Text style={[s.hint, { marginTop: 6 }]}>
+          {notify.mode === 'summary'
+            ? '매일 정한 시각에 그날 일정을 한 번에 알려 줘요. 일정마다 울리던 알림은 꺼져요. 약·영양제처럼 시간을 꼭 맞춰야 하면 일정마다를 권해요.'
+            : '일정마다 정한 시각에 알려 줘요. 똑같은 일정이 두 번 들어가 있어도 알림은 한 번만 울려요.'}
+          {' '}이 폰에만 적용돼요.
         </Text>
       </Card>
       <SectionTitle title="화면 모드" />
