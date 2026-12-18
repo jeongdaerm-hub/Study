@@ -36,10 +36,13 @@ export interface QuickRequest {
 
 export function HomeScreen({
   goTo,
+  onSettings,
   quickRequest,
   onQuickHandled,
 }: {
   goTo: (tab: 'schedule' | 'log' | 'weight' | 'health') => void;
+  /** 오른쪽 위 ⚙️: 설정 화면 열기 */
+  onSettings?: () => void;
   quickRequest?: QuickRequest | null;
   onQuickHandled?: () => void;
 }) {
@@ -77,12 +80,15 @@ export function HomeScreen({
   if (!pet || !data) {
     return (
       <Screen>
-        <Card style={{ marginTop: 24, alignItems: 'center' }}>
+        <View style={{ alignItems: 'flex-end' }}>
+          <SettingsButton onPress={onSettings} />
+        </View>
+        <Card style={{ marginTop: 8, alignItems: 'center' }}>
           <Text style={{ fontSize: 48 }}>🐾</Text>
           <Text style={[s.title, { fontSize: 20, marginTop: 8 }]}>반려동물을 등록해 주세요</Text>
           <Text style={[s.hint, { textAlign: 'center' }]}>여러 마리를 등록하고 건강·체중·생활·일정을 한곳에서 관리해요.</Text>
           <Text style={[s.hint, { textAlign: 'center', color: color.primary, fontWeight: '700' }]}>
-            👪 가족이 이미 다로펫을 쓰고 있다면 등록하지 말고{'\n'}아래 [설정] → 가족 공유 → 초대 코드로 참여하기를 먼저 해 주세요
+            👪 가족이 이미 다로펫을 쓰고 있다면 등록하지 말고{'\n'}오른쪽 위 ⚙️ 설정 → 가족 공유 → 초대 코드로 참여하기를 먼저 해 주세요
           </Text>
           <View style={{ alignSelf: 'stretch', marginTop: 16, gap: 8 }}>
             <PrimaryButton label="반려동물 등록하기" onPress={() => setPetForm('new')} />
@@ -107,7 +113,12 @@ export function HomeScreen({
 
   return (
     <Screen>
-      <PetSwitcher onAdd={() => setPetForm('new')} />
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <PetSwitcher onAdd={() => setPetForm('new')} />
+        </View>
+        <SettingsButton onPress={onSettings} />
+      </View>
       <SyncNowChip />
 
       {/* 프로필 */}
@@ -275,12 +286,28 @@ const doneStyle = { flexDirection: 'row' as const, alignItems: 'center' as const
 const undoStyle = { paddingHorizontal: 10, paddingVertical: 6 };
 const quickStyle = { flex: 1, backgroundColor: color.card, borderRadius: 14, paddingVertical: 14, alignItems: 'center' as const };
 
+/** 홈 오른쪽 위 설정 버튼 (아래 탭에서 옮겨 옴) */
+function SettingsButton({ onPress }: { onPress?: () => void }) {
+  if (!onPress) return null;
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 22, borderWidth: 1, borderColor: color.line, backgroundColor: color.card }}
+      accessibilityRole="button"
+      accessibilityLabel="설정"
+    >
+      <Text style={{ fontSize: 16 }}>⚙️</Text>
+      <Text style={{ color: color.text, fontWeight: '700', fontSize: 13 }}>설정</Text>
+    </Pressable>
+  );
+}
+
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <View style={{ alignItems: 'center', flex: 1 }}>
       <Text style={{ fontSize: 12, color: color.sub }}>{label}</Text>
       <Text style={{ fontSize: 16, fontWeight: '800', color: color.text, marginTop: 2 }}>{value}</Text>
-      {!!sub && <Text style={{ fontSize: 11, color: color.sub }}>{sub}</Text>}
+      {!!sub && <Text style={{ fontSize: 12, color: color.sub }}>{sub}</Text>}
     </View>
   );
 }

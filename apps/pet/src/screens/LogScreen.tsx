@@ -158,7 +158,7 @@ function Mini({ icon, label, value, sub }: { icon: string; label: string; value:
       <Text style={{ fontSize: 18 }}>{icon}</Text>
       <Text style={{ fontSize: 12, color: color.sub }}>{label}</Text>
       <Text style={{ fontWeight: '800', color: color.text }}>{value}</Text>
-      {!!sub && <Text style={{ fontSize: 11, color: color.sub }}>{sub}</Text>}
+      {!!sub && <Text style={{ fontSize: 12, color: color.sub }}>{sub}</Text>}
     </View>
   );
 }

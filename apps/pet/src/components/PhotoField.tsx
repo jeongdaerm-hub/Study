@@ -61,7 +61,7 @@ export function PhotoField({
         {Array.from({ length: preparing }, (_, i) => (
           <View key={`preparing-${i}`} style={[st.thumb, st.add]} accessibilityLabel="사진 불러오는 중">
             <ActivityIndicator color={color.primary} />
-            <Text style={[st.addText, { fontSize: 11, marginTop: 4 }]}>불러오는 중</Text>
+            <Text style={[st.addText, { fontSize: 12, marginTop: 4 }]}>불러오는 중</Text>
           </View>
         ))}
         {!preparing && photos.length < max && (

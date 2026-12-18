@@ -1,10 +1,10 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { AppInfoAndAdmin, FamilyPanel, SelectChips } from '@daro/app-core';
 import { useAppData } from '../state/AppData.tsx';
 import { Card, Screen, SectionTitle, s } from '../components/common.tsx';
 import { BackupCard } from './BackupCard.tsx';
-import { readThemeMode, saveThemeMode, type ThemeMode } from '../theme.ts';
+import { color, readThemeMode, saveThemeMode, type ThemeMode } from '../theme.ts';
 
 /**
  * 설정
@@ -12,10 +12,18 @@ import { readThemeMode, saveThemeMode, type ThemeMode } from '../theme.ts';
  *  - 나(관리자): 앱 정보의 '버전'을 7번 누르면 맨 아래에 관리자 영역이 나타남
  *    (테스트 앱에서는 처음부터 보임)
  */
-export function SettingsScreen() {
+export function SettingsScreen({ onBack }: { onBack?: () => void }) {
   const { db } = useAppData();
   return (
     <Screen>
+      {onBack && (
+        <View style={[s.row, { marginBottom: 8 }]}>
+          <Pressable onPress={onBack} style={{ paddingVertical: 6, paddingRight: 12 }} accessibilityRole="button" accessibilityLabel="홈으로">
+            <Text style={{ color: color.primary, fontWeight: '700', fontSize: 15 }}>‹ 홈</Text>
+          </Pressable>
+          <Text style={[s.title, { fontSize: 20 }]}>⚙️ 설정</Text>
+        </View>
+      )}
       <SectionTitle title="내 기록" />
       <Card>
         <Text style={s.title}>반려동물 {db.pets.length}마리</Text>

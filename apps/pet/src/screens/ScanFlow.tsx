@@ -386,7 +386,7 @@ function Badge({ text, tone }: { text: string; tone: 'ok' | 'warn' | 'sub' }) {
   const [fg, bg] = map[tone];
   return (
     <View style={{ backgroundColor: bg, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-      <Text style={{ color: fg, fontSize: 11, fontWeight: '700' }}>{text}</Text>
+      <Text style={{ color: fg, fontSize: 12, fontWeight: '700' }}>{text}</Text>
     </View>
   );
 }
