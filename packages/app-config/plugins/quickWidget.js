@@ -183,7 +183,12 @@ function withQuickWidget(config, props = {}) {
       write(path.join('res', 'drawable', 'daro_quick_widget_button.xml'), buttonXml(color));
       write(path.join('res', 'xml', 'daro_quick_widget_info.xml'), infoXml());
       const strings = path.join(main, 'res', 'values', 'strings.xml');
-      const xml = fs.existsSync(strings) ? fs.readFileSync(strings, 'utf8') : '<resources>\n</resources>\n';
+      let xml = '<resources>\n</resources>\n';
+      try {
+        xml = fs.readFileSync(strings, 'utf8');
+      } catch (e) {
+        if (/** @type {any} */ (e).code !== 'ENOENT') throw e;
+      }
       fs.writeFileSync(strings, withLabel(xml, label));
       return c;
     },

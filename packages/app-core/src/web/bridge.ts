@@ -234,7 +234,8 @@ export function startUrlWithQuick(start: string, quick: string | null): string {
 /** 앱이 열려 있을 때: 웹에 원탭 기록 부탁 (웹에 받는 곳이 없으면 아무 일 없음) */
 export function quickScript(quick: string): string {
   if (!/^[a-z]{1,16}$/.test(quick)) return 'true;';
-  return `(function(){var f=window.__daroQuick;if(typeof f==='function'){try{f(${JSON.stringify(quick)});}catch(e){}}})();true;`;
+  const arg = JSON.stringify(quick).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029').replace(/</g, '\\u003c');
+  return `(function(){var f=window.__daroQuick;if(typeof f==='function'){try{f(${arg});}catch(e){}}})();true;`;
 }
 
 /**
