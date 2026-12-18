@@ -5,6 +5,7 @@
  *    → 주인은 생활일지에서 맡은 사람이 한 일을 그대로 볼 수 있음
  *  - 약은 일정 탭의 투약(F5)을 그대로 씀, 급식은 자동 급식기 계획·예외 일정을 그대로 보여 줌
  */
+import { isDoseType } from './doses.ts';
 import { addDays, REPEAT_LABEL, toDateKey } from '@daro/app-core/logic.ts';
 import type { CareHandover, DailyLog, FeederPlan, FeederSlot, HandoverItem, Pet, Schedule } from '../types.ts';
 import { daysLabel, slotsForDay, sortSlots } from './feeder.ts';
@@ -131,7 +132,7 @@ export function suggestItems(pet: Pick<Pet, 'species'>, hasFeeder: boolean, make
 export function medicinesFor(schedules: readonly Schedule[], petId: string, h: Pick<CareHandover, 'from' | 'to'>): Schedule[] {
   return schedules
     .filter((s) => {
-      if (s.petId !== petId || s.type !== 'medicine') return false;
+      if (s.petId !== petId || !isDoseType(s.type)) return false;
       const d = toDateKey(new Date(s.dateTime));
       if (s.repeat !== 'none') return d <= h.to;
       return !s.done && d >= h.from && d <= h.to;
@@ -195,7 +196,7 @@ export function handoverText(pet: Pet, h: CareHandover, ctx: { schedules: readon
   for (const i of sortItems(h.items)) lines.push(`- ${i.time ? `${i.time} ` : ''}${i.label}`);
   const meds = medicinesFor(ctx.schedules, pet.id, h);
   if (meds.length) {
-    lines.push('', '💊 약');
+    lines.push('', meds.some((m) => m.type === 'supplement') ? '💊 약·영양제' : '💊 약');
     for (const m of meds) lines.push(`- ${medicineLine(m)}`);
   }
   const feed = feederLines(ctx.feeders, pet.id, h);

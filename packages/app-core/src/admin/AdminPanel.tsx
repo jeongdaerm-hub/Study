@@ -103,7 +103,7 @@ export function AppInfoAndAdmin() {
   return (
     <View>
       <Text style={[s.section, { color: t.text }]}>앱 정보</Text>
-      <View style={s.card}>
+      <View style={[s.card, { backgroundColor: t.card }]}>
         <Pressable onPress={onVersionTap} style={s.row} accessibilityRole="text" accessibilityLabel={`앱 버전 ${info.version}`}>
           <Text style={[s.key, { color: t.sub }]}>버전</Text>
           <Text style={[s.val, { color: t.text }]}>{info.version}</Text>
@@ -119,7 +119,7 @@ export function AppInfoAndAdmin() {
       {admin.unlocked && (
         <>
           <Text style={[s.section, { color: t.text }]}>나(관리자)</Text>
-          <View style={[s.card, { borderWidth: 1, borderColor: '#5B3CC4' }]}>
+          <View style={[s.card, { backgroundColor: t.card, borderWidth: 1, borderColor: '#5B3CC4' }]}>
             <Text style={[s.hint, { color: t.sub }]}>나에게만 보이는 영역이에요. 사용자에게 배포하기 전에 새 버전을 이 폰에서 먼저 확인해요.</Text>
             <View style={s.row}>
               <Text style={[s.key, { color: t.sub }]}>받는 채널</Text>
@@ -150,7 +150,7 @@ export function AppInfoAndAdmin() {
                   <Text style={s.btnText}>{onTest ? '🔄 최신 배포 전 버전 다시 받기' : '🧪 배포 전 버전 확인하기'}</Text>
                 </Pressable>
                 {onTest && (
-                  <Pressable style={[s.btn, { backgroundColor: '#fff', borderWidth: 1, borderColor: t.line }]} onPress={() => run('production')} accessibilityRole="button">
+                  <Pressable style={[s.btn, { backgroundColor: t.card, borderWidth: 1, borderColor: t.line }]} onPress={() => run('production')} accessibilityRole="button">
                     <Text style={[s.btnText, { color: t.text }]}>✅ 공식 버전으로 돌아가기</Text>
                   </Pressable>
                 )}
@@ -352,9 +352,10 @@ function CodeModal({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
       <View style={s.backdrop}>
-        <View style={s.dialog}>
+        <View style={[s.dialog, { backgroundColor: t.card }]}>
           <Text style={[s.dialogTitle, { color: t.text }]}>관리자 코드</Text>
           <TextInput
+            placeholderTextColor={t.placeholder}
             autoFocus
             value={code}
             onChangeText={setCode}
@@ -362,13 +363,13 @@ function CodeModal({
             autoCapitalize="none"
             autoCorrect={false}
             placeholder={`${MIN_CODE_LENGTH}자 이상`}
-            style={[s.input, { borderColor: t.line, color: t.text }]}
+            style={[s.input, { borderColor: t.line, color: t.text, backgroundColor: t.card }]}
             onSubmitEditing={submit}
             accessibilityLabel="관리자 코드"
           />
           {!!msg && <Text style={{ color: t.danger, marginTop: 8 }}>{msg}</Text>}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
-            <Pressable style={[s.btn, { flex: 1, backgroundColor: '#fff', borderWidth: 1, borderColor: t.line }]} onPress={close}>
+            <Pressable style={[s.btn, { flex: 1, backgroundColor: t.card, borderWidth: 1, borderColor: t.line }]} onPress={close}>
               <Text style={[s.btnText, { color: t.text }]}>취소</Text>
             </Pressable>
             <Pressable style={[s.btn, { flex: 1, backgroundColor: t.primary }, busy && { opacity: 0.5 }]} onPress={submit} disabled={busy}>

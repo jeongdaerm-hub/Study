@@ -23,7 +23,7 @@ function detail(l: DailyLog): string {
   if (l.kind === 'water') return l.amount ? `${l.amount}ml` : '';
   if (l.kind === 'poop' && l.poop) return POOP_LABEL[l.poop];
   if (l.kind === 'vomit' && l.vomit) return VOMIT_LABEL[l.vomit];
-  if (l.kind === 'medicine') return [l.medicine, l.dose ? DOSE_LABEL[l.dose] : ''].filter(Boolean).join(' · ');
+  if (l.kind === 'medicine') return [l.supplement ? '🌿 영양제' : '', l.medicine, l.dose ? DOSE_LABEL[l.dose] : ''].filter(Boolean).join(' · ');
   return '';
 }
 const isAbnormal = (l: DailyLog) => (l.kind === 'poop' && l.poop !== 'normal') || l.kind === 'vomit';
@@ -95,7 +95,7 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
       {list.length > 0 && <Text style={[s.hint, { marginTop: 0, marginBottom: 6 }]}>💡 눌러서 수정 · 꾹 눌러서 삭제</Text>}
       <Card>
         {rows.length === 0 ? (
-          <EmptyState icon="📝" text={'이 날 기록이 없어요.\n아래 [기록하기]로 추가해 보세요.'} />
+          <EmptyState icon="📝" text={'아직 이 날 기록이 없어요.\n오른쪽 아래 [기록하기]로 추가해 보세요.'} />
         ) : (
           rows.map(({ l, gap }) =>
             gap ? (
@@ -158,7 +158,7 @@ function Mini({ icon, label, value, sub }: { icon: string; label: string; value:
       <Text style={{ fontSize: 18 }}>{icon}</Text>
       <Text style={{ fontSize: 12, color: color.sub }}>{label}</Text>
       <Text style={{ fontWeight: '800', color: color.text }}>{value}</Text>
-      {!!sub && <Text style={{ fontSize: 11, color: color.sub }}>{sub}</Text>}
+      {!!sub && <Text style={{ fontSize: 12, color: color.sub }}>{sub}</Text>}
     </View>
   );
 }

@@ -27,6 +27,7 @@ export const VOMIT_LABEL: Record<VomitType, string> = {
 export const SCHEDULE_LABEL: Record<ScheduleType, string> = {
   vaccine: '예방접종',
   medicine: '투약',
+  supplement: '영양제',
   hospital: '병원 방문',
   grooming: '미용',
   etc: '기타',
@@ -34,6 +35,7 @@ export const SCHEDULE_LABEL: Record<ScheduleType, string> = {
 export const SCHEDULE_EMOJI: Record<ScheduleType, string> = {
   vaccine: '💉',
   medicine: '💊',
+  supplement: '🌿',
   hospital: '🏥',
   grooming: '✂️',
   etc: '📌',

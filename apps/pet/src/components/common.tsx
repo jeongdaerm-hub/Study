@@ -46,9 +46,9 @@ export function EmptyState({ icon, text }: { icon: string; text: string }) {
 
 /** 상태 배지: 색 + 아이콘 + 글자 (색만으로 구분하지 않음) */
 const LEVEL = {
-  ok: { label: '양호', icon: '●', fg: color.ok, bg: '#E8F5E9' },
-  watch: { label: '관찰', icon: '▲', fg: color.warn, bg: '#FFF3E0' },
-  vet: { label: '병원 권장', icon: '■', fg: color.danger, bg: '#FFEBEE' },
+  ok: { label: '양호', icon: '●', fg: color.ok, bg: color.okSoft },
+  watch: { label: '관찰', icon: '▲', fg: color.warn, bg: color.warnSoft },
+  vet: { label: '병원 권장', icon: '■', fg: color.danger, bg: color.dangerSoft },
 } as const;
 
 export function LevelBadge({ level }: { level: Level }) {
@@ -97,7 +97,7 @@ export function Field({ label, ...props }: TextInputProps & { label?: string }) 
   return (
     <View>
       {label && <Label>{label}</Label>}
-      <TextInput placeholderTextColor="#A0A0A8" style={[s.input, props.multiline && s.multi]} {...props} />
+      <TextInput placeholderTextColor={color.placeholder} style={[s.input, props.multiline && s.multi]} {...props} />
     </View>
   );
 }
@@ -192,7 +192,7 @@ export function ViewModal({
           <View style={s.inner}>{children}</View>
         </ScrollView>
         {footer && (
-          <View style={{ padding: 12, paddingBottom: 12 + insets.bottom, borderTopWidth: 1, borderColor: color.line, backgroundColor: '#fff' }}>
+          <View style={{ padding: 12, paddingBottom: 12 + insets.bottom, borderTopWidth: 1, borderColor: color.line, backgroundColor: color.card }}>
             <View style={s.inner}>{footer}</View>
           </View>
         )}
@@ -219,7 +219,7 @@ export function Screen({ children, footer }: { children: React.ReactNode; footer
 }
 
 export const s = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderRadius: 16, padding: 16, marginBottom: 12 },
+  card: { backgroundColor: color.card, borderRadius: 16, padding: 16, marginBottom: 12 },
   sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 8 },
   section: { fontSize: 17, fontWeight: '800', color: color.text },
   sectionAction: { color: color.primary, fontWeight: '700' },
@@ -227,14 +227,14 @@ export const s = StyleSheet.create({
   emptyText: { color: color.sub, textAlign: 'center', lineHeight: 20 },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, alignSelf: 'flex-start' },
   badgeText: { fontSize: 12, fontWeight: '700' },
-  seg: { flexDirection: 'row', backgroundColor: '#ECECF0', borderRadius: 12, padding: 3, marginBottom: 12 },
+  seg: { flexDirection: 'row', backgroundColor: color.soft, borderRadius: 12, padding: 3, marginBottom: 12 },
   segItem: { flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center' },
-  segOn: { backgroundColor: '#fff' },
+  segOn: { backgroundColor: color.card },
   segText: { color: color.sub, fontWeight: '600' },
   segTextOn: { color: color.text, fontWeight: '800' },
-  input: { borderWidth: 1, borderColor: color.line, borderRadius: 10, padding: 12, fontSize: 15, backgroundColor: '#fff', color: color.text },
+  input: { borderWidth: 1, borderColor: color.line, borderRadius: 10, padding: 12, fontSize: 15, backgroundColor: color.card, color: color.text },
   multi: { minHeight: 96, textAlignVertical: 'top' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderColor: color.line, backgroundColor: '#fff' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderColor: color.line, backgroundColor: color.card },
   headerBtn: { color: color.sub, fontSize: 15, width: 40 },
   headerTitle: { fontSize: 17, fontWeight: '700', color: color.text },
   body: { padding: 16, paddingBottom: 48 },
@@ -242,7 +242,7 @@ export const s = StyleSheet.create({
   delete: { alignItems: 'center', padding: 14, marginTop: 8 },
   screen: { padding: 16, paddingBottom: 96 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rowItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderColor: '#F0F0F3' },
+  rowItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderColor: color.divider },
   title: { fontSize: 16, fontWeight: '700', color: color.text },
   sub: { fontSize: 13, color: color.sub, marginTop: 2 },
   hint: { fontSize: 12, color: color.sub, marginTop: 6, lineHeight: 18 },

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Image, View, type ImageResizeMode, type ImageStyle, type StyleProp } from 'react-native';
+import { color } from '../theme.ts';
 import { isPhotoRef, webPhotos } from '@daro/app-core';
 
 /**
@@ -22,6 +23,6 @@ export function PhotoImage({ uri, style, resizeMode }: { uri: string; style: Sty
       alive = false;
     };
   }, [uri]);
-  if (!src) return <View style={[style as object, { backgroundColor: '#ECECF0' }]} />;
+  if (!src) return <View style={[style as object, { backgroundColor: color.soft }]} />;
   return <Image source={{ uri: src }} style={style} resizeMode={resizeMode} />;
 }

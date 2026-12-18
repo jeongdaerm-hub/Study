@@ -5,7 +5,13 @@
  *  - 기록은 생활일지(logs)에 들어가서 가족 공유·백업이 그대로 됨 (서버 변경 없음)
  */
 import { toDateKey } from '@daro/app-core/logic.ts';
-import type { DailyLog, DoseStatus, Schedule } from '../types.ts';
+import type { DailyLog, DoseStatus, Schedule, ScheduleType } from '../types.ts';
+
+/** 줬어요·건너뜀을 기록하는 일정: 투약과 영양제 */
+export const isDoseType = (t: ScheduleType): boolean => t === 'medicine' || t === 'supplement';
+
+/** 기록 한 줄의 이름표: '영양제' / '투약' */
+export const doseKindLabel = (l: Pick<DailyLog, 'supplement'>): string => (l.supplement ? '영양제' : '투약');
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const at = (l: DailyLog) => {
@@ -27,6 +33,7 @@ export function doseLog(s: Schedule, status: DoseStatus, now: Date, id: string):
     dose: status,
     scheduleId: s.id,
     dueAt: s.dateTime,
+    ...(s.type === 'supplement' ? { supplement: true } : {}),
     memo: '',
     photos: [],
   };

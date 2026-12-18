@@ -7,7 +7,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
   return (
     <Pressable
       onPress={onPress}
-      style={[s.chip, { borderColor: t.line }, selected && { borderColor: t.primary, backgroundColor: t.primarySoft }]}
+      style={[s.chip, { borderColor: t.line, backgroundColor: t.card }, selected && { borderColor: t.primary, backgroundColor: t.primarySoft }]}
       accessibilityRole="button"
       accessibilityState={{ selected }}
     >

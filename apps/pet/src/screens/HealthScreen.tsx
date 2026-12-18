@@ -61,7 +61,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
       </Pressable>
       <Pressable
         onPress={() => setAgeList(true)}
-        style={[noSelect, { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 12 }]}
+        style={[noSelect, { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: color.card, borderRadius: 14, padding: 14, marginBottom: 12 }]}
         accessibilityRole="button"
         accessibilityLabel="나이별 체크리스트 열기"
       >
@@ -86,7 +86,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
       {tab === 'visit' && (
         <Pressable
           onPress={() => setCostBook(true)}
-          style={[noSelect, { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 10 }]}
+          style={[noSelect, { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: color.card, borderRadius: 14, padding: 14, marginBottom: 10 }]}
           accessibilityRole="button"
           accessibilityLabel="진료비 가계부 열기"
         >
@@ -100,7 +100,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
       )}
       {tab === 'visit' && (
         <Card>
-          {visits.length === 0 && <EmptyState icon="🏥" text="진료 기록이 없어요." />}
+          {visits.length === 0 && <EmptyState icon="🏥" text={'아직 진료 기록이 없어요.\n오른쪽 아래 [진료 기록]으로 추가해 보세요.'} />}
           {visits.map((v) => (
             <Pressable
               key={v.id}
@@ -124,7 +124,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
 
       {tab === 'lab' && (
         <>
-          {labs.length === 0 && <Card><EmptyState icon="🧪" text={'검사 결과가 없어요.\n검사지의 수치와 참고 범위를 입력하면 높음/낮음을 표시해요.'} /></Card>}
+          {labs.length === 0 && <Card><EmptyState icon="🧪" text={'아직 검사 결과가 없어요.\n오른쪽 아래 [검사 결과]로 수치와 참고 범위를 넣으면 높음/낮음을 표시해요.'} /></Card>}
           {labs.map((l) => {
             const bad = abnormalItems(l).length;
             return (
@@ -147,7 +147,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
                     const flagText = f === 'high' ? '▲ 높음' : f === 'low' ? '▼ 낮음' : f === 'normal' ? '정상' : '';
                     const range = i.refMin !== undefined || i.refMax !== undefined ? `${i.refMin ?? ''}~${i.refMax ?? ''}` : '';
                     return (
-                      <View key={i.name} style={[s.row, { paddingVertical: 5, borderTopWidth: 1, borderColor: '#F3F3F6' }]}>
+                      <View key={i.name} style={[s.row, { paddingVertical: 5, borderTopWidth: 1, borderColor: color.divider }]}>
                         <Text style={{ width: 64, fontWeight: '700', color: color.text }}>{i.name}</Text>
                         <Text style={{ flex: 1, color: color.text }}>
                           {i.value} <Text style={{ color: color.sub, fontSize: 12 }}>{i.unit}</Text>
@@ -176,7 +176,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
 
       {tab === 'vaccine' && (
         <Card>
-          {vaccines.length === 0 && <EmptyState icon="💉" text={'접종 기록이 없어요.\n다음 접종일을 입력하면 일정과 알림이 자동 등록돼요.'} />}
+          {vaccines.length === 0 && <EmptyState icon="💉" text={'아직 접종 기록이 없어요.\n오른쪽 아래 [접종 기록]으로 다음 접종일을 넣으면 일정과 알림이 자동 등록돼요.'} />}
           {vaccines.map((v) => {
             const st = latest.has(v.id) ? vaccineStatus(v) : 'none';
             const d = v.nextDate ? daysUntil(v.nextDate) : 0;

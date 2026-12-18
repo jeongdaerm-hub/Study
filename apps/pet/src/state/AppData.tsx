@@ -17,14 +17,16 @@ import {
   storageKey,
 } from '@daro/app-core';
 import type { Collection, DoseStatus, FeederPlan, PetDb, Schedule, ScheduleType, Vaccination } from '../types.ts';
-import { doseForOccurrence, doseLog } from '../logic/doses.ts';
+import { doseForOccurrence, doseLog, isDoseType } from '../logic/doses.ts';
 import { feederReminders, runFeeders } from '../logic/feeder.ts';
+import { isAutoDose, runAutoDoses } from '../logic/autoDose.ts';
 import { preventionSchedule } from '../logic/health.ts';
 import type { ImportItem } from '@daro/health-scan';
 import { diffList, mergeLocal, type OutboxOp, type RemoteChange, type Row } from '@daro/sync-core';
 import { isFeeder, isLab, isLog, isPet, isSchedule, isVaccine, isVisit, isWeight } from '../logic/validate.ts';
 import { PET_CHANNEL, schedulePetReminder } from '../notifications.ts';
 import { buildSample } from '../data/sample.ts';
+import { DEFAULT_NOTIFY, dailySummaries, readNotifySettings, reminderSig, reminderTargets, type NotifySettings } from '../logic/reminders.ts';
 import { BACKUP_COLLECTIONS, mergeRestore } from '../logic/backup.ts';
 import { mapPhotos } from '../logic/photoRefs.ts';
 import { movePhotosOut } from '../logic/storageMigration.ts';
@@ -46,6 +48,11 @@ const keyOf = (c: Collection) => storageKey('pet', c, 2);
 /** 이 폰에 예약한 급식 알림 번호 (폰마다 다름 → 공유 안 함) */
 const FEEDER_NOTIFS_KEY = storageKey('pet', 'feeder-notifs', 1);
 const REPLAN_MS = 6 * 60 * 60 * 1000;
+/** 일정 알림 장부: 일정 id → { 알림 번호, 내용 서명 }. 이 폰이 건 알림을 빠짐없이 기억 (중복·남은 알림 정리용) */
+const SCHEDULE_NOTIFS_KEY = storageKey('pet', 'schedule-notifs', 1);
+const SUMMARY_NOTIFS_KEY = storageKey('pet', 'summary-notifs', 1);
+const NOTIFY_SETTINGS_KEY = storageKey('pet', 'notify-settings', 1);
+type NotifBook = Record<string, { id: string; sig: string }>;
 const CURRENT_KEY = storageKey('pet', 'current', 2);
 
 /** 다른 폰에서 받은 기록에 없는 '기기 전용' 값의 기본값 (사진은 각 폰에만) */
@@ -109,6 +116,9 @@ interface AppData {
   restoreBackup: (incoming: PetDb, opts?: { keepPhotos?: boolean }) => Promise<boolean>;
   /** 가족 공유 동기화 연결점 */
   syncSource: SyncSource;
+  /** 이 폰의 일정 알림 방식 (일정마다 / 하루 한 번 요약) */
+  notify: NotifySettings;
+  setNotify: (n: NotifySettings) => Promise<void>;
   /** 사진 인식 결과 저장 → 기록 + 일정 동기화 */
   importScan: (petId: string, items: ImportItem[], opts: ImportOptions) => Promise<ImportSummary>;
 }
@@ -147,6 +157,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [db, setDb] = useState<PetDb>(EMPTY);
   const [currentPetId, setCurrent] = useState<string | null>(null);
   const [saveError, setSaveError] = useState(false);
+  const [notify, setNotifyState] = useState<NotifySettings>(DEFAULT_NOTIFY);
   // 최신 데이터는 ref 가 기준 (persist·최초 로드에서만 바꿈). 그리기 때 덮어쓰면 아직 반영 안 된 옛 화면 값으로 되돌아갈 수 있음
   const ref = useRef(db);
   /** 같은 목록의 저장소 쓰기를 순서대로 → 늦게 끝난 옛 쓰기가 새 값을 덮지 않음 */
@@ -199,15 +210,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         bootOps.push(...diffList(c, moved[c] as unknown as Row[], next as unknown as Row[]));
         await saveList(keyOf(c), next as unknown[]);
       }
-      const granted = await initNotifications('반려동물 일정', PET_CHANNEL).catch(() => false);
-      loaded.schedules = await Promise.all(
-        loaded.schedules.map(async (item) => {
-          const next = rollForward(item);
-          if (next === item || !granted) return next;
-          await cancelReminder(item.notificationId);
-          return { ...next, notificationId: await schedulePetReminder(next, loaded.pets) };
-        }),
-      );
+      await initNotifications('반려동물 일정', PET_CHANNEL).catch(() => false);
+      // 지난 반복 일정은 다음 회차로 (알림은 아래 '일정 알림 맞추기'가 한 곳에서 다시 검)
+      // 영양제 자동 기록 일정은 지난 회차를 먼저 기록해야 해서 여기서 넘기지 않음 (아래 '영양제 자동 기록'이 넘김)
+      loaded.schedules = loaded.schedules.map((item) => (isAutoDose(item) ? item : rollForward(item)));
+      const [savedNotify] = await loadList<NotifySettings>(NOTIFY_SETTINGS_KEY);
+      setNotifyState(readNotifySettings(savedNotify));
       ref.current = loaded;
       setDb(loaded);
       await saveList(keyOf('schedules'), loaded.schedules);
@@ -305,13 +313,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [persist, currentPetId, setCurrentPetId],
   );
 
-  /** 일정 저장: 기존 알림 취소 → 재예약 */
+  /** 일정 저장: 알림은 '일정 알림 맞추기'가 한 곳에서 순서대로 다시 검 (연타해도 알림이 두 번 걸리지 않게) */
   const saveSchedule = useCallback(
     async (s: Schedule) => {
       const prev = ref.current.schedules.find((x) => x.id === s.id);
-      await cancelReminder(prev?.notificationId);
-      const notificationId = await schedulePetReminder(s, ref.current.pets).catch(() => undefined);
-      await persist('schedules', [{ ...s, notificationId }, ...ref.current.schedules.filter((x) => x.id !== s.id)]);
+      await persist('schedules', [{ ...s, notificationId: prev?.notificationId }, ...ref.current.schedules.filter((x) => x.id !== s.id)]);
     },
     [persist],
   );
@@ -336,8 +342,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const s = ref.current.schedules.find((x) => x.id === id);
       if (!s) return;
       // 투약 일정 완료 = [줬어요] (시간을 생활일지에 남김)
-      if (s.type === 'medicine' && !s.done) return recordDose(id, 'given');
-      if (s.type === 'medicine' && s.done) {
+      if (isDoseType(s.type) && !s.done) return recordDose(id, 'given');
+      if (isDoseType(s.type) && s.done) {
         // 완료를 되돌리면 이 회차에 남긴 투약 기록도 지움
         const log = doseForOccurrence(ref.current.logs, s);
         if (log) await remove('logs', log.id);
@@ -389,6 +395,39 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     }
   }, [persist]);
 
+  /**
+   * 영양제 자동 기록: 시간이 지난 회차를 '줬어요'로 생활일지에 남기고 일정을 다음 회차로
+   * (기록 ID 가 회차마다 정해져 있어 가족 폰 두 대가 같이 만들어도 한 줄)
+   */
+  const autoDoseChain = useRef<Promise<void>>(Promise.resolve());
+  const tickAutoDoses = useCallback(() => {
+    // 한 번에 하나씩 (앱 켤 때·1분마다·일정이 바뀔 때가 겹쳐도 기록이 두 번 생기지 않게)
+    const next = autoDoseChain.current.then(autoDoseOnce, autoDoseOnce).catch(() => undefined);
+    autoDoseChain.current = next;
+    return next;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [persist]);
+  async function autoDoseOnce() {
+    const before = ref.current.schedules;
+    const r = runAutoDoses(before, ref.current.logs, new Date());
+    if (!r.schedules.length) return;
+    if (r.logs.length) {
+      const have = new Set(ref.current.logs.map((l) => l.id));
+      const fresh = r.logs.filter((l) => !have.has(l.id));
+      if (fresh.length) await persist('logs', [...fresh, ...ref.current.logs]);
+    }
+    const next = new Map(r.schedules.map((s) => [s.id, s]));
+    const was = new Map(before.map((s) => [s.id, s.dateTime]));
+    // 그사이 바뀐 일정(시간을 고쳤거나 직접 [줬어요])은 건드리지 않음
+    await persist(
+      'schedules',
+      ref.current.schedules.map((s) => {
+        const n = next.get(s.id);
+        return n && s.dateTime === was.get(s.id) && !s.done ? { ...s, dateTime: n.dateTime, done: n.done } : s;
+      }),
+    );
+  }
+
   /** 급식 알림 다시 예약: 급식기·예외가 바뀌었거나 6시간이 지났을 때만 (앞으로 7일) */
   const planned = useRef<{ sig: string; at: number }>({ sig: '', at: 0 });
   const replanReminders = useCallback(async () => {
@@ -419,21 +458,106 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     if (ready) void replanReminders();
   }, [ready, db.feeders, db.pets, replanReminders]);
 
+  /**
+   * 일정 알림 맞추기 (한 곳에서, 한 번에 하나씩)
+   * - 장부에 적힌 이 폰의 알림과 지금 일정을 비교해서 바뀐 것만 취소·재예약
+   * - 똑같은 일정이 여럿이면 알림은 하나만, 끝난·지운 일정의 알림은 취소
+   * - '하루 요약'이면 일정별 알림은 모두 끄고 매일 정한 시각에 요약 알림 1개 (앞으로 7일)
+   */
+  const notifyRef = useRef(notify);
+  notifyRef.current = notify;
+  const reminderChain = useRef<Promise<void>>(Promise.resolve());
+  const summaryPlanned = useRef<{ sig: string; at: number }>({ sig: '', at: 0 });
+  const syncScheduleReminders = useCallback(() => {
+    const run = async () => {
+      const cur = ref.current;
+      const mode = notifyRef.current;
+      const name = (id: string) => cur.pets.find((p) => p.id === id)?.name ?? '';
+      const [rawBook] = await loadList<NotifBook>(SCHEDULE_NOTIFS_KEY);
+      const book: NotifBook = { ...(rawBook && typeof rawBook === 'object' ? rawBook : {}) };
+      // 예전 버전이 건 알림(장부에 없음)도 한 번 정리되도록 장부에 올림
+      for (const x of cur.schedules) if (x.notificationId && !book[x.id]) book[x.id] = { id: x.notificationId, sig: '' };
+      const wanted = mode.mode === 'each' ? reminderTargets(cur.schedules) : new Set<string>();
+      const byId = new Map(cur.schedules.map((x) => [x.id, x]));
+      let changed = false;
+      for (const [sid, entry] of Object.entries(book)) {
+        const x = byId.get(sid);
+        if (x && wanted.has(sid) && entry.sig === reminderSig(x, name(x.petId))) continue;
+        await cancelReminder(entry.id);
+        delete book[sid];
+        changed = true;
+      }
+      for (const sid of wanted) {
+        if (book[sid]) continue;
+        const x = byId.get(sid)!;
+        const id = await schedulePetReminder(x, cur.pets).catch(() => undefined);
+        if (id) {
+          book[sid] = { id, sig: reminderSig(x, name(x.petId)) };
+          changed = true;
+        }
+      }
+      if (changed || rawBook === undefined) await saveList(SCHEDULE_NOTIFS_KEY, [book]);
+
+      // 하루 요약 알림
+      const summaries = mode.mode === 'summary' ? dailySummaries(cur.schedules, cur.pets, new Date(), mode.summaryHour) : [];
+      const sumSig = JSON.stringify(summaries.map((n) => [n.at.getTime(), n.title, n.body]));
+      if (sumSig !== summaryPlanned.current.sig || Date.now() - summaryPlanned.current.at > REPLAN_MS) {
+        summaryPlanned.current = { sig: sumSig, at: Date.now() };
+        const old = await loadList<string>(SUMMARY_NOTIFS_KEY);
+        for (const id of old) await cancelReminder(id);
+        const ids: string[] = [];
+        for (const n of summaries) {
+          const id = await scheduleReminder({ title: n.title, body: n.body, dateTime: n.at.toISOString(), remindBefore: 0, repeat: 'none', done: false, channelId: PET_CHANNEL }).catch(() => undefined);
+          if (id) ids.push(id);
+        }
+        await saveList(SUMMARY_NOTIFS_KEY, ids);
+      }
+
+      // 일정 목록의 🔔 표시만 맞춤 (그사이 바뀐 일정 내용은 그대로 두고 알림 번호만)
+      const latest = ref.current.schedules;
+      if (latest.some((x) => (x.notificationId ?? undefined) !== book[x.id]?.id)) {
+        await persist('schedules', latest.map((x) => (x.notificationId === book[x.id]?.id ? x : { ...x, notificationId: book[x.id]?.id })), true);
+      }
+    };
+    const next = reminderChain.current.then(run, run).catch(() => undefined);
+    reminderChain.current = next;
+    return next;
+  }, [persist]);
+
+  useEffect(() => {
+    if (ready) void syncScheduleReminders();
+  }, [ready, db.schedules, db.pets, notify, syncScheduleReminders]);
+
+  const setNotify = useCallback(async (n: NotifySettings) => {
+    const v = readNotifySettings(n);
+    setNotifyState(v);
+    await saveList(NOTIFY_SETTINGS_KEY, [v]);
+  }, []);
+
+  useEffect(() => {
+    if (ready) void tickAutoDoses();
+  }, [ready, db.schedules, tickAutoDoses]);
+
   useEffect(() => {
     if (!ready) return;
     void tickFeeders();
     const timer = setInterval(() => {
       void tickFeeders();
+      void tickAutoDoses();
       void replanReminders();
+      void syncScheduleReminders();
     }, 60_000);
     const sub = AppState.addEventListener('change', (st) => {
-      if (st === 'active') void tickFeeders();
+      if (st === 'active') {
+        void tickFeeders();
+        void tickAutoDoses();
+      }
     });
     return () => {
       clearInterval(timer);
       sub.remove();
     };
-  }, [ready, tickFeeders]);
+  }, [ready, tickFeeders, tickAutoDoses, syncScheduleReminders]);
 
   const saveFeeder = useCallback(
     async (f: FeederPlan) => {
@@ -581,12 +705,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           const { row: merged, drop } = applyRemotePhotos(c, mergeLocal(ch.data, local, REMOTE_DEFAULTS[c] ?? {}), local) as { row: Row; drop: string[] };
           if (merged.id !== ch.id || !COLLECTIONS[c](merged)) continue; // 형식이 맞지 않으면 무시
           if (drop.length) await deletePhotos(drop);
-          if (c === 'schedules') {
-            const s = merged as unknown as Schedule;
-            await cancelReminder(s.notificationId);
-            const notificationId = s.done ? undefined : await schedulePetReminder(s, ref.current.pets).catch(() => undefined);
-            (merged as Record<string, unknown>).notificationId = notificationId;
-          }
           list = [merged, ...list.filter((x) => x.id !== ch.id)];
           edits.push({ id: ch.id, row: merged });
         }
@@ -649,8 +767,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       restoreBackup,
       importScan,
       syncSource,
+      notify,
+      setNotify,
     }),
-    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, mergePets, saveSchedule, toggleScheduleDone, recordDose, saveVaccine, saveFeeder, loadSample, restoreBackup, importScan, syncSource],
+    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, mergePets, saveSchedule, toggleScheduleDone, recordDose, saveVaccine, saveFeeder, loadSample, restoreBackup, importScan, syncSource, notify, setNotify],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

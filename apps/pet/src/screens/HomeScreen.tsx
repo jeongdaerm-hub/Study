@@ -22,7 +22,7 @@ import { color } from '../theme.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
 import { useDoseActions } from '../components/useDoseActions.ts';
 import { Check } from '../components/Check.tsx';
-import { doseText } from '../logic/doses.ts';
+import { doseText, isDoseType } from '../logic/doses.ts';
 import { ONE_TAP_KINDS, ONE_TAP_LABEL, quickText, type OneTapKind } from '../logic/quickLog.ts';
 import { useOneTap } from '../components/useOneTap.ts';
 
@@ -36,10 +36,13 @@ export interface QuickRequest {
 
 export function HomeScreen({
   goTo,
+  onSettings,
   quickRequest,
   onQuickHandled,
 }: {
   goTo: (tab: 'schedule' | 'log' | 'weight' | 'health') => void;
+  /** 오른쪽 위 ⚙️: 설정 화면 열기 */
+  onSettings?: () => void;
   quickRequest?: QuickRequest | null;
   onQuickHandled?: () => void;
 }) {
@@ -77,12 +80,15 @@ export function HomeScreen({
   if (!pet || !data) {
     return (
       <Screen>
-        <Card style={{ marginTop: 24, alignItems: 'center' }}>
+        <View style={{ alignItems: 'flex-end' }}>
+          <SettingsButton onPress={onSettings} />
+        </View>
+        <Card style={{ marginTop: 8, alignItems: 'center' }}>
           <Text style={{ fontSize: 48 }}>🐾</Text>
           <Text style={[s.title, { fontSize: 20, marginTop: 8 }]}>반려동물을 등록해 주세요</Text>
           <Text style={[s.hint, { textAlign: 'center' }]}>여러 마리를 등록하고 건강·체중·생활·일정을 한곳에서 관리해요.</Text>
           <Text style={[s.hint, { textAlign: 'center', color: color.primary, fontWeight: '700' }]}>
-            👪 가족이 이미 다로펫을 쓰고 있다면 등록하지 말고{'\n'}아래 [설정] → 가족 공유 → 초대 코드로 참여하기를 먼저 해 주세요
+            👪 가족이 이미 다로펫을 쓰고 있다면 등록하지 말고{'\n'}오른쪽 위 ⚙️ 설정 → 가족 공유 → 초대 코드로 참여하기를 먼저 해 주세요
           </Text>
           <View style={{ alignSelf: 'stretch', marginTop: 16, gap: 8 }}>
             <PrimaryButton label="반려동물 등록하기" onPress={() => setPetForm('new')} />
@@ -107,7 +113,12 @@ export function HomeScreen({
 
   return (
     <Screen>
-      <PetSwitcher onAdd={() => setPetForm('new')} />
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <PetSwitcher onAdd={() => setPetForm('new')} />
+        </View>
+        <SettingsButton onPress={onSettings} />
+      </View>
       <SyncNowChip />
 
       {/* 프로필 */}
@@ -126,7 +137,7 @@ export function HomeScreen({
           <Stat label="오늘 음수" value={`${sum.waterMl}ml`} sub={water ? `참고 ${water}ml` : ''} />
           <Stat label="배변/구토" value={`${sum.poopCount}/${sum.vomitCount}`} sub="회" />
         </View>
-        <Pressable onPress={() => setSheet('timeline')} style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#EEE' }} accessibilityRole="button" accessibilityLabel={`${pet.name}의 타임라인 보기`}>
+        <Pressable onPress={() => setSheet('timeline')} style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: color.divider }} accessibilityRole="button" accessibilityLabel={`${pet.name}의 타임라인 보기`}>
           {memory && <Text style={{ color: color.text, fontWeight: '700', marginBottom: 2 }}>📅 {memory}</Text>}
           <Text style={{ color: color.primary, fontWeight: '700' }}>📖 {pet.name}의 타임라인 ›</Text>
         </Pressable>
@@ -185,7 +196,7 @@ export function HomeScreen({
           tasks.map((t) => {
             const missed = !t.done && toDateKey(new Date(t.dateTime)) < today;
             const last = dose.last(t);
-            const medicineTodo = t.type === 'medicine' && !t.done;
+            const medicineTodo = isDoseType(t.type) && !t.done;
             return (
               <Pressable
                 key={t.id}
@@ -205,7 +216,7 @@ export function HomeScreen({
                     {missed ? '놓친 일정 · ' : ''}
                     {formatDateTime(t.dateTime)}
                   </Text>
-                  {last && <Text style={s.sub}>💊 마지막 기록: {doseText(last)}</Text>}
+                  {last && <Text style={s.sub}>{SCHEDULE_EMOJI[t.type]} 마지막 기록: {doseText(last)}</Text>}
                 </View>
                 {medicineTodo && (
                   <Pressable onPress={() => void dose.skip(t)} hitSlop={8} style={skipStyle} accessibilityRole="button" accessibilityLabel={`${t.title} 건너뜀`}>
@@ -268,19 +279,35 @@ export function HomeScreen({
   );
 }
 
-const sheetStyle = { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 12 };
+const sheetStyle = { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: color.card, borderRadius: 14, paddingVertical: 12 };
 const skipStyle = { borderWidth: 1, borderColor: color.line, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 };
 const oneTapStyle = { flex: 1, alignItems: 'center' as const, borderWidth: 1, borderColor: color.primary, backgroundColor: color.primarySoft, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 4 };
-const doneStyle = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, backgroundColor: '#fff', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 8 };
+const doneStyle = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, backgroundColor: color.card, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 8 };
 const undoStyle = { paddingHorizontal: 10, paddingVertical: 6 };
-const quickStyle = { flex: 1, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 14, alignItems: 'center' as const };
+const quickStyle = { flex: 1, backgroundColor: color.card, borderRadius: 14, paddingVertical: 14, alignItems: 'center' as const };
+
+/** 홈 오른쪽 위 설정 버튼 (아래 탭에서 옮겨 옴) */
+function SettingsButton({ onPress }: { onPress?: () => void }) {
+  if (!onPress) return null;
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 22, borderWidth: 1, borderColor: color.line, backgroundColor: color.card }}
+      accessibilityRole="button"
+      accessibilityLabel="설정"
+    >
+      <Text style={{ fontSize: 16 }}>⚙️</Text>
+      <Text style={{ color: color.text, fontWeight: '700', fontSize: 13 }}>설정</Text>
+    </Pressable>
+  );
+}
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <View style={{ alignItems: 'center', flex: 1 }}>
       <Text style={{ fontSize: 12, color: color.sub }}>{label}</Text>
       <Text style={{ fontSize: 16, fontWeight: '800', color: color.text, marginTop: 2 }}>{value}</Text>
-      {!!sub && <Text style={{ fontSize: 11, color: color.sub }}>{sub}</Text>}
+      {!!sub && <Text style={{ fontSize: 12, color: color.sub }}>{sub}</Text>}
     </View>
   );
 }

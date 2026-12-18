@@ -138,7 +138,7 @@ export function LabEditor({ petId, initial, onClose }: { petId: string; initial?
       </ScrollView>
       <Label>결과 (참고 범위는 검사지 값 입력)</Label>
       {rows.map((r, i) => (
-        <View key={i} style={{ backgroundColor: '#fff', borderRadius: 10, padding: 10, marginBottom: 8, borderWidth: 1, borderColor: color.line }}>
+        <View key={i} style={{ backgroundColor: color.card, borderRadius: 10, padding: 10, marginBottom: 8, borderWidth: 1, borderColor: color.line }}>
           <View style={[s.row, { gap: 6 }]}>
             <Mini value={r.name} onChange={(v) => set(i, { name: v })} placeholder="항목" flex={1.2} />
             <Mini value={r.value} onChange={(v) => set(i, { value: v })} placeholder="결과" numeric flex={1} />
@@ -170,7 +170,7 @@ function Mini({ value, onChange, placeholder, numeric, flex }: { value: string; 
       value={value}
       onChangeText={onChange}
       placeholder={placeholder}
-      placeholderTextColor="#A0A0A8"
+      placeholderTextColor={color.placeholder}
       keyboardType={numeric ? 'decimal-pad' : 'default'}
       maxLength={numeric ? 9 : 16}
       style={{ flex, minWidth: 0, borderWidth: 1, borderColor: color.line, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 8, fontSize: 14, color: color.text }}

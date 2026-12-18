@@ -49,6 +49,7 @@ export { WebShell } from './shell/WebShell.tsx';
 
 // family (가족 공유: 같은 기록 함께 보기)
 export { FamilySyncProvider, useFamily, useFamilyOptional, type FamilySource } from './family/FamilySync.tsx';
+export { isOnlineNow, onOnlineChange, useOnline } from './web/online.ts';
 export { FamilyPanel, SyncNowChip } from './family/FamilyPanel.tsx';
 
 // admin (나만 보는 관리자 영역)
@@ -97,7 +98,7 @@ export {
 } from './logic/recurrence.ts';
 
 // ui
-export { ThemeProvider, useTheme, defaultTheme, type Theme } from './ui/theme.tsx';
+export { ThemeProvider, useTheme, defaultTheme, darkTheme, type Theme } from './ui/theme.tsx';
 export { Chip, ChipRow, SelectChips, PrimaryButton, Fab, Label } from './ui/components.tsx';
 export { DateTimeField } from './ui/DateTimeField.tsx';
 export { DialogProvider, DialogHost, useDialog } from './ui/Dialog.tsx';

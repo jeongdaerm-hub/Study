@@ -6,8 +6,8 @@ import type { WeightEntry } from '../types.ts';
 import { color } from '../theme.ts';
 
 const H = 200;
-const GRID = '#ECECF0';
-const AXIS_TEXT = '#8A8A93';
+const GRID = color.soft;
+const AXIS_TEXT = color.sub;
 
 /**
  * 체중 변화 선 그래프 (단일 시리즈)
@@ -56,7 +56,7 @@ export function WeightChart({ entries }: { entries: WeightEntry[] }) {
           <Path d={path} stroke={color.primary} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
           {points.map((p, i) => (
             <G key={p.entry.id}>
-              <Circle cx={p.x} cy={p.y} r={picked === p ? 6 : 4} fill={color.primary} stroke="#fff" strokeWidth={2} />
+              <Circle cx={p.x} cy={p.y} r={picked === p ? 6 : 4} fill={color.primary} stroke={color.card} strokeWidth={2} />
               {/* 손가락으로 누르기 쉬운 넓은 터치 영역 */}
               <Rect x={p.x - 16} y={p.y - 16} width={32} height={32} fill="transparent" onPress={() => setSel(i)} />
             </G>

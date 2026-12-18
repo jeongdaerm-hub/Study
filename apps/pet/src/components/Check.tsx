@@ -12,7 +12,7 @@ export function Check({ on }: { on: boolean }) {
         borderRadius: 13,
         borderWidth: 2,
         borderColor: on ? color.primary : color.line,
-        backgroundColor: on ? color.primary : '#fff',
+        backgroundColor: on ? color.primary : color.card,
         alignItems: 'center',
         justifyContent: 'center',
       }}

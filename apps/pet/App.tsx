@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { canExitDirectly, DialogProvider, FamilySyncProvider, TestBuildRibbon, ThemeProvider, UpdateGate, useDialog, useShellBackButton, WebShell } from '@daro/app-core';
+import { canExitDirectly, DialogProvider, FamilySyncProvider, TestBuildRibbon, ThemeProvider, UpdateGate, useDialog, useFamilyOptional, useOnline, useShellBackButton, WebShell } from '@daro/app-core';
 import { AppDataProvider, useAppData } from './src/state/AppData.tsx';
 import { HomeScreen, type QuickRequest } from './src/screens/HomeScreen.tsx';
 import { isOneTapKind, quickFromSearch, searchWithoutQuick } from './src/logic/quickLog.ts';
@@ -11,7 +11,7 @@ import { LogScreen } from './src/screens/LogScreen.tsx';
 import { ScheduleScreen } from './src/screens/ScheduleScreen.tsx';
 import { PetForm } from './src/screens/PetForm.tsx';
 import { SettingsScreen } from './src/screens/SettingsScreen.tsx';
-import { color } from './src/theme.ts';
+import { color, isDark } from './src/theme.ts';
 import { closeAll } from './src/components/backStack.ts';
 
 type Tab = 'home' | 'health' | 'weight' | 'log' | 'schedule' | 'settings';
@@ -21,8 +21,8 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'weight', label: '체중', icon: '⚖️' },
   { key: 'log', label: '생활일지', icon: '📔' },
   { key: 'schedule', label: '일정', icon: '🔔' },
-  { key: 'settings', label: '설정', icon: '⚙️' },
 ];
+// 설정은 아래 탭에서 빼고 홈 화면 오른쪽 위 ⚙️ 버튼으로 (탭 5개: 글자를 더 크게)
 /**
  * 홈 화면 위젯·바로가기 (F9): 앱이 ?quick=meal 주소로 열리거나, 열려 있을 때 window.__daroQuick('meal') 로 부탁
  * 처음 주소의 quick 은 읽자마자 지움 (새로 고침해도 다시 기록되지 않게)
@@ -40,8 +40,6 @@ function takeStartQuick(): QuickRequest | null {
   return { kind, n: ++quickSeq };
 }
 
-// 반려동물을 등록하기 전에는 홈·설정만
-const FIRST_TABS = TABS.filter((t) => t.key === 'home' || t.key === 'settings');
 
 function Main() {
   const { ready, db, saveError } = useAppData();
@@ -97,8 +95,8 @@ function Main() {
 
   let body: React.ReactNode;
   if (!ready) body = <ActivityIndicator style={{ marginTop: 48 }} color={color.primary} />;
-  else if (tab === 'settings') body = <SettingsScreen />;
-  else if (!hasPet || tab === 'home') body = <HomeScreen goTo={setTab} quickRequest={hasPet ? quick : null} onQuickHandled={() => setQuick(null)} />;
+  else if (tab === 'settings') body = <SettingsScreen onBack={() => setTab('home')} />;
+  else if (!hasPet || tab === 'home') body = <HomeScreen goTo={setTab} onSettings={() => setTab('settings')} quickRequest={hasPet ? quick : null} onQuickHandled={() => setQuick(null)} />;
   else if (tab === 'health') body = <HealthScreen onAddPet={onAddPet} />;
   else if (tab === 'weight') body = <WeightScreen onAddPet={onAddPet} />;
   else if (tab === 'log') body = <LogScreen onAddPet={onAddPet} />;
@@ -114,10 +112,12 @@ function Main() {
           <Text style={{ color: color.danger, fontSize: 13 }}>⚠ 기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.</Text>
         </View>
       )}
+      <OfflineNotice />
       <View style={{ flex: 1 }}>{body}</View>
-      {ready && (
+      {/* 반려동물을 등록하기 전에는 홈 하나뿐이라 탭 바를 숨김 (설정은 홈의 ⚙️) */}
+      {ready && hasPet && (
         <View style={[s.tabBar, { paddingBottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 0 : 4) }]} accessibilityRole="tablist">
-          {(hasPet ? TABS : FIRST_TABS).map((t) => (
+          {TABS.map((t) => (
             <Pressable
               key={t.key}
               style={s.tab}
@@ -133,6 +133,22 @@ function Main() {
         </View>
       )}
       {addPet && <PetForm onClose={() => setAddPet(false)} />}
+    </View>
+  );
+}
+
+/** 인터넷이 끊기면 위쪽에 한 줄 안내 (기록은 이 폰에 그대로 저장됨) */
+function OfflineNotice() {
+  const online = useOnline();
+  const family = useFamilyOptional();
+  if (online) return null;
+  const inFamily = !!family?.status.family;
+  return (
+    <View style={s.offline} accessibilityRole="alert">
+      <Text style={{ color: color.warn, fontSize: 13, fontWeight: '700' }}>📴 인터넷 연결이 없어요</Text>
+      <Text style={{ color: color.sub, fontSize: 12, marginTop: 2, textAlign: 'center' }}>
+        {inFamily ? '기록은 이 폰에 저장되고, 연결되면 가족과 자동으로 주고받아요.' : '기록은 이 폰에 그대로 저장돼요.'}
+      </Text>
     </View>
   );
 }
@@ -156,7 +172,7 @@ function PetShell() {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={s.root} edges={['top', 'bottom', 'left', 'right']}>
-        <StatusBar barStyle="dark-content" />
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
         <ThemeProvider theme={color}>
           <UpdateGate icon="🐾" forceMessage="안전한 반려동물 건강 기록 관리를 위해 최신 앱으로 업데이트가 필요해요." />
           <WebShell />
@@ -172,7 +188,7 @@ function PetWebApp() {
     <SafeAreaProvider>
     {/* 위쪽(시계·배터리)과 좌우만 비움. 아래는 탭 바가 직접 비움 */}
     <SafeAreaView style={s.root} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
       <ThemeProvider theme={color}>
         <DialogProvider>
           <AppDataProvider>
@@ -189,10 +205,11 @@ function PetWebApp() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg, ...(Platform.OS === 'web' ? { height: '100%' as const } : null) },
-  warn: { backgroundColor: '#FFEBEE', padding: 10, alignItems: 'center' },
-  tabBar: { flexDirection: 'row', borderTopWidth: 1, borderColor: color.line, backgroundColor: '#fff' },
+  warn: { backgroundColor: color.dangerSoft, padding: 10, alignItems: 'center' },
+  offline: { backgroundColor: color.warnSoft, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center' },
+  tabBar: { flexDirection: 'row', borderTopWidth: 1, borderColor: color.line, backgroundColor: color.card },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 8 },
-  tabText: { fontSize: 11, color: color.sub, marginTop: 2 },
+  tabText: { fontSize: 12, color: color.sub, marginTop: 2 },
   tabOn: { color: color.primary, fontWeight: '700' },
 });
 

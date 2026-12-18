@@ -16,7 +16,7 @@ export function FamilyPanel({ examplePet = '다로' }: { examplePet?: string }) 
   return (
     <View>
       <Text style={[s.section, { color: t.text }]}>가족 공유</Text>
-      <View style={s.card}>
+      <View style={[s.card, { backgroundColor: t.card }]}>
         {!st.configured ? (
           <Text style={[s.hint, { color: t.sub }]}>가족 공유 서버가 아직 연결되지 않았어요. 준비되면 여기서 가족과 기록을 함께 볼 수 있어요.</Text>
         ) : !st.family ? (
@@ -72,8 +72,8 @@ function NoFamily({ examplePet }: { examplePet: string }) {
       )}
       {mode === 'create' && (
         <>
-          <TextInput value={name} onChangeText={setName} maxLength={40} placeholder={`가족 이름 (예: ${examplePet}네)`} style={[s.input, { borderColor: t.line, color: t.text }]} accessibilityLabel="가족 이름" />
-          <TextInput value={myName} onChangeText={setMyName} maxLength={20} placeholder="가족에게 보일 내 이름" style={[s.input, { borderColor: t.line, color: t.text }]} accessibilityLabel="내 이름" />
+          <TextInput placeholderTextColor={t.placeholder} value={name} onChangeText={setName} maxLength={40} placeholder={`가족 이름 (예: ${examplePet}네)`} style={[s.input, { backgroundColor: t.card, borderColor: t.line, color: t.text }]} accessibilityLabel="가족 이름" />
+          <TextInput placeholderTextColor={t.placeholder} value={myName} onChangeText={setMyName} maxLength={20} placeholder="가족에게 보일 내 이름" style={[s.input, { backgroundColor: t.card, borderColor: t.line, color: t.text }]} accessibilityLabel="내 이름" />
           {busy ? <ActivityIndicator color={t.primary} /> : (
             <Btn label="가족 만들기" disabled={!name.trim() || !myName.trim()} onPress={() => run(async () => { if (await confirmMerge()) await f.createFamily(name, myName); })} />
           )}
@@ -81,8 +81,8 @@ function NoFamily({ examplePet }: { examplePet: string }) {
       )}
       {mode === 'join' && (
         <>
-          <TextInput value={code} onChangeText={(v) => setCode(v.toUpperCase())} autoCapitalize="characters" maxLength={8} placeholder="초대 코드 8자리" style={[s.input, { borderColor: t.line, color: t.text, letterSpacing: 2 }]} accessibilityLabel="초대 코드" />
-          <TextInput value={myName} onChangeText={setMyName} maxLength={20} placeholder="가족에게 보일 내 이름" style={[s.input, { borderColor: t.line, color: t.text }]} accessibilityLabel="내 이름" />
+          <TextInput placeholderTextColor={t.placeholder} value={code} onChangeText={(v) => setCode(v.toUpperCase())} autoCapitalize="characters" maxLength={8} placeholder="초대 코드 8자리" style={[s.input, { backgroundColor: t.card, borderColor: t.line, color: t.text, letterSpacing: 2 }]} accessibilityLabel="초대 코드" />
+          <TextInput placeholderTextColor={t.placeholder} value={myName} onChangeText={setMyName} maxLength={20} placeholder="가족에게 보일 내 이름" style={[s.input, { backgroundColor: t.card, borderColor: t.line, color: t.text }]} accessibilityLabel="내 이름" />
           {busy ? <ActivityIndicator color={t.primary} /> : (
             <Btn label="참여하기" disabled={code.trim().length !== 8 || !myName.trim()} onPress={() => run(async () => { if (await confirmMerge()) await f.joinFamily(code, myName); })} />
           )}
@@ -101,7 +101,8 @@ function when(ms: number | null) {
   if (!ms) return '아직 안 함';
   const d = new Date(ms);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return new Date().toDateString() === d.toDateString() ? `오늘 ${time}` : `${d.getMonth() + 1}/${d.getDate()} ${time}`;
 }
 
 /** 가족 사진 공유 상태 한 줄 */
@@ -248,7 +249,7 @@ function Btn({ label, onPress, disabled, outline }: { label: string; onPress: ()
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      style={[s.btn, outline ? { backgroundColor: '#fff', borderWidth: 1, borderColor: t.line } : { backgroundColor: t.primary }, disabled && { opacity: 0.45 }]}
+      style={[s.btn, outline ? { backgroundColor: t.card, borderWidth: 1, borderColor: t.line } : { backgroundColor: t.primary }, disabled && { opacity: 0.45 }]}
     >
       <Text style={[s.btnText, outline && { color: t.text }]}>{label}</Text>
     </Pressable>
@@ -276,7 +277,7 @@ export function SyncNowChip() {
   const [busy, setBusy] = useState(false);
   if (!f?.status.family) return null;
   const st = f.status;
-  const label = busy || st.syncing ? '주고받는 중…' : st.error ? '⚠️ 동기화 실패 · 다시' : `🔄 지금 동기화${st.lastSyncedAt ? ` · ${when(st.lastSyncedAt)}` : ''}`;
+  const label = busy || st.syncing ? '주고받는 중…' : st.error ? '⚠️ 동기화 실패 · 다시' : `🔄 지금 동기화${st.lastSyncedAt ? ` · 마지막 ${when(st.lastSyncedAt)}` : ''}`;
   return (
     <Pressable
       onPress={async () => {
@@ -285,7 +286,7 @@ export function SyncNowChip() {
         await f.syncNow().catch(() => undefined);
         setBusy(false);
       }}
-      style={{ alignSelf: 'flex-end', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: st.error ? t.danger : t.line, backgroundColor: '#fff', marginBottom: 8 }}
+      style={{ alignSelf: 'flex-end', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: st.error ? t.danger : t.line, backgroundColor: t.card, marginBottom: 8 }}
       accessibilityRole="button"
       accessibilityLabel="가족 기록 지금 동기화"
     >

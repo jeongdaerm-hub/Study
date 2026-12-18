@@ -62,7 +62,7 @@ export function buildSample(now: Date): PetDb {
     logs,
     schedules: [
       sched(daro, 'medicine', '심장사상충 예방약', at(0, 20), { repeat: 'monthly', remindBefore: 60 }),
-      sched(daro, 'medicine', '관절 영양제', at(0, 8, 30), { repeat: 'daily', done: true }),
+      sched(daro, 'supplement', '관절 영양제', at(0, 8, 30), { repeat: 'daily', done: true }),
       sched(daro, 'hospital', '신장 수치 재검', at(9, 11), { remindBefore: 1440, memo: '공복 8시간' }),
       sched(nabi, 'grooming', '발톱 정리', at(2, 19)),
     ],

@@ -86,7 +86,7 @@ function SlotCard({
 }) {
   const toggleDay = (d: number) => onChange({ days: slot.days.includes(d) ? slot.days.filter((x) => x !== d) : [...slot.days, d] });
   return (
-    <View style={{ borderWidth: 1, borderColor: color.line, borderRadius: 12, padding: 10, gap: 8, backgroundColor: '#fff' }}>
+    <View style={{ borderWidth: 1, borderColor: color.line, borderRadius: 12, padding: 10, gap: 8, backgroundColor: color.card }}>
       <View style={[s.row, { gap: 8 }]}>
         <View style={{ flex: 1 }}>
           <DateTimeField modes={['time']} value={toDate(slot.time)} onChange={(d) => onChange({ time: toTime(d) })} />
@@ -110,7 +110,7 @@ function SlotCard({
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: on }}
                 accessibilityLabel={`${w}요일`}
-                style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? color.primary : '#F1F1F4' }}
+                style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? color.primary : color.soft }}
               >
                 <Text style={{ color: on ? '#fff' : d === 0 ? color.danger : color.sub, fontWeight: '700', fontSize: 13 }}>{w}</Text>
               </Pressable>
@@ -126,7 +126,7 @@ function SlotCard({
           onPress={() => onChange({ remind: !slot.remind })}
           accessibilityRole="switch"
           accessibilityState={{ checked: slot.remind }}
-          style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: slot.remind ? color.primary : color.line, backgroundColor: slot.remind ? '#FFF4E5' : '#fff' }}
+          style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: slot.remind ? color.primary : color.line, backgroundColor: slot.remind ? color.primarySoft : color.card }}
         >
           <Text style={{ color: slot.remind ? color.primary : color.sub, fontWeight: '700' }}>{slot.remind ? '🔔 알림' : '🔕 알림'}</Text>
         </Pressable>
@@ -241,7 +241,7 @@ export function FeederEditor({ petId, initial, onClose }: { petId: string; initi
         {overrides.map((o) => {
           const set = (patch: Partial<OverrideDraft>) => setOverrides((l) => l.map((y) => (y.key === o.key ? { ...y, ...patch } : y)));
           return (
-            <View key={o.key} style={{ borderWidth: 1, borderColor: color.primary, borderRadius: 14, padding: 10, gap: 8, backgroundColor: '#FFFAF2' }}>
+            <View key={o.key} style={{ borderWidth: 1, borderColor: color.primary, borderRadius: 14, padding: 10, gap: 8, backgroundColor: color.highlight }}>
               <View style={[s.row, { gap: 8 }]}>
                 <View style={{ flex: 1 }}>
                   <DateTimeField modes={['date']} value={dateFromKey(o.from)} onChange={(d) => set({ from: toDateKey(d), to: toDateKey(d) > o.to ? toDateKey(d) : o.to })} />

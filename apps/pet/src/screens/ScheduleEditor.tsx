@@ -4,6 +4,7 @@ import { DateTimeField, Label, newId, notificationsSupported, REMIND_OPTIONS, RE
 import type { Schedule, ScheduleType } from '../types.ts';
 import { SCHEDULE_EMOJI, SCHEDULE_LABEL } from '../labels.ts';
 import { useAppData } from '../state/AppData.tsx';
+import { isDoseType } from '../logic/doses.ts';
 import { cleanText, LIMITS } from '../logic/validate.ts';
 import { Field, FormModal, s } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
@@ -13,6 +14,7 @@ const REPEATS: Repeat[] = ['none', 'daily', 'weekly', 'monthly'];
 const PLACEHOLDER: Record<ScheduleType, string> = {
   vaccine: '예) 광견병 접종',
   medicine: '예) 심장사상충 예방약',
+  supplement: '예) 관절 영양제, 유산균',
   hospital: '예) 신장 수치 재검',
   grooming: '예) 미용 예약',
   etc: '예) 사료 주문',
@@ -32,8 +34,10 @@ export function ScheduleEditor({ petId, initial, onClose }: { petId: string; ini
   const [title, setTitle] = useState(initial?.title ?? '');
   const [when, setWhen] = useState(initial ? new Date(initial.dateTime) : defaultTime());
   const [remind, setRemind] = useState(initial?.remindBefore ?? 0);
-  const [repeat, setRepeat] = useState<Repeat>(initial?.repeat ?? (type === 'medicine' ? 'daily' : 'none'));
+  const [repeat, setRepeat] = useState<Repeat>(initial?.repeat ?? (isDoseType(type) ? 'daily' : 'none'));
   const [memo, setMemo] = useState(initial?.memo ?? '');
+  // 영양제: 시간 되면 '줬어요' 자동 기록 (못 준 날은 생활일지에서 지움)
+  const [auto, setAuto] = useState(initial?.autoGiven === true);
 
   const save = async () => {
     if (repeat === 'none' && when.getTime() < Date.now() && !initial) {
@@ -42,6 +46,7 @@ export function ScheduleEditor({ petId, initial, onClose }: { petId: string; ini
     }
     const t = cleanText(title, LIMITS.short) || SCHEDULE_LABEL[type];
     if (t.length > LIMITS.short) return notify('입력 확인', '제목이 너무 길어요.');
+    const autoOn = type === 'supplement' && auto;
     await saveSchedule({
       id: initial?.id ?? newId(),
       petId,
@@ -53,6 +58,8 @@ export function ScheduleEditor({ petId, initial, onClose }: { petId: string; ini
       repeat,
       done: false,
       notificationId: initial?.notificationId,
+      // 켠 순간부터만 자동 기록 (이미 지난 시간은 거슬러 만들지 않음)
+      ...(autoOn ? { autoGiven: true, autoSince: initial?.autoGiven && initial.autoSince ? initial.autoSince : new Date().toISOString() } : {}),
     });
     onClose();
   };
@@ -72,7 +79,7 @@ export function ScheduleEditor({ petId, initial, onClose }: { petId: string; ini
         value={type}
         onChange={(t) => {
           setType(t);
-          if (!initial && t === 'medicine') setRepeat('daily');
+          if (!initial && isDoseType(t)) setRepeat('daily');
         }}
         options={(Object.keys(SCHEDULE_LABEL) as ScheduleType[]).map((k) => ({ value: k, label: `${SCHEDULE_EMOJI[k]} ${SCHEDULE_LABEL[k]}` }))}
       />
@@ -83,6 +90,24 @@ export function ScheduleEditor({ petId, initial, onClose }: { petId: string; ini
       <SelectChips value={remind} onChange={setRemind} options={REMIND_OPTIONS.map((o) => ({ value: o.minutes, label: o.label }))} />
       <Label>반복</Label>
       <SelectChips value={repeat} onChange={setRepeat} options={REPEATS.map((r) => ({ value: r, label: REPEAT_LABEL[r] }))} />
+      {type === 'supplement' && (
+        <>
+          <Label>줬어요 기록</Label>
+          <SelectChips
+            value={auto ? 'auto' : 'manual'}
+            onChange={(v) => setAuto(v === 'auto')}
+            options={[
+              { value: 'manual', label: '🙋 줄 때 직접 누르기' },
+              { value: 'auto', label: '⏰ 시간 되면 자동 기록' },
+            ]}
+          />
+          {auto && (
+            <Text style={[s.hint, { color: color.sub }]}>
+              정한 시간이 되면 생활일지에 '줬어요'가 자동으로 적혀요. 못 준 날은 생활일지에서 그 기록을 지워 주세요. 미리 알면 일정의 [건너뜀]을 눌러도 돼요.
+            </Text>
+          )}
+        </>
+      )}
       <Field label="메모" value={memo} onChangeText={setMemo} multiline maxLength={LIMITS.text} placeholder="예) 공복 8시간 유지, 용량 1정" />
       {!notificationsSupported && <Text style={[s.hint, { color: color.warn }]}>※ 웹 미리보기에서는 알림이 울리지 않아요. 앱에서는 설정한 시간에 알려드려요.</Text>}
     </FormModal>
