@@ -1,1 +1,1 @@
-{"commit": "9f436d0117ef6580c9ca07625cbb77760b9ce798", "tree": "f8acf576efaab47c826ba1558d70dc863d842d05", "branch": "claude/pet-supplement", "notes": "다로펫: 영양제 등록 (일정 종류 '영양제', 줬어요·건너뜀 기록)", "tests": []}
+{"commit": "6261bf9e34abdd1f10526c968807cbe84000c5e5", "tree": "0727d90486a8256ed4cd9162efbfa5df0432d984", "branch": "claude/pet-dark-mode", "notes": "다로펫: 다크모드 (설정 > 화면 모드: 폰 설정대로·밝게·어둡게)", "tests": []}
