@@ -1,1 +1,1 @@
-{"commit": "6261bf9e34abdd1f10526c968807cbe84000c5e5", "tree": "0727d90486a8256ed4cd9162efbfa5df0432d984", "branch": "claude/pet-dark-mode", "notes": "다로펫: 다크모드 (설정 > 화면 모드: 폰 설정대로·밝게·어둡게)", "tests": []}
+{"commit": "bb3b0736feacde3893e3510e5ee2e473ea7996ff", "tree": "12ddb17df12cba0474e0735bfb268042a86aea4d", "branch": "claude/pet-dark-mode", "notes": "다로펫 다크모드: 가족·관리자 입력칸 안내 글자색도 테마 색으로", "tests": []}
