@@ -19,6 +19,7 @@ import {
 import type { Collection, DoseStatus, FeederPlan, PetDb, Schedule, ScheduleType, Vaccination } from '../types.ts';
 import { doseForOccurrence, doseLog, isDoseType } from '../logic/doses.ts';
 import { feederReminders, runFeeders } from '../logic/feeder.ts';
+import { isAutoDose, runAutoDoses } from '../logic/autoDose.ts';
 import { preventionSchedule } from '../logic/health.ts';
 import type { ImportItem } from '@daro/health-scan';
 import { diffList, mergeLocal, type OutboxOp, type RemoteChange, type Row } from '@daro/sync-core';
@@ -211,7 +212,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       }
       await initNotifications('반려동물 일정', PET_CHANNEL).catch(() => false);
       // 지난 반복 일정은 다음 회차로 (알림은 아래 '일정 알림 맞추기'가 한 곳에서 다시 검)
-      loaded.schedules = loaded.schedules.map((item) => rollForward(item));
+      // 영양제 자동 기록 일정은 지난 회차를 먼저 기록해야 해서 여기서 넘기지 않음 (아래 '영양제 자동 기록'이 넘김)
+      loaded.schedules = loaded.schedules.map((item) => (isAutoDose(item) ? item : rollForward(item)));
       const [savedNotify] = await loadList<NotifySettings>(NOTIFY_SETTINGS_KEY);
       setNotifyState(readNotifySettings(savedNotify));
       ref.current = loaded;
@@ -393,6 +395,39 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     }
   }, [persist]);
 
+  /**
+   * 영양제 자동 기록: 시간이 지난 회차를 '줬어요'로 생활일지에 남기고 일정을 다음 회차로
+   * (기록 ID 가 회차마다 정해져 있어 가족 폰 두 대가 같이 만들어도 한 줄)
+   */
+  const autoDoseChain = useRef<Promise<void>>(Promise.resolve());
+  const tickAutoDoses = useCallback(() => {
+    // 한 번에 하나씩 (앱 켤 때·1분마다·일정이 바뀔 때가 겹쳐도 기록이 두 번 생기지 않게)
+    const next = autoDoseChain.current.then(autoDoseOnce, autoDoseOnce).catch(() => undefined);
+    autoDoseChain.current = next;
+    return next;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [persist]);
+  async function autoDoseOnce() {
+    const before = ref.current.schedules;
+    const r = runAutoDoses(before, ref.current.logs, new Date());
+    if (!r.schedules.length) return;
+    if (r.logs.length) {
+      const have = new Set(ref.current.logs.map((l) => l.id));
+      const fresh = r.logs.filter((l) => !have.has(l.id));
+      if (fresh.length) await persist('logs', [...fresh, ...ref.current.logs]);
+    }
+    const next = new Map(r.schedules.map((s) => [s.id, s]));
+    const was = new Map(before.map((s) => [s.id, s.dateTime]));
+    // 그사이 바뀐 일정(시간을 고쳤거나 직접 [줬어요])은 건드리지 않음
+    await persist(
+      'schedules',
+      ref.current.schedules.map((s) => {
+        const n = next.get(s.id);
+        return n && s.dateTime === was.get(s.id) && !s.done ? { ...s, dateTime: n.dateTime, done: n.done } : s;
+      }),
+    );
+  }
+
   /** 급식 알림 다시 예약: 급식기·예외가 바뀌었거나 6시간이 지났을 때만 (앞으로 7일) */
   const planned = useRef<{ sig: string; at: number }>({ sig: '', at: 0 });
   const replanReminders = useCallback(async () => {
@@ -500,21 +535,29 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (ready) void tickAutoDoses();
+  }, [ready, db.schedules, tickAutoDoses]);
+
+  useEffect(() => {
     if (!ready) return;
     void tickFeeders();
     const timer = setInterval(() => {
       void tickFeeders();
+      void tickAutoDoses();
       void replanReminders();
       void syncScheduleReminders();
     }, 60_000);
     const sub = AppState.addEventListener('change', (st) => {
-      if (st === 'active') void tickFeeders();
+      if (st === 'active') {
+        void tickFeeders();
+        void tickAutoDoses();
+      }
     });
     return () => {
       clearInterval(timer);
       sub.remove();
     };
-  }, [ready, tickFeeders, syncScheduleReminders]);
+  }, [ready, tickFeeders, tickAutoDoses, syncScheduleReminders]);
 
   const saveFeeder = useCallback(
     async (f: FeederPlan) => {

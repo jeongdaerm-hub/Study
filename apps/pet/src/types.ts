@@ -150,6 +150,8 @@ export interface DailyLog {
   dueAt?: string;
   /** note: 돌봄 인수인계 체크로 만든 기록이면 '인수인계ID:할일ID' */
   careItem?: string;
+  /** medicine: 영양제 일정의 '시간 되면 자동 기록'으로 생긴 기록이면 true (못 준 날은 지우면 됨) */
+  autoDose?: boolean;
 }
 
 /* ───────── 자동 급식기 ───────── */
@@ -206,6 +208,10 @@ export interface Schedule extends Recurring {
   type: ScheduleType;
   memo: string;
   notificationId?: string;
+  /** 영양제: 시간이 되면 '줬어요'를 생활일지에 자동으로 남김 (못 준 날은 사람이 그 기록을 지움) */
+  autoGiven?: boolean;
+  /** autoGiven 을 켠 시각 (ISO). 그 전 회차는 자동 기록하지 않음 */
+  autoSince?: string;
 }
 
 /** 저장소 전체 */

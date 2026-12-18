@@ -86,6 +86,7 @@ export function ScheduleScreen({ onAddPet }: { onAddPet: () => void }) {
                     {SCHEDULE_LABEL[x.type]} · {formatDateTime(x.dateTime)}
                     {x.repeat !== 'none' ? ` · ${REPEAT_LABEL[x.repeat]}` : ''}
                     {x.notificationId ? ' · 🔔' : ''}
+                    {x.type === 'supplement' && x.autoGiven ? ' · ⏰ 자동 기록' : ''}
                   </Text>
                   {!!x.memo && <Text style={s.sub} numberOfLines={1}>{x.memo}</Text>}
                   {(() => {
