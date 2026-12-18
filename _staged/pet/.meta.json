@@ -1,1 +1,1 @@
-{"commit": "6e64eb98d6a780f72a69505a4ef2759be7e86333", "tree": "e37fb6fdd9600ef83ad31efd4e74f44f0fe19f14", "branch": "claude/pet-dark-mode", "notes": "다로펫: 알림 정리 (하루 한 번 요약 선택, 같은 일정 중복 알림 막기)", "tests": []}
+{"commit": "1bbc90b72e5896a678d40950ba3bc1ae6621ff01", "tree": "1a3928201778b42fa7e11f2370ef041908b00a3b", "branch": "claude/pet-dark-mode", "notes": "다로펫: 영양제 자동 기록 (시간 되면 줬어요, 못 준 날은 지우기)", "tests": []}
