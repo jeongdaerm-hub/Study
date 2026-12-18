@@ -8,7 +8,8 @@ module.exports = createAppConfig({
   bundleId: 'com.daro.pet',
   brandColor: '#FF8A00',
   easProjectId: process.env.EAS_PROJECT_ID_PET, // `eas init` 후 값 입력 또는 환경변수
-  features: ['notifications', 'photos', 'camera'],
+  // quickWidget: 홈 화면 위젯 [밥 줬음][물 줬음][배변 정상] (새 APK 설치해야 생김)
+  features: ['notifications', 'photos', 'camera', 'quickWidget'],
   // 앱 아이콘: 주황 배경 + 크림색 고양이 얼굴 + 하트 (scripts 없이 assets/ PNG 직접 관리)
   icons: {
     icon: './assets/icon.png',

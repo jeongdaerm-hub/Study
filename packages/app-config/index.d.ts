@@ -1,4 +1,5 @@
-export type DaroFeature = 'notifications' | 'photos' | 'camera';
+/** quickWidget = 안드로이드 홈 화면 위젯 (원탭 기록, 새 APK 필요) */
+export type DaroFeature = 'notifications' | 'photos' | 'camera' | 'quickWidget';
 
 export interface DaroAppOptions {
   /** 홈 화면 앱 이름 */

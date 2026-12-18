@@ -8,7 +8,7 @@ import { cancelReminder, initNotifications, scheduleReminder } from '../notifica
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {
-  createSaveSessions, isAllowedAppUrl, isAllowedMessageSource, parseBridgeRequest, replyScript, sanitizeReminder, sanitizeSaveBegin, sanitizeSaveEnd, sanitizeSaveFile, sanitizeSavePart,
+  createSaveSessions, isAllowedAppUrl, isAllowedMessageSource, parseBridgeRequest, quickFromShellUrl, quickScript, replyScript, startUrlWithQuick, sanitizeReminder, sanitizeSaveBegin, sanitizeSaveEnd, sanitizeSaveFile, sanitizeSavePart,
   type BridgeReply, type BridgeRequest,
 } from '../web/bridge.ts';
 
@@ -247,13 +247,27 @@ export function WebShell() {
   const t = useTheme();
   const ref = useRef<WebViewHandle>(null);
   const info = webInfo();
-  const start = info ? webUrl(info, 'production') : null;
-  const allowed = start;
+  const home = info ? webUrl(info, 'production') : null;
+  const allowed = home;
+  // 홈 화면 위젯으로 열렸으면(daro://quick/meal) 첫 주소에 ?quick=meal 을 붙여 엶 (확인될 때까지 잠깐 기다림)
+  const [launch, setLaunch] = useState<{ quick: string | null } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const fallback = setTimeout(() => alive && setLaunch((l) => l ?? { quick: null }), 1500);
+    Linking.getInitialURL()
+      .then((u) => alive && setLaunch((l) => l ?? { quick: quickFromShellUrl(u) }))
+      .catch(() => alive && setLaunch((l) => l ?? { quick: null }));
+    return () => {
+      alive = false;
+      clearTimeout(fallback);
+    };
+  }, []);
+  const start = home && launch ? startUrlWithQuick(home, launch.quick) : null;
   const [failed, setFailed] = useState(false);
   const [key, setKey] = useState(0);
   const canGoBack = useRef(false);
   /** 지금 열린 페이지 주소: 요청이 출처만 달고 올 때 우리 화면인지 확인용 */
-  const pageUrl = useRef<string | null>(start);
+  const pageUrl = useRef<string | null>(home);
 
   // 안드로이드 뒤로 가기: 웹 화면에 먼저 물어보고, 웹이 처리 안 하면 웹 안에서 뒤로 / 더 갈 곳이 없으면 종료
   const failedRef = useRef(false);
@@ -270,6 +284,15 @@ export function WebShell() {
     });
     return () => sub.remove();
   }, [defaultBack]);
+
+  // 앱이 이미 열려 있을 때 위젯을 누르면: 웹에 원탭 기록 부탁
+  useEffect(() => {
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      const q = quickFromShellUrl(url);
+      if (q && ref.current) ref.current.injectJavaScript(quickScript(q));
+    });
+    return () => sub.remove();
+  }, []);
 
   const onMessage = useCallback(
     async (e: WebViewMessageEvent) => {
@@ -297,6 +320,14 @@ export function WebShell() {
     },
     [allowed, defaultBack],
   );
+
+  if (allowed && !launch) {
+    return (
+      <View style={[s.center, { backgroundColor: t.bg }]}>
+        <ActivityIndicator color={t.primary} />
+      </View>
+    );
+  }
 
   if (!start || !allowed) {
     return (
@@ -355,7 +386,10 @@ export function WebShell() {
           <Text style={{ fontSize: 40 }}>📶</Text>
           <Text style={[s.title, { color: t.text }]}>인터넷 연결을 확인해 주세요</Text>
           <Text style={{ color: t.sub, textAlign: 'center', lineHeight: 20 }}>처음 한 번은 인터넷이 필요해요. 그다음부터는 인터넷이 없어도 열려요.</Text>
-          <Pressable style={[s.btn, { backgroundColor: t.primary }]} onPress={() => setKey((k) => k + 1)} accessibilityRole="button">
+          <Pressable style={[s.btn, { backgroundColor: t.primary }]} onPress={() => {
+              setLaunch({ quick: null }); // 다시 시도할 때 위젯 기록을 또 하지 않게
+              setKey((k) => k + 1);
+            }} accessibilityRole="button">
             <Text style={s.btnText}>다시 시도</Text>
           </Pressable>
         </View>

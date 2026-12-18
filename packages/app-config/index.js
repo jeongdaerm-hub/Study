@@ -98,6 +98,11 @@ function createAppConfig(o) {
       },
     ]);
   }
+  // 홈 화면 위젯 (안드로이드): 버튼을 누르면 앱이 열리며 바로 기록. 네이티브라 바뀌면 새 APK
+  if (features.has('quickWidget')) {
+    const { withQuickWidget } = require('./plugins/quickWidget.js');
+    plugins.push([withQuickWidget, { color: o.brandColor }]);
+  }
   // 공통 날짜·시간 선택(@daro/app-core DateTimeField) 네이티브 설정
   plugins.push('@react-native-community/datetimepicker');
   plugins.push(...(o.plugins || []));

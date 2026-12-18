@@ -141,3 +141,31 @@ test('다로펫: 아이콘 파일이 실제로 있고 1024×1024 PNG', () => {
     assert.ok(w >= 512, `${f} 512px 이상`);
   }
 });
+
+test('홈 화면 위젯(quickWidget): 켠 앱에만, 버튼 3개가 우리 앱 화면만 엶', () => {
+  const names = (c) => c.plugins.map((p) => (Array.isArray(p) ? p[0] : p));
+  assert.ok(!names(createAppConfig(base)).some((p) => typeof p === 'function'));
+  const c = createAppConfig({ ...base, brandColor: '#FF8A00', features: ['quickWidget'] });
+  const entry = c.plugins.find((p) => Array.isArray(p) && typeof p[0] === 'function');
+  assert.ok(entry, '위젯 플러그인');
+  assert.equal(entry[1].color, '#FF8A00');
+  // 플러그인을 돌리면 안드로이드 매니페스트·파일 만들기가 등록됨
+  const out = entry[0]({ name: '테스트', android: { package: 'com.daro.demo' } }, entry[1]);
+  assert.ok(out.mods.android.manifest);
+  assert.ok(out.mods.android.dangerous);
+  assert.throws(() => entry[0]({ name: 'x', android: { package: 'bad pkg' } }, {}));
+  const q = require('../plugins/quickWidget.js');
+  const kt = q.kotlinSource('com.daro.demo');
+  assert.match(kt, /^package com\.daro\.demo\n/);
+  assert.match(kt, /Intent\(context, MainActivity::class\.java\)/); // 우리 앱 화면만 콕 집어 엶
+  for (const k of ['meal', 'water', 'poop']) assert.ok(kt.includes(`"${k}"`), k);
+  assert.ok(kt.includes('"daro://quick/"'));
+  assert.ok(kt.includes('FLAG_IMMUTABLE'));
+  const xml = q.layoutXml('다로펫 바로 기록', '#FF8A00');
+  assert.equal((xml.match(/android:id="@\+id\/daro_quick_(meal|water|poop)"/g) || []).length, 3);
+  assert.ok(xml.includes('android:text="🍚\\n밥 줬음"'));
+  assert.equal(q.withLabel('<resources>\n</resources>', 'A&B'), '<resources>\n    <string name="daro_quick_widget_label">A&amp;B</string>\n</resources>');
+  // 다로펫은 켜져 있음
+  const pet = require('../../../apps/pet/app.config.js');
+  assert.ok(pet.plugins.some((p) => Array.isArray(p) && typeof p[0] === 'function'));
+});
