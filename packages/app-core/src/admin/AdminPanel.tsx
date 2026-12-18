@@ -355,6 +355,7 @@ function CodeModal({
         <View style={[s.dialog, { backgroundColor: t.card }]}>
           <Text style={[s.dialogTitle, { color: t.text }]}>관리자 코드</Text>
           <TextInput
+            placeholderTextColor={t.placeholder}
             autoFocus
             value={code}
             onChangeText={setCode}
