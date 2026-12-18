@@ -4,6 +4,7 @@ import { DateTimeField, Label, newId, notificationsSupported, REMIND_OPTIONS, RE
 import type { Schedule, ScheduleType } from '../types.ts';
 import { SCHEDULE_EMOJI, SCHEDULE_LABEL } from '../labels.ts';
 import { useAppData } from '../state/AppData.tsx';
+import { isDoseType } from '../logic/doses.ts';
 import { cleanText, LIMITS } from '../logic/validate.ts';
 import { Field, FormModal, s } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
@@ -13,6 +14,7 @@ const REPEATS: Repeat[] = ['none', 'daily', 'weekly', 'monthly'];
 const PLACEHOLDER: Record<ScheduleType, string> = {
   vaccine: '예) 광견병 접종',
   medicine: '예) 심장사상충 예방약',
+  supplement: '예) 관절 영양제, 유산균',
   hospital: '예) 신장 수치 재검',
   grooming: '예) 미용 예약',
   etc: '예) 사료 주문',
@@ -32,7 +34,7 @@ export function ScheduleEditor({ petId, initial, onClose }: { petId: string; ini
   const [title, setTitle] = useState(initial?.title ?? '');
   const [when, setWhen] = useState(initial ? new Date(initial.dateTime) : defaultTime());
   const [remind, setRemind] = useState(initial?.remindBefore ?? 0);
-  const [repeat, setRepeat] = useState<Repeat>(initial?.repeat ?? (type === 'medicine' ? 'daily' : 'none'));
+  const [repeat, setRepeat] = useState<Repeat>(initial?.repeat ?? (isDoseType(type) ? 'daily' : 'none'));
   const [memo, setMemo] = useState(initial?.memo ?? '');
 
   const save = async () => {
@@ -72,7 +74,7 @@ export function ScheduleEditor({ petId, initial, onClose }: { petId: string; ini
         value={type}
         onChange={(t) => {
           setType(t);
-          if (!initial && t === 'medicine') setRepeat('daily');
+          if (!initial && isDoseType(t)) setRepeat('daily');
         }}
         options={(Object.keys(SCHEDULE_LABEL) as ScheduleType[]).map((k) => ({ value: k, label: `${SCHEDULE_EMOJI[k]} ${SCHEDULE_LABEL[k]}` }))}
       />

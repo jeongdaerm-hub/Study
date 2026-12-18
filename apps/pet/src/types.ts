@@ -142,6 +142,8 @@ export interface DailyLog {
   medicine?: string;
   /** medicine: 줬어요 / 건너뜀 */
   dose?: DoseStatus;
+  /** medicine: 약이 아니라 영양제면 true (없으면 약) */
+  supplement?: boolean;
   /** medicine: 일정에서 기록했으면 그 일정 ID */
   scheduleId?: string;
   /** medicine: 일정의 예정 시각 (ISO). 같은 회차를 두 번 기록하지 않게 */
@@ -194,7 +196,8 @@ export interface FeederPlan {
 }
 
 /* ───────── 일정·알림 ───────── */
-export type ScheduleType = 'vaccine' | 'medicine' | 'hospital' | 'grooming' | 'etc';
+/** supplement(영양제): 투약처럼 줬어요·건너뜀을 기록하는 일정. 예전 앱은 이 일정만 건너뛰고 나머지는 그대로 읽음 */
+export type ScheduleType = 'vaccine' | 'medicine' | 'supplement' | 'hospital' | 'grooming' | 'etc';
 
 export interface Schedule extends Recurring {
   id: string;

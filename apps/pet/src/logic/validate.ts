@@ -118,6 +118,7 @@ export const isLog = (x: unknown): x is DailyLog =>
   TIME_RE.test(x.time) &&
   oneOf(x, 'kind', ['meal', 'water', 'poop', 'vomit', 'note', 'medicine']) &&
   (x.dose === undefined || oneOf(x, 'dose', ['given', 'skipped'])) &&
+  (x.supplement === undefined || typeof x.supplement === 'boolean') &&
   strArr(x, 'photos');
 
 const isDays = (v: unknown) =>
@@ -165,7 +166,7 @@ export const isSchedule = (x: unknown): x is Schedule =>
   isObj(x) &&
   base(x) &&
   str(x, 'title') &&
-  oneOf(x, 'type', ['vaccine', 'medicine', 'hospital', 'grooming', 'etc']) &&
+  oneOf(x, 'type', ['vaccine', 'medicine', 'supplement', 'hospital', 'grooming', 'etc']) &&
   str(x, 'dateTime') &&
   !Number.isNaN(new Date(x.dateTime as string).getTime()) &&
   oneOf(x, 'repeat', ['none', 'daily', 'weekly', 'monthly']) &&

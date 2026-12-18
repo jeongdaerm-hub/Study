@@ -22,7 +22,7 @@ import { color } from '../theme.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
 import { useDoseActions } from '../components/useDoseActions.ts';
 import { Check } from '../components/Check.tsx';
-import { doseText } from '../logic/doses.ts';
+import { doseText, isDoseType } from '../logic/doses.ts';
 import { ONE_TAP_KINDS, ONE_TAP_LABEL, quickText, type OneTapKind } from '../logic/quickLog.ts';
 import { useOneTap } from '../components/useOneTap.ts';
 
@@ -185,7 +185,7 @@ export function HomeScreen({
           tasks.map((t) => {
             const missed = !t.done && toDateKey(new Date(t.dateTime)) < today;
             const last = dose.last(t);
-            const medicineTodo = t.type === 'medicine' && !t.done;
+            const medicineTodo = isDoseType(t.type) && !t.done;
             return (
               <Pressable
                 key={t.id}
@@ -205,7 +205,7 @@ export function HomeScreen({
                     {missed ? '놓친 일정 · ' : ''}
                     {formatDateTime(t.dateTime)}
                   </Text>
-                  {last && <Text style={s.sub}>💊 마지막 기록: {doseText(last)}</Text>}
+                  {last && <Text style={s.sub}>{SCHEDULE_EMOJI[t.type]} 마지막 기록: {doseText(last)}</Text>}
                 </View>
                 {medicineTodo && (
                   <Pressable onPress={() => void dose.skip(t)} hitSlop={8} style={skipStyle} accessibilityRole="button" accessibilityLabel={`${t.title} 건너뜀`}>

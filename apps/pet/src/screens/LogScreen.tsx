@@ -23,7 +23,7 @@ function detail(l: DailyLog): string {
   if (l.kind === 'water') return l.amount ? `${l.amount}ml` : '';
   if (l.kind === 'poop' && l.poop) return POOP_LABEL[l.poop];
   if (l.kind === 'vomit' && l.vomit) return VOMIT_LABEL[l.vomit];
-  if (l.kind === 'medicine') return [l.medicine, l.dose ? DOSE_LABEL[l.dose] : ''].filter(Boolean).join(' · ');
+  if (l.kind === 'medicine') return [l.supplement ? '🌿 영양제' : '', l.medicine, l.dose ? DOSE_LABEL[l.dose] : ''].filter(Boolean).join(' · ');
   return '';
 }
 const isAbnormal = (l: DailyLog) => (l.kind === 'poop' && l.poop !== 'normal') || l.kind === 'vomit';

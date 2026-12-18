@@ -11,7 +11,7 @@ import { ScheduleEditor } from './ScheduleEditor.tsx';
 import { color } from '../theme.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
 import { useDoseActions } from '../components/useDoseActions.ts';
-import { doseText } from '../logic/doses.ts';
+import { doseText, isDoseType } from '../logic/doses.ts';
 
 type Filter = 'todo' | 'done';
 
@@ -90,10 +90,10 @@ export function ScheduleScreen({ onAddPet }: { onAddPet: () => void }) {
                   {!!x.memo && <Text style={s.sub} numberOfLines={1}>{x.memo}</Text>}
                   {(() => {
                     const last = dose.last(x);
-                    return last ? <Text style={s.sub}>💊 마지막 기록: {doseText(last)}</Text> : null;
+                    return last ? <Text style={s.sub}>{SCHEDULE_EMOJI[x.type]} 마지막 기록: {doseText(last)}</Text> : null;
                   })()}
                 </Pressable>
-                {x.type === 'medicine' && !x.done && (
+                {isDoseType(x.type) && !x.done && (
                   <Pressable
                     onPress={() => void dose.skip(x)}
                     hitSlop={8}

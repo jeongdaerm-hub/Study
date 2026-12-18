@@ -9,7 +9,7 @@ import { SEX_LABEL, SPECIES_LABEL } from '../labels.ts';
 import { ageText } from './age.ts';
 import { sortByDate } from './weight.ts';
 import { latestVaccines } from './health.ts';
-import { recentlyGiven } from './doses.ts';
+import { isDoseType, recentlyGiven } from './doses.ts';
 
 /** 저장된 값이 글자가 아니면(손상·옛 버전) 빈칸으로 */
 export const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
@@ -31,7 +31,7 @@ export function scheduledMedicines(db: PetDb, petId: string, now = new Date()): 
   const today = toDateKey(now);
   const out: string[] = [];
   for (const s of db.schedules) {
-    if (s.petId !== petId || s.type !== 'medicine') continue;
+    if (s.petId !== petId || !isDoseType(s.type)) continue;
     const active = s.repeat !== 'none' || (!s.done && toDateKey(new Date(s.dateTime)) >= today);
     const title = text(s.title);
     if (active && title && !out.includes(title)) out.push(title);

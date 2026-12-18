@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { useDialog } from '@daro/app-core';
 import type { DailyLog, Schedule } from '../types.ts';
 import { useAppData } from '../state/AppData.tsx';
-import { doseText, lastDose, recentGiven } from '../logic/doses.ts';
+import { doseText, isDoseType, lastDose, recentGiven } from '../logic/doses.ts';
 
 /**
  * 일정 체크·투약 버튼 공통 동작
@@ -28,7 +28,7 @@ export function useDoseActions() {
 
   const toggle = (s: Schedule) =>
     once(s.id, async () => {
-      if (s.type !== 'medicine' || s.done) return toggleScheduleDone(s.id);
+      if (!isDoseType(s.type) || s.done) return toggleScheduleDone(s.id);
       const recent = recentGiven(db.logs, s, new Date());
       if (recent) {
         const ok = await confirm({
@@ -53,7 +53,7 @@ export function useDoseActions() {
       if (ok) await recordDose(s.id, 'skipped');
     });
 
-  const last = (s: Schedule): DailyLog | undefined => (s.type === 'medicine' ? lastDose(db.logs, s) : undefined);
+  const last = (s: Schedule): DailyLog | undefined => (isDoseType(s.type) ? lastDose(db.logs, s) : undefined);
 
   return { toggle, skip, last };
 }

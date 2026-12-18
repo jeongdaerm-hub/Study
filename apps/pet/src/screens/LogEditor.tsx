@@ -50,6 +50,7 @@ export function LogEditor({
   const [vomit, setVomit] = useState<VomitType>(initial?.vomit ?? 'food');
   const [medicine, setMedicine] = useState(initial?.medicine ?? '');
   const [dose, setDose] = useState<DoseStatus>(initial?.dose ?? 'given');
+  const [supplement, setSupplement] = useState<boolean>(initial?.supplement ?? false);
   const [memo, setMemo] = useState(initial?.memo ?? '');
   const [photos, setPhotos] = useState<string[]>(initial?.photos ?? []);
 
@@ -61,7 +62,7 @@ export function LogEditor({
       if (err) return notify('입력 확인', err);
     }
     if (kind === 'note' && !memo.trim() && !photos.length) return notify('입력 확인', '메모나 사진을 입력해 주세요.');
-    if (kind === 'medicine' && !medicine.trim()) return notify('입력 확인', '약 이름을 입력해 주세요.');
+    if (kind === 'medicine' && !medicine.trim()) return notify('입력 확인', supplement ? '영양제 이름을 입력해 주세요.' : '약 이름을 입력해 주세요.');
     await upsert('logs', {
       id: initial?.id ?? newId(),
       petId,
@@ -74,6 +75,7 @@ export function LogEditor({
       vomit: kind === 'vomit' ? vomit : undefined,
       medicine: kind === 'medicine' ? cleanText(medicine, LIMITS.short) : undefined,
       dose: kind === 'medicine' ? dose : undefined,
+      supplement: kind === 'medicine' && supplement ? true : undefined,
       // 일정에서 남긴 투약 기록은 어느 일정·회차인지 그대로 둠
       scheduleId: kind === 'medicine' ? initial?.scheduleId : undefined,
       dueAt: kind === 'medicine' ? initial?.dueAt : undefined,
@@ -124,7 +126,9 @@ export function LogEditor({
       )}
       {kind === 'medicine' && (
         <>
-          <Field label="약 이름 *" value={medicine} onChangeText={setMedicine} placeholder="예) 심장사상충 예방약" maxLength={LIMITS.short} />
+          <Label>약 · 영양제</Label>
+          <SelectChips value={supplement ? 'sup' : 'med'} onChange={(v) => setSupplement(v === 'sup')} options={[{ value: 'med', label: '💊 약' }, { value: 'sup', label: '🌿 영양제' }]} />
+          <Field label={supplement ? '영양제 이름 *' : '약 이름 *'} value={medicine} onChangeText={setMedicine} placeholder={supplement ? '예) 관절 영양제, 유산균' : '예) 심장사상충 예방약'} maxLength={LIMITS.short} />
           <Label>줬는지</Label>
           <SelectChips value={dose} onChange={setDose} options={(Object.keys(DOSE_LABEL) as DoseStatus[]).map((k) => ({ value: k, label: DOSE_LABEL[k] }))} />
         </>

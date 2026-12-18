@@ -17,7 +17,7 @@ import {
   storageKey,
 } from '@daro/app-core';
 import type { Collection, DoseStatus, FeederPlan, PetDb, Schedule, ScheduleType, Vaccination } from '../types.ts';
-import { doseForOccurrence, doseLog } from '../logic/doses.ts';
+import { doseForOccurrence, doseLog, isDoseType } from '../logic/doses.ts';
 import { feederReminders, runFeeders } from '../logic/feeder.ts';
 import { preventionSchedule } from '../logic/health.ts';
 import type { ImportItem } from '@daro/health-scan';
@@ -336,8 +336,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const s = ref.current.schedules.find((x) => x.id === id);
       if (!s) return;
       // 투약 일정 완료 = [줬어요] (시간을 생활일지에 남김)
-      if (s.type === 'medicine' && !s.done) return recordDose(id, 'given');
-      if (s.type === 'medicine' && s.done) {
+      if (isDoseType(s.type) && !s.done) return recordDose(id, 'given');
+      if (isDoseType(s.type) && s.done) {
         // 완료를 되돌리면 이 회차에 남긴 투약 기록도 지움
         const log = doseForOccurrence(ref.current.logs, s);
         if (log) await remove('logs', log.id);
