@@ -1,1 +1,1 @@
-{"commit": "bb3b0736feacde3893e3510e5ee2e473ea7996ff", "tree": "12ddb17df12cba0474e0735bfb268042a86aea4d", "branch": "claude/pet-dark-mode", "notes": "다로펫 다크모드: 가족·관리자 입력칸 안내 글자색도 테마 색으로", "tests": []}
+{"commit": "c8381da5a606a8984dd777876598335d15ff888c", "tree": "105dca82163f1d96ee9c10f0008b16fcab9c73e0", "branch": "claude/pet-dark-mode", "notes": "다로펫: 하단 탭 6개→5개 (설정은 홈 오른쪽 위 ⚙️), 작은 글자 12pt 이상, README 정정", "tests": []}
