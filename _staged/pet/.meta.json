@@ -1,1 +1,1 @@
-{"commit": "d3997f5e31b35da9462fe0f5eb814c17ca639807", "tree": "e73ea272adf1243e6619fa036afa395c7ce9aa66", "branch": "claude/pet-p2-quick-widget", "notes": "다로펫 위젯: CodeQL 지적 2건 고침 (파일 읽기 순서, 스크립트 값 이스케이프)", "tests": []}
+{"commit": "6a7358313a8336afcd4adfecda2bbf67856171ce", "tree": "e73ea272adf1243e6619fa036afa395c7ce9aa66", "branch": "main", "notes": "Merge pull request #43 from jeongdaerm-hub/claude/pet-p2-quick-widget", "tests": []}
