@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { canExitDirectly, DialogProvider, FamilySyncProvider, TestBuildRibbon, ThemeProvider, UpdateGate, useDialog, useShellBackButton, WebShell } from '@daro/app-core';
+import { canExitDirectly, DialogProvider, FamilySyncProvider, TestBuildRibbon, ThemeProvider, UpdateGate, useDialog, useFamilyOptional, useOnline, useShellBackButton, WebShell } from '@daro/app-core';
 import { AppDataProvider, useAppData } from './src/state/AppData.tsx';
 import { HomeScreen, type QuickRequest } from './src/screens/HomeScreen.tsx';
 import { isOneTapKind, quickFromSearch, searchWithoutQuick } from './src/logic/quickLog.ts';
@@ -112,6 +112,7 @@ function Main() {
           <Text style={{ color: color.danger, fontSize: 13 }}>⚠ 기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.</Text>
         </View>
       )}
+      <OfflineNotice />
       <View style={{ flex: 1 }}>{body}</View>
       {/* 반려동물을 등록하기 전에는 홈 하나뿐이라 탭 바를 숨김 (설정은 홈의 ⚙️) */}
       {ready && hasPet && (
@@ -132,6 +133,22 @@ function Main() {
         </View>
       )}
       {addPet && <PetForm onClose={() => setAddPet(false)} />}
+    </View>
+  );
+}
+
+/** 인터넷이 끊기면 위쪽에 한 줄 안내 (기록은 이 폰에 그대로 저장됨) */
+function OfflineNotice() {
+  const online = useOnline();
+  const family = useFamilyOptional();
+  if (online) return null;
+  const inFamily = !!family?.status.family;
+  return (
+    <View style={s.offline} accessibilityRole="alert">
+      <Text style={{ color: color.warn, fontSize: 13, fontWeight: '700' }}>📴 인터넷 연결이 없어요</Text>
+      <Text style={{ color: color.sub, fontSize: 12, marginTop: 2, textAlign: 'center' }}>
+        {inFamily ? '기록은 이 폰에 저장되고, 연결되면 가족과 자동으로 주고받아요.' : '기록은 이 폰에 그대로 저장돼요.'}
+      </Text>
     </View>
   );
 }
@@ -189,6 +206,7 @@ function PetWebApp() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg, ...(Platform.OS === 'web' ? { height: '100%' as const } : null) },
   warn: { backgroundColor: color.dangerSoft, padding: 10, alignItems: 'center' },
+  offline: { backgroundColor: color.warnSoft, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center' },
   tabBar: { flexDirection: 'row', borderTopWidth: 1, borderColor: color.line, backgroundColor: color.card },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 8 },
   tabText: { fontSize: 12, color: color.sub, marginTop: 2 },

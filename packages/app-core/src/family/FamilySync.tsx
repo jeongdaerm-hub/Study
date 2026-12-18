@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { onOnlineChange } from '../web/online.ts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { readSyncConfig, Syncer, type KeyValue, type OutboxOp, type RemoteChange, type SyncStatus } from '@daro/sync-core';
@@ -153,9 +154,14 @@ export function FamilySyncProvider({ appSlug, source, children }: { appSlug: str
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') void syncAll();
     });
+    // 인터넷이 끊겼다 다시 이어지면 바로 주고받기 (그동안 이 폰에 쌓인 기록)
+    const offNet = onOnlineChange((online) => {
+      if (online) void syncAll();
+    });
     return () => {
       clearInterval(tick);
       sub.remove();
+      offNet();
     };
   }, [syncAll]);
 

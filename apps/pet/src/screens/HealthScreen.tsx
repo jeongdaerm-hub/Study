@@ -100,7 +100,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
       )}
       {tab === 'visit' && (
         <Card>
-          {visits.length === 0 && <EmptyState icon="🏥" text="진료 기록이 없어요." />}
+          {visits.length === 0 && <EmptyState icon="🏥" text={'아직 진료 기록이 없어요.\n오른쪽 아래 [진료 기록]으로 추가해 보세요.'} />}
           {visits.map((v) => (
             <Pressable
               key={v.id}
@@ -124,7 +124,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
 
       {tab === 'lab' && (
         <>
-          {labs.length === 0 && <Card><EmptyState icon="🧪" text={'검사 결과가 없어요.\n검사지의 수치와 참고 범위를 입력하면 높음/낮음을 표시해요.'} /></Card>}
+          {labs.length === 0 && <Card><EmptyState icon="🧪" text={'아직 검사 결과가 없어요.\n오른쪽 아래 [검사 결과]로 수치와 참고 범위를 넣으면 높음/낮음을 표시해요.'} /></Card>}
           {labs.map((l) => {
             const bad = abnormalItems(l).length;
             return (
@@ -176,7 +176,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
 
       {tab === 'vaccine' && (
         <Card>
-          {vaccines.length === 0 && <EmptyState icon="💉" text={'접종 기록이 없어요.\n다음 접종일을 입력하면 일정과 알림이 자동 등록돼요.'} />}
+          {vaccines.length === 0 && <EmptyState icon="💉" text={'아직 접종 기록이 없어요.\n오른쪽 아래 [접종 기록]으로 다음 접종일을 넣으면 일정과 알림이 자동 등록돼요.'} />}
           {vaccines.map((v) => {
             const st = latest.has(v.id) ? vaccineStatus(v) : 'none';
             const d = v.nextDate ? daysUntil(v.nextDate) : 0;

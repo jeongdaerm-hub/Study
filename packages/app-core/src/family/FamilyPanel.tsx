@@ -101,7 +101,8 @@ function when(ms: number | null) {
   if (!ms) return '아직 안 함';
   const d = new Date(ms);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return new Date().toDateString() === d.toDateString() ? `오늘 ${time}` : `${d.getMonth() + 1}/${d.getDate()} ${time}`;
 }
 
 /** 가족 사진 공유 상태 한 줄 */
@@ -276,7 +277,7 @@ export function SyncNowChip() {
   const [busy, setBusy] = useState(false);
   if (!f?.status.family) return null;
   const st = f.status;
-  const label = busy || st.syncing ? '주고받는 중…' : st.error ? '⚠️ 동기화 실패 · 다시' : `🔄 지금 동기화${st.lastSyncedAt ? ` · ${when(st.lastSyncedAt)}` : ''}`;
+  const label = busy || st.syncing ? '주고받는 중…' : st.error ? '⚠️ 동기화 실패 · 다시' : `🔄 지금 동기화${st.lastSyncedAt ? ` · 마지막 ${when(st.lastSyncedAt)}` : ''}`;
   return (
     <Pressable
       onPress={async () => {
@@ -285,7 +286,7 @@ export function SyncNowChip() {
         await f.syncNow().catch(() => undefined);
         setBusy(false);
       }}
-      style={{ alignSelf: 'flex-end', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: st.error ? t.danger : t.line, backgroundColor: '#fff', marginBottom: 8 }}
+      style={{ alignSelf: 'flex-end', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: st.error ? t.danger : t.line, backgroundColor: t.card, marginBottom: 8 }}
       accessibilityRole="button"
       accessibilityLabel="가족 기록 지금 동기화"
     >

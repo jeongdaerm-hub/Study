@@ -95,7 +95,7 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
       {list.length > 0 && <Text style={[s.hint, { marginTop: 0, marginBottom: 6 }]}>💡 눌러서 수정 · 꾹 눌러서 삭제</Text>}
       <Card>
         {rows.length === 0 ? (
-          <EmptyState icon="📝" text={'이 날 기록이 없어요.\n아래 [기록하기]로 추가해 보세요.'} />
+          <EmptyState icon="📝" text={'아직 이 날 기록이 없어요.\n오른쪽 아래 [기록하기]로 추가해 보세요.'} />
         ) : (
           rows.map(({ l, gap }) =>
             gap ? (

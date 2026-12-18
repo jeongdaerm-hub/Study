@@ -51,7 +51,7 @@ export function ScheduleScreen({ onAddPet }: { onAddPet: () => void }) {
       {list.length > 0 && <Text style={[s.hint, { marginTop: 0, marginBottom: 6 }]}>💡 눌러서 수정 · 꾹 눌러서 삭제</Text>}
       {list.length === 0 && (
         <Card>
-          <EmptyState icon="🔔" text={filter === 'todo' ? '예정된 일정이 없어요.\n투약·접종·병원 방문을 등록하면 알림으로 알려드려요.' : '완료한 일정이 없어요.'} />
+          <EmptyState icon="🔔" text={filter === 'todo' ? '아직 예정된 일정이 없어요.\n오른쪽 아래 [일정 추가]로 투약·영양제·접종·병원 방문을 넣으면 알림으로 알려드려요.' : '아직 완료한 일정이 없어요.'} />
         </Card>
       )}
       {[...groups.entries()].map(([date, items]) => (

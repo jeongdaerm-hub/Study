@@ -53,7 +53,7 @@ export function TimelineScreen({ pet, onClose }: { pet: Pet; onClose: () => void
 
       {all.length === 0 ? (
         <Card>
-          <Text style={s.title}>아직 보여 줄 순간이 없어요</Text>
+          <Text style={s.title}>아직 보여 줄 순간이 없어요.</Text>
           <Text style={[s.sub, { marginTop: 6, lineHeight: 20 }]}>생일, 접종, 체중, 생활일지 사진을 적으면 여기에 시간순으로 모여요.</Text>
         </Card>
       ) : (

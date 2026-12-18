@@ -50,7 +50,7 @@ export function WeightScreen({ onAddPet }: { onAddPet: () => void }) {
       <SectionTitle title="날짜별 변화" />
       <Card>
         {sorted.length < 2 ? (
-          <EmptyState icon="📈" text="체중을 2번 이상 기록하면 그래프가 그려져요." />
+          <EmptyState icon="📈" text={'아직 그래프를 그릴 기록이 부족해요.\n오른쪽 아래 [체중 기록]으로 2번 이상 적으면 그래프가 그려져요.'} />
         ) : (
           <WeightChart entries={sorted} />
         )}
@@ -59,7 +59,7 @@ export function WeightScreen({ onAddPet }: { onAddPet: () => void }) {
       <SectionTitle title="기록" />
       {sorted.length > 0 && <Text style={[s.hint, { marginTop: 0, marginBottom: 6 }]}>💡 눌러서 수정 · 꾹 눌러서 삭제</Text>}
       <Card>
-        {sorted.length === 0 && <Text style={s.sub}>아직 기록이 없어요.</Text>}
+        {sorted.length === 0 && <Text style={s.sub}>아직 체중 기록이 없어요.</Text>}
         {[...sorted].reverse().map((w, i, arr) => {
           const prev = arr[i + 1];
           const diff = prev ? round(w.kg - prev.kg) : undefined;
