@@ -138,3 +138,33 @@ test('스키마가 데모 결과를 표현 가능 (앱·서버 형식 일치)', 
   assert.equal(ScanSchema.safeParse(demoScanResult('2026-11-01')).success, true);
   assert.ok(calls > 0);
 });
+
+test('하루 사용량(gate): 한도 넘으면 429, 확인 못 하면 503 — 둘 다 AI 안 부름', async () => {
+  const h = make();
+  const before = calls;
+  let asked = 0;
+  const r1 = await h(post(ok), 'gate-1', 'u:a', async () => (asked++, 'daily_limit'));
+  assert.equal(r1.status, 429);
+  assert.equal((await r1.json()).error, 'daily_limit');
+  const r2 = await h(post(ok), 'gate-2', 'u:b', async () => (asked++, 'unavailable'));
+  assert.equal(r2.status, 503);
+  const r3 = await h(post(ok), 'gate-3', 'u:c', async () => {
+    asked++;
+    throw new Error('db down');
+  });
+  assert.equal(r3.status, 503);
+  assert.equal(calls, before, 'AI 를 부르지 않음');
+  const r4 = await h(post(ok), 'gate-4', 'u:d', async () => (asked++, null));
+  assert.equal(r4.status, 200);
+  assert.equal(calls, before + 1);
+  assert.equal(asked, 4);
+});
+
+test('하루 사용량(gate)은 요청 검사를 통과한 뒤에만 차감', async () => {
+  const h = make();
+  let asked = 0;
+  const gate = async () => (asked++, null);
+  await h(post({ ...ok, images: [{ mediaType: 'image/gif', data: GIF }] }), 'gate-5', 'u:e', gate);
+  await h(post('{not json'), 'gate-6', 'u:f', gate);
+  assert.equal(asked, 0);
+});
