@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { DateTimeField, Fab, newId, toDateKey, useDialog, Label } from '@daro/app-core';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
 import { sortByDate, weightTrend } from '../logic/weight.ts';
-import { parseNumber, round, validateWeight } from '../logic/validate.ts';
+import { parseNumber, round, validateNotFuture, validateWeight, weightJump, weightJumpMessage } from '../logic/validate.ts';
 import type { WeightEntry } from '../types.ts';
 import { Card, EmptyState, Field, FormModal, LevelBadge, Screen, SectionTitle, s } from '../components/common.tsx';
 import { PetSwitcher } from '../components/PetSwitcher.tsx';
@@ -99,6 +99,11 @@ function WeightEditor({ petId, initial, onClose }: { petId: string; initial?: We
     const err = validateWeight(n);
     if (err) return notify('입력 확인', err);
     const key = toDateKey(date);
+    const future = validateNotFuture(key);
+    if (future) return notify('입력 확인', future);
+    // 6 → 60kg 같은 오타: 가까운 기록보다 크게 다르면 저장 전에 한 번 확인
+    const jump = weightJump(db.weights, petId, key, round(n!), initial ? [initial.id] : []);
+    if (jump && !(await confirm({ title: '체중을 다시 확인해 주세요', message: weightJumpMessage(jump, round(n!)), confirmText: '맞아요, 저장', cancelText: '다시 입력' }))) return;
     // 같은 날 기록이 있으면 덮어쓰기 (하루 1건)
     const sameDay = db.weights.find((w) => w.petId === petId && w.date === key && w.id !== initial?.id);
     if (sameDay && !(await confirm({ title: '같은 날 기록', message: `${key}에 ${sameDay.kg}kg 기록이 있어요. 바꿀까요?`, confirmText: '바꾸기' }))) return;
