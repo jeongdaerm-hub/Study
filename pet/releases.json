@@ -1,5 +1,5 @@
 {
- "current": "r21",
+ "current": "r22",
  "releases": [
   {
    "n": 1,
@@ -220,6 +220,16 @@
    "tests": [],
    "at": "2026-12-18T06:16:46Z",
    "archived": true
+  },
+  {
+   "n": 22,
+   "build": "709477e-202612180822",
+   "commit": "709477ec309e522110cdec2f304900892e25118f",
+   "tree": "1a3928201778b42fa7e11f2370ef041908b00a3b",
+   "notes": "Merge pull request #45 from jeongdaerm-hub/claude/pet-dark-mode",
+   "tests": [],
+   "at": "2026-12-19T00:29:37Z",
+   "archived": true
   }
  ],
  "events": [
@@ -327,6 +337,11 @@
    "type": "release",
    "to": "r21",
    "at": "2026-12-18T06:16:46Z"
+  },
+  {
+   "type": "release",
+   "to": "r22",
+   "at": "2026-12-19T00:29:37Z"
   }
  ]
 }
