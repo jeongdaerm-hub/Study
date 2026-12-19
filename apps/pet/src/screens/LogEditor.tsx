@@ -8,7 +8,7 @@ import { useAppData } from '../state/AppData.tsx';
 import { Field, FormModal, s } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { PhotoField } from '../components/PhotoField.tsx';
-import { cleanText, LIMITS, parseNumber, validateAmount } from '../logic/validate.ts';
+import { cleanText, LIMITS, parseNumber, validateAmount, validateNotFuture } from '../logic/validate.ts';
 import { dateFromKey } from '../components/OptionalDate.tsx';
 import { toDateKey } from '@daro/app-core';
 
@@ -60,6 +60,8 @@ export function LogEditor({
   const save = async () => {
     const amt = amount.trim() ? parseNumber(amount) : null;
     if (amount.trim() && amt === null) return notify('입력 확인', '양은 숫자로 입력해 주세요.');
+    const future = validateNotFuture(toDateKey(when));
+    if (future) return notify('입력 확인', future);
     if (kind === 'meal' || kind === 'water') {
       const err = validateAmount(kind, amt);
       if (err) return notify('입력 확인', err);

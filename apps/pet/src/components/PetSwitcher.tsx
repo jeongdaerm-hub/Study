@@ -4,6 +4,7 @@ import { useAppData } from '../state/AppData.tsx';
 import { SPECIES_EMOJI } from '../labels.ts';
 import { color } from '../theme.ts';
 import type { Pet } from '../types.ts';
+import { petDisplayName } from '../logic/validate.ts';
 import { PhotoImage } from './PhotoImage.tsx';
 
 export function PetAvatar({ pet, size = 44 }: { pet: Pet; size?: number }) {
@@ -22,6 +23,8 @@ export function PetSwitcher({ onAdd }: { onAdd: () => void }) {
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.row}>
       {db.pets.map((p) => {
         const on = p.id === currentPetId;
+        // 이름이 같은 아이가 둘 이상이면 '다로 1', '다로 2'로 구분
+        const label = petDisplayName(db.pets, p);
         return (
           <Pressable
             key={p.id}
@@ -29,10 +32,10 @@ export function PetSwitcher({ onAdd }: { onAdd: () => void }) {
             style={[st.chip, on && st.chipOn]}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={`${p.name} 선택`}
+            accessibilityLabel={`${label} 선택`}
           >
             <PetAvatar pet={p} size={28} />
-            <Text style={[st.name, on && { color: color.primaryText }]}>{p.name}</Text>
+            <Text style={[st.name, on && { color: color.primaryText }]}>{label}</Text>
           </Pressable>
         );
       })}
