@@ -1,5 +1,5 @@
 {
- "current": "r23",
+ "current": "r24",
  "releases": [
   {
    "n": 1,
@@ -240,6 +240,16 @@
    "tests": [],
    "at": "2026-12-19T05:03:36Z",
    "archived": true
+  },
+  {
+   "n": 24,
+   "build": "2cb2e59-202612190924",
+   "commit": "2cb2e59cb69cfecef43498774acbce1fd3f119c2",
+   "tree": "a8d2bce60456ef34cee407c024f2e6741bd0cded",
+   "notes": "다로펫: 마음 신호 C단계 (소리 듣기, 폰 안에서 소리 종류만 구분)",
+   "tests": [],
+   "at": "2026-12-19T11:13:20Z",
+   "archived": true
   }
  ],
  "events": [
@@ -357,6 +367,11 @@
    "type": "release",
    "to": "r23",
    "at": "2026-12-19T05:03:36Z"
+  },
+  {
+   "type": "release",
+   "to": "r24",
+   "at": "2026-12-19T11:13:20Z"
   }
  ]
 }
