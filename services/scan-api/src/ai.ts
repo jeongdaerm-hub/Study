@@ -13,8 +13,10 @@
  */
 import { z } from 'zod';
 import { RateLimiter } from './rateLimit.ts';
-import type { GateResult } from './handler.ts';
-import type { ImageMediaType } from './extract.ts';
+
+/** handler.ts·extract.ts 와 같은 모양 (서버 함수로 올릴 때 파일 수를 줄이려고 여기서 다시 적음) */
+export type GateResult = null | 'daily_limit' | 'unavailable';
+export type ImageMediaType = 'image/jpeg' | 'image/png' | 'image/webp';
 
 export type AiRoute = 'bcs' | 'report' | 'ask';
 export type Species = 'cat' | 'dog';

@@ -6,11 +6,13 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { ApiError, FinishReason, GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { AiError, type AiCall } from './ai.ts';
-import { DEFAULT_MODEL } from './extract.ts';
-import { GEMINI_DEFAULT_MODEL } from './gemini.ts';
+
+/** 사진 인식(extract.ts·gemini.ts)과 같은 기본 모델. 서버 비밀값 AI_MODEL 로 바꿀 수 있음 */
+export const AI_DEFAULT_MODEL = 'claude-opus-5-5';
+export const AI_GEMINI_DEFAULT_MODEL = 'gemini-3.8-flash';
 
 /** Claude: 구조화 출력, 안전 분류기가 거절하면 서버가 대체 모델로 다시 시도 */
-export function claudeAiCall(client: Anthropic, model = DEFAULT_MODEL): AiCall {
+export function claudeAiCall(client: Anthropic, model = AI_DEFAULT_MODEL): AiCall {
   return async ({ system, text, images, schema, signal }) => {
     let msg;
     try {
@@ -60,7 +62,7 @@ const REFUSED = new Set<string>([
 ]);
 
 /** Gemini: JSON 스키마 응답 */
-export function geminiAiCall(client: GoogleGenAI, model = GEMINI_DEFAULT_MODEL): AiCall {
+export function geminiAiCall(client: GoogleGenAI, model = AI_GEMINI_DEFAULT_MODEL): AiCall {
   return async ({ system, text, images, schema, signal }) => {
     const { $schema: _drop, ...json } = z.toJSONSchema(schema) as Record<string, unknown>;
     let res;
@@ -95,4 +97,4 @@ export function geminiAiCall(client: GoogleGenAI, model = GEMINI_DEFAULT_MODEL):
   };
 }
 
-export const geminiAiCallFromKey = (apiKey: string, model = GEMINI_DEFAULT_MODEL) => geminiAiCall(new GoogleGenAI({ apiKey }), model);
+export const geminiAiCallFromKey = (apiKey: string, model = AI_GEMINI_DEFAULT_MODEL) => geminiAiCall(new GoogleGenAI({ apiKey }), model);

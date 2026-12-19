@@ -13,10 +13,8 @@
  *  - 허용된 웹 출처만 브라우저 호출 허용, 사진·질문·결과는 저장·로그하지 않음
  */
 import Anthropic from '@anthropic-ai/sdk';
-import { AiError, createAiHandler } from '../../../services/scan-api/src/ai.ts';
-import { claudeAiCall, geminiAiCallFromKey } from '../../../services/scan-api/src/aiEngines.ts';
-import { DEFAULT_MODEL } from '../../../services/scan-api/src/extract.ts';
-import type { GateResult } from '../../../services/scan-api/src/handler.ts';
+import { AiError, createAiHandler, type GateResult } from '../../../services/scan-api/src/ai.ts';
+import { AI_DEFAULT_MODEL, claudeAiCall, geminiAiCallFromKey } from '../../../services/scan-api/src/aiEngines.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
 const int = (v: string, d: number) => (/^\d+$/.test(v) ? Number(v) : d);
@@ -33,7 +31,7 @@ const ORIGINS = (env('ALLOWED_ORIGINS') || 'https://jeongdaerm-hub.github.io')
 const handle = createAiHandler({
   call:
     ENGINE === 'claude'
-      ? claudeAiCall(new Anthropic({ apiKey: KEY }), env('AI_MODEL') || DEFAULT_MODEL)
+      ? claudeAiCall(new Anthropic({ apiKey: KEY }), env('AI_MODEL') || AI_DEFAULT_MODEL)
       : ENGINE === 'gemini'
         ? geminiAiCallFromKey(GEMINI_KEY, env('AI_MODEL') || undefined)
         : () => Promise.reject(new AiError('upstream_error')),
