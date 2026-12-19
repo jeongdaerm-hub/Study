@@ -16,6 +16,7 @@ import type {
   WeightEntry,
 } from '../types.ts';
 import { CONCERN_SIGNS, isFaceScores, POSITIVE_SIGNS } from './mood.ts';
+import { isSounds } from './sound.ts';
 
 const MOOD_SIGNS = [...POSITIVE_SIGNS, ...CONCERN_SIGNS];
 
@@ -119,7 +120,9 @@ export const isLog = (x: unknown): x is DailyLog =>
   isDateKey(x.date) &&
   typeof x.time === 'string' &&
   TIME_RE.test(x.time) &&
-  oneOf(x, 'kind', ['meal', 'water', 'poop', 'vomit', 'note', 'medicine', 'mood']) &&
+  oneOf(x, 'kind', ['meal', 'water', 'poop', 'vomit', 'note', 'medicine', 'mood', 'sound']) &&
+  (x.sounds === undefined || isSounds(x.sounds)) &&
+  (x.listenMin === undefined || (typeof x.listenMin === 'number' && Number.isFinite(x.listenMin) && x.listenMin >= 0 && x.listenMin <= 600)) &&
   (x.signs === undefined || (Array.isArray(x.signs) && x.signs.length <= MOOD_SIGNS.length && x.signs.every((v) => (MOOD_SIGNS as unknown[]).includes(v)))) &&
   (x.face === undefined || isFaceScores(x.face)) &&
   (x.dose === undefined || oneOf(x, 'dose', ['given', 'skipped'])) &&

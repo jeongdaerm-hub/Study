@@ -87,6 +87,8 @@ function createAppConfig(o) {
     androidPermissions.push('android.permission.POST_NOTIFICATIONS', 'android.permission.SCHEDULE_EXACT_ALARM');
   }
   if (features.has('camera')) androidPermissions.push('android.permission.CAMERA');
+  // 마이크: 켠 앱만 선언하고, 안 켠 앱은 아래에서 계속 차단
+  if (features.has('microphone')) androidPermissions.push('android.permission.RECORD_AUDIO');
   if (features.has('photos') || features.has('camera')) {
     plugins.push([
       'expo-image-picker',
@@ -124,7 +126,13 @@ function createAppConfig(o) {
       requestHeaders: { 'expo-channel-name': channel },
       ...(o.easProjectId ? { url: `https://u.expo.dev/${o.easProjectId}` } : {}),
     },
-    ios: { bundleIdentifier: bundleId, supportsTablet: false },
+    ios: {
+      bundleIdentifier: bundleId,
+      supportsTablet: false,
+      ...(features.has('microphone')
+        ? { infoPlist: { NSMicrophoneUsageDescription: o.permissionText?.microphone || '소리를 들으려면 마이크 권한이 필요해요. 녹음은 폰 밖으로 보내지 않아요.' } }
+        : {}),
+    },
     // 웹 미리보기 (기획·QA 확인용 정적 빌드)
     web: { bundler: 'metro', output: 'single', name: appName, themeColor: o.brandColor, ...(o.icons?.favicon ? { favicon: o.icons.favicon } : {}) },
     // 앱 아이콘 (홈 화면). 바뀌면 새 APK 설치가 필요 (OTA·웹 배포로는 안 바뀜)
@@ -134,7 +142,7 @@ function createAppConfig(o) {
       permissions: androidPermissions,
       // 보안: 불필요한 권한 차단 + 앱 데이터 클라우드 자동 백업 해제(기기 밖 유출 방지)
       blockedPermissions: [
-        'android.permission.RECORD_AUDIO',
+        ...(features.has('microphone') ? [] : ['android.permission.RECORD_AUDIO']),
         'android.permission.ACCESS_FINE_LOCATION',
         // 다른 앱 위에 그리기: 불필요하고 피싱 화면 등에 악용될 수 있음
         'android.permission.SYSTEM_ALERT_WINDOW',

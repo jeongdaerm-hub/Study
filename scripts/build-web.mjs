@@ -9,7 +9,7 @@
  *  - index.html: 스크립트를 읽는 동안 바로 보이는 시작 화면 (React 가 그리면 자동으로 사라짐)
  */
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,6 +39,23 @@ execFileSync('npx', ['expo', 'export', '--platform', 'web', '--output-dir', out,
 });
 writeFileSync(join(out, 'version.json'), JSON.stringify({ buildId, channel, app, builtAt: new Date().toISOString() }) + '\n');
 copyFileSync(join(root, 'packages/app-core/static/sw.js'), join(out, 'sw.js'));
+
+// 앱 전용 정적 파일 (예: 소리 구분 모델 web-static/ml/yamnet-1/) 그대로 복사
+const staticDir = join(appDir, 'web-static');
+if (existsSync(staticDir)) cpSync(staticDir, out, { recursive: true, filter: (p) => !p.endsWith('README.md') });
+// 소리 엔진(MediaPipe wasm): 앱이 쓰면 설치된 버전 폴더(ml/mediapipe-audio-<버전>/)로 복사. 외부 CDN 을 쓰지 않음
+const appPkg = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8'));
+const mpVersion = appPkg.dependencies?.['@mediapipe/tasks-audio'];
+if (mpVersion) {
+  const src = join(root, 'node_modules/@mediapipe/tasks-audio/wasm');
+  const installed = JSON.parse(readFileSync(join(root, 'node_modules/@mediapipe/tasks-audio/package.json'), 'utf8')).version;
+  if (installed !== mpVersion) throw new Error(`@mediapipe/tasks-audio 설치 버전 ${installed} ≠ ${mpVersion}`);
+  const dst = join(out, 'ml', `mediapipe-audio-${mpVersion}`);
+  mkdirSync(dst, { recursive: true });
+  for (const f of ['audio_wasm_internal.js', 'audio_wasm_internal.wasm']) copyFileSync(join(src, f), join(dst, f));
+  // 엔진 JS 는 앱 번들에 넣지 않고 따로 둠 (Metro 가 엔진 안의 동적 import 를 못 다룸)
+  copyFileSync(join(root, 'node_modules/@mediapipe/tasks-audio/audio_bundle.mjs'), join(dst, 'audio_bundle.mjs'));
+}
 
 // 시작 화면: 빈 흰 화면 대신 앱 이름·아이콘을 바로 보여 줌 (#root 안에 넣어 두면 React 가 처음 그릴 때 교체)
 const indexPath = join(out, 'index.html');
