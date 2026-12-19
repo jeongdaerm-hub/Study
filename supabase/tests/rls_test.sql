@@ -78,6 +78,22 @@ select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select pg_temp.expect_error(format($q$select public.join_family(%L, '셋째')$q$, :'code'), 'invalid_invite');
 select count(*) = 0 as removed_sees_nothing from public.items;
 
+-- 4-1) 내보내면 그 가족의 초대 코드가 모두 중지됨 (내보낸 사람이 옛 코드·자기가 만든 코드로 다시 못 들어옴)
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select public.create_invite() as code2 \gset
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.join_family(:'code2', '셋째') is not null as rejoined_with_new_code;
+select public.create_invite() as code3 \gset
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select public.remove_member('33333333-3333-3333-3333-333333333333')::text = '' as removed_again;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select pg_temp.expect_error(format($q$select public.join_family(%L, '셋째')$q$, :'code2'), 'invalid_invite');
+select pg_temp.expect_error(format($q$select public.join_family(%L, '셋째')$q$, :'code3'), 'invalid_invite');
+select count(*) = 0 as removed_again_sees_nothing from public.items;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select public.create_invite() ~ '^[A-HJ-NP-Z2-9]{8}$' as owner_can_make_new_code;
+select public.revoke_invites() = 1 as cleanup_new_code;
+
 -- 5) 나: 다래가 바꾼 값과 seq 순서 확인 → 나가기 → 다래가 방장
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 select data->>'name' = '다로♥' as sees_darae_edit from public.items where id = 'p1';
@@ -116,3 +132,29 @@ select public.leave_family();
 reset role;
 select count(*) = 0 as family_removed from public.families;
 select count(*) = 0 as items_removed from public.items;
+
+-- 7) 사진 인식 하루 사용량: 한 사람 30회, 전체 300회. 사용량 표는 직접 못 봄
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select count(*) filter (where q = 'ok') = 30 and count(*) filter (where q = 'user_limit') = 1 as per_user_limit
+  from (select public.take_scan_quota() as q from generate_series(1, 31)) x;
+select pg_temp.expect_error($q$select * from public.scan_usage$q$, 'permission denied');
+select pg_temp.expect_error($q$insert into public.scan_usage values (current_date, '22222222-2222-2222-2222-222222222222', 0)$q$, 'permission denied');
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.take_scan_quota() = 'ok' as other_user_still_ok;
+reset role;
+select (set_config('request.jwt.claim.sub', '', false) || set_config('role', 'anon', false)) = 'anon' as anon_mode_scan;
+select pg_temp.expect_error($q$select public.take_scan_quota()$q$, 'permission denied');
+reset role;
+-- 전체 한도: 사람 10명이 30회씩 = 300 → 그다음은 누구든 global_limit
+insert into auth.users select ('44444444-4444-4444-4444-' || lpad(i::text, 12, '0'))::uuid from generate_series(1, 9) i;
+do $$ declare i int; j int; begin
+  for i in 1..9 loop
+    perform set_config('request.jwt.claim.sub', '44444444-4444-4444-4444-' || lpad(i::text, 12, '0'), false);
+    for j in 1..30 loop perform public.take_scan_quota(); end loop;
+  end loop;
+end $$;
+select sum(count) = 300 as total_300 from public.scan_usage;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select public.take_scan_quota() = 'global_limit' as global_limit;
+reset role;
+select sum(count) = 300 as limit_not_exceeded from public.scan_usage;
