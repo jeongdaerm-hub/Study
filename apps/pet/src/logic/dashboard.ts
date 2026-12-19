@@ -4,6 +4,7 @@ import { abnormalItems, latestVaccines, vaccineStatus } from './health.ts';
 import { poopSignal, vomitSignal, type Level } from './logs.ts';
 import { weightTrend } from './weight.ts';
 import { findUnusual, usualLine } from './unusual.ts';
+import { moodSignals } from './mood.ts';
 
 export interface StatusItem {
   key: string;
@@ -44,6 +45,21 @@ export function statusItems(db: PetDb, petId: string, now = new Date()): StatusI
   }
   const usual = usualLine(unusual);
   if (usual) items.push({ key: 'usual', level: 'ok', icon: '📈', text: usual });
+
+  // 마음 신호: 보호자가 체크한 기분·행동·표정 (참고 정보, 진단 아님)
+  const mood = moodSignals(db.logs, petId, now);
+  for (const m of mood) items.push({ key: m.key, level: m.level, icon: m.icon, text: m.text });
+  // 식사·물 변화와 행동 변화가 같이 보이면 한 줄로 묶어서 먼저 보여 줌
+  const bodyChange = unusual.items.filter((u) => u.key !== 'weight');
+  if (bodyChange.length && mood.some((m) => m.concern && m.level !== 'ok')) {
+    const level: Level = mood.some((m) => m.level === 'vet') || bodyChange.some((u) => u.level === 'vet') ? 'vet' : 'watch';
+    items.unshift({
+      key: 'mood-combo',
+      level,
+      icon: '💭',
+      text: `${bodyChange.map((u) => (u.key === 'water' ? '물' : '식사')).filter((v, i, a) => a.indexOf(v) === i).join('·')} 변화와 행동 변화가 같이 보여요. 불편하거나 스트레스일 수 있어요 (참고, 진단 아님)`,
+    });
+  }
 
   const vaccines = latestVaccines(db.vaccines.filter((v) => v.petId === petId));
   const overdue = vaccines.filter((v) => vaccineStatus(v, now) === 'overdue');

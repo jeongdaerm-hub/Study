@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
-import { Label, newId, SelectChips, useDialog, DateTimeField } from '@daro/app-core';
-import type { DailyLog, DoseStatus, LogKind, PoopStatus, VomitType } from '../types.ts';
-import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import { Text, View } from 'react-native';
+import { Chip, ChipRow, Label, newId, SelectChips, useDialog, DateTimeField } from '@daro/app-core';
+import type { DailyLog, DoseStatus, FaceScore, FaceScores, FaceUnit, LogKind, MoodSign, PoopStatus, VomitType } from '../types.ts';
+import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, MOOD_SIGN_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import { FACE_GUIDE, FACE_HINT, FACE_LABEL, FACE_SCORE_LABEL, FACE_UNITS, isFaceScores, MOOD_DISCLAIMER, POSITIVE_SIGNS, signsFor } from '../logic/mood.ts';
+import { color } from '../theme.ts';
 import { useAppData } from '../state/AppData.tsx';
-import { Field, FormModal } from '../components/common.tsx';
+import { Field, FormModal, s } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { PhotoField } from '../components/PhotoField.tsx';
 import { cleanText, LIMITS, parseNumber, validateAmount } from '../logic/validate.ts';
@@ -27,7 +30,8 @@ export function LogEditor({
 }) {
   const [photosLoading, setPhotosLoading] = useState(false);
   const { saving, guard } = useSaveGuard();
-  const { upsert, remove } = useAppData();
+  const { db, upsert, remove } = useAppData();
+  const species = db.pets.find((p) => p.id === petId)?.species ?? 'other';
   const { notify, confirm } = useDialog();
   const now = new Date();
   const startAt = initial
@@ -53,6 +57,12 @@ export function LogEditor({
   const [supplement, setSupplement] = useState<boolean>(initial?.supplement ?? false);
   const [memo, setMemo] = useState(initial?.memo ?? '');
   const [photos, setPhotos] = useState<string[]>(initial?.photos ?? []);
+  const [signs, setSigns] = useState<MoodSign[]>(initial?.signs ?? []);
+  const [faceOn, setFaceOn] = useState<boolean>(!!initial?.face);
+  const [face, setFace] = useState<FaceScores>(initial?.face && isFaceScores(initial.face) ? initial.face : { ears: 0, eyes: 0, muzzle: 0, whiskers: 0, head: 0 });
+  const toggleSign = (v: MoodSign) => setSigns((cur) => (cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]));
+  const setFaceUnit = (u: FaceUnit, v: FaceScore) => setFace((cur) => ({ ...cur, [u]: v }));
+  const useFace = kind === 'mood' && species === 'cat' && faceOn;
 
   const save = async () => {
     const amt = amount.trim() ? parseNumber(amount) : null;
@@ -62,6 +72,7 @@ export function LogEditor({
       if (err) return notify('입력 확인', err);
     }
     if (kind === 'note' && !memo.trim() && !photos.length) return notify('입력 확인', '메모나 사진을 입력해 주세요.');
+    if (kind === 'mood' && !signs.length && !useFace && !memo.trim()) return notify('입력 확인', '본 행동을 하나 이상 고르거나 메모를 적어 주세요.');
     if (kind === 'medicine' && !medicine.trim()) return notify('입력 확인', supplement ? '영양제 이름을 입력해 주세요.' : '약 이름을 입력해 주세요.');
     await upsert('logs', {
       id: initial?.id ?? newId(),
@@ -79,6 +90,8 @@ export function LogEditor({
       // 일정에서 남긴 투약 기록은 어느 일정·회차인지 그대로 둠
       scheduleId: kind === 'medicine' ? initial?.scheduleId : undefined,
       dueAt: kind === 'medicine' ? initial?.dueAt : undefined,
+      signs: kind === 'mood' && signs.length ? signs : undefined,
+      face: useFace ? face : undefined,
       memo: cleanText(memo),
       photos,
     });
@@ -131,6 +144,47 @@ export function LogEditor({
           <Field label={supplement ? '영양제 이름 *' : '약 이름 *'} value={medicine} onChangeText={setMedicine} placeholder={supplement ? '예) 관절 영양제, 유산균' : '예) 심장사상충 예방약'} maxLength={LIMITS.short} />
           <Label>줬는지</Label>
           <SelectChips value={dose} onChange={setDose} options={(Object.keys(DOSE_LABEL) as DoseStatus[]).map((k) => ({ value: k, label: DOSE_LABEL[k] }))} />
+        </>
+      )}
+      {kind === 'mood' && (
+        <>
+          <Label>오늘 본 기분·행동 (여러 개 골라도 돼요)</Label>
+          <ChipRow>
+            {signsFor(species).map((v) => (
+              <Chip key={v} label={`${POSITIVE_SIGNS.includes(v) ? '😊 ' : ''}${MOOD_SIGN_LABEL[v]}`} selected={signs.includes(v)} onPress={() => toggleSign(v)} />
+            ))}
+          </ChipRow>
+          {species === 'cat' && (
+            <>
+              <Label>표정 체크 (선택)</Label>
+              <SelectChips
+                value={faceOn ? 'on' : 'off'}
+                onChange={(v) => setFaceOn(v === 'on')}
+                options={[
+                  { value: 'off', label: '안 함' },
+                  { value: 'on', label: '😺 표정도 볼래요' },
+                ]}
+              />
+              {faceOn && (
+                <View style={{ marginTop: 6 }}>
+                  <Text style={s.hint}>{FACE_GUIDE}</Text>
+                  {FACE_UNITS.map((u) => (
+                    <View key={u} style={{ marginTop: 10 }}>
+                      <Text style={{ color: color.text, fontWeight: '700', marginBottom: 4 }}>
+                        {FACE_LABEL[u]} · {FACE_HINT[u][face[u]]}
+                      </Text>
+                      <SelectChips
+                        value={face[u]}
+                        onChange={(v) => setFaceUnit(u, v)}
+                        options={([0, 1, 2] as FaceScore[]).map((v) => ({ value: v, label: FACE_SCORE_LABEL[v] }))}
+                      />
+                    </View>
+                  ))}
+                </View>
+              )}
+            </>
+          )}
+          <Text style={[s.hint, { marginTop: 8 }]}>{MOOD_DISCLAIMER}</Text>
         </>
       )}
       <Field label={kind === 'note' ? '메모 (일기)' : '메모 (선택)'} value={memo} onChangeText={setMemo} multiline maxLength={LIMITS.text} placeholder="특이사항을 적어 주세요" />

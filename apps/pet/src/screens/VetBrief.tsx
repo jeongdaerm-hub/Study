@@ -73,6 +73,13 @@ export function VetBriefScreen({ pet, onClose }: { pet: Pet; onClose: () => void
             ))}
           </Row>
         )}
+        {b.behaviors.length > 0 && (
+          <Row label="보호자가 본 행동" value={`${b.behaviors.length}가지`}>
+            <Text style={s.sub} selectable>
+              {b.behaviors.join(', ')}
+            </Text>
+          </Row>
+        )}
         {b.notes.length > 0 && (
           <Row label="메모" value={`${b.notes.length}개`}>
             <Events list={b.notes} />

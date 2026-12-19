@@ -15,6 +15,9 @@ import type {
   VisitRecord,
   WeightEntry,
 } from '../types.ts';
+import { CONCERN_SIGNS, isFaceScores, POSITIVE_SIGNS } from './mood.ts';
+
+const MOOD_SIGNS = [...POSITIVE_SIGNS, ...CONCERN_SIGNS];
 
 export const LIMITS = {
   name: 20,
@@ -116,7 +119,9 @@ export const isLog = (x: unknown): x is DailyLog =>
   isDateKey(x.date) &&
   typeof x.time === 'string' &&
   TIME_RE.test(x.time) &&
-  oneOf(x, 'kind', ['meal', 'water', 'poop', 'vomit', 'note', 'medicine']) &&
+  oneOf(x, 'kind', ['meal', 'water', 'poop', 'vomit', 'note', 'medicine', 'mood']) &&
+  (x.signs === undefined || (Array.isArray(x.signs) && x.signs.length <= MOOD_SIGNS.length && x.signs.every((v) => (MOOD_SIGNS as unknown[]).includes(v)))) &&
+  (x.face === undefined || isFaceScores(x.face)) &&
   (x.dose === undefined || oneOf(x, 'dose', ['given', 'skipped'])) &&
   (x.supplement === undefined || typeof x.supplement === 'boolean') &&
   strArr(x, 'photos');
