@@ -15,6 +15,7 @@ import type {
   VisitRecord,
   WeightEntry,
 } from '../types.ts';
+import { toDateKey } from '@daro/app-core/logic.ts';
 import { CONCERN_SIGNS, isFaceScores, POSITIVE_SIGNS } from './mood.ts';
 
 const MOOD_SIGNS = [...POSITIVE_SIGNS, ...CONCERN_SIGNS];
@@ -69,6 +70,88 @@ export function validateRequired(label: string, v: string, max: number): string 
   if (!t) return `${label}을(를) 입력해 주세요.`;
   if (t.length > max) return `${label}은(는) ${max}자 이내로 입력해 주세요.`;
   return null;
+}
+
+/**
+ * 미래 날짜 막기: 진료·검사·접종·체중·생활일지·생일은 '이미 있었던 일'이라 오늘보다 뒤면 오입력.
+ * (폰 달력은 오늘까지만 고르게 하지만, 웹에서 키보드로 치면 넘어올 수 있어서 저장할 때 한 번 더 봄)
+ * 날짜 키(YYYY-MM-DD)끼리 문자열로 비교 = 이 폰의 '오늘' 기준
+ */
+export function validateNotFuture(dateKey: string, now: Date = new Date(), kind: 'record' | 'birth' = 'record'): string | null {
+  if (!dateKey) return null;
+  const today = toDateKey(now);
+  if (dateKey <= today) return null;
+  return kind === 'birth'
+    ? `생일이 오늘(${today})보다 뒤예요. 날짜를 다시 확인해 주세요.`
+    : `날짜가 오늘(${today})보다 뒤예요. 앞으로 있을 일은 일정 탭에 넣어 주세요.`;
+}
+
+/** 같은 이름 비교용: 앞뒤·중간 공백 무시, 영문 대소문자 무시 */
+export const nameKey = (name: string) => name.replace(/\s+/g, '').toLowerCase();
+
+/** 이름이 같은 다른 반려동물 (자기 자신 빼고) */
+export function sameNamePets<T extends { id: string; name: string }>(pets: readonly T[], name: string, selfId?: string): T[] {
+  const k = nameKey(name);
+  if (!k) return [];
+  return pets.filter((p) => p.id !== selfId && nameKey(p.name) === k);
+}
+
+/**
+ * 화면에 보일 반려동물 이름: 이름이 겹치면 '다로 1', '다로 2'처럼 등록 순서 번호를 붙여 구분
+ * (같은 이름이 하나뿐이면 이름 그대로)
+ */
+export function petDisplayName<T extends { id: string; name: string; createdAt: number }>(pets: readonly T[], pet: T): string {
+  const same = pets.filter((p) => nameKey(p.name) === nameKey(pet.name));
+  if (same.length < 2) return pet.name;
+  const order = [...same].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+  return `${pet.name} ${order.findIndex((p) => p.id === pet.id) + 1}`;
+}
+
+/** 체중 오타 의심 기준: 가까운 기록(60일 안) 대비 30% 넘게 다르면 저장 전에 한 번 물어봄 */
+export const WEIGHT_JUMP = { ratio: 1.3, withinDays: 60 } as const;
+
+export interface WeightJump {
+  prev: WeightEntry;
+  /** 새 값 ÷ 가까운 기록 */
+  ratio: number;
+  /** 6 → 60, 4.5 → 0.45 처럼 소수점 자리 실수로 보이면 true */
+  decimalSlip: boolean;
+}
+
+/** 같은 반려동물의 날짜가 가장 가까운 기록과 비교해 크게 튀면 알려 줌 (같은 기록·같은 날 덮어쓸 기록은 빼고) */
+export function weightJump(entries: readonly WeightEntry[], petId: string, dateKey: string, kg: number, excludeIds: readonly string[] = []): WeightJump | null {
+  if (!isDateKey(dateKey) || !(kg > 0)) return null;
+  const day = (k: string) => {
+    const [y, m, d] = k.split('-').map(Number);
+    return Date.UTC(y, m - 1, d) / 86_400_000;
+  };
+  const t = day(dateKey);
+  let best: WeightEntry | null = null;
+  let bestGap = Infinity;
+  for (const w of entries) {
+    if (w.petId !== petId || excludeIds.includes(w.id) || w.date === dateKey || !isDateKey(w.date) || !(w.kg > 0)) continue;
+    const gap = Math.abs(day(w.date) - t);
+    if (gap <= WEIGHT_JUMP.withinDays && gap < bestGap) {
+      best = w;
+      bestGap = gap;
+    }
+  }
+  if (!best) return null;
+  const ratio = kg / best.kg;
+  if (ratio < WEIGHT_JUMP.ratio && ratio > 1 / WEIGHT_JUMP.ratio) return null;
+  const slip = (r: number) => Math.abs(r - 10) <= 1.5 || Math.abs(r - 100) <= 15;
+  return { prev: best, ratio, decimalSlip: slip(ratio) || slip(1 / ratio) };
+}
+
+/** 체중 확인 문구 */
+export function weightJumpMessage(j: WeightJump, kg: number): string {
+  const pct = Math.round((j.ratio - 1) * 100);
+  const change = pct > 0 ? `+${pct}%` : `${pct}%`;
+  return (
+    `${j.prev.date} 기록 ${j.prev.kg}kg 보다 ${change} 달라요.` +
+    (j.decimalSlip ? ' 소수점 자리가 틀렸을 수 있어요.' : '') +
+    `\n${kg}kg 이 맞아요?`
+  );
 }
 
 /** 텍스트 정리: 제어문자 제거 + 앞뒤 공백 제거 + 길이 제한 */

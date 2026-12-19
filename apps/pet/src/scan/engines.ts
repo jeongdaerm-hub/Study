@@ -31,6 +31,7 @@ const API_URL = ((Constants.expoConfig?.extra as { apiUrl?: string } | undefined
 
 const API_ERRORS: Record<string, string> = {
   rate_limited: '잠시 후 다시 시도해 주세요. (요청이 많아요)',
+  daily_limit: '오늘 사진 분석 횟수를 다 썼어요. 내일 다시 시도해 주세요.',
   too_large: '사진 용량이 너무 커요. 장수를 줄여 주세요.',
   unsupported_image: '지원하지 않는 사진 형식이에요.',
   refused: '이 사진은 분석할 수 없어요. 다른 사진으로 시도해 주세요.',

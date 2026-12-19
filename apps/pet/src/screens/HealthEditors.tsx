@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Chip, DateTimeField, Label, newId, toDateKey, useDialog } from '@daro/app-core';
 import { useAppData } from '../state/AppData.tsx';
 import type { LabResult, Vaccination, VisitRecord } from '../types.ts';
-import { cleanText, LIMITS, parseNumber, validateRequired } from '../logic/validate.ts';
+import { cleanText, LIMITS, parseNumber, validateNotFuture, validateRequired } from '../logic/validate.ts';
 import { LAB_PRESETS } from '../logic/health.ts';
 import { Field, FormModal, s } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
@@ -43,6 +43,8 @@ export function VisitEditor({ petId, initial, onClose }: { petId: string; initia
     if (err) return notify('입력 확인', err);
     const c = cost.trim() ? parseNumber(cost) : null;
     if (cost.trim() && (c === null || c > LIMITS.cost)) return notify('입력 확인', '진료비는 숫자로 입력해 주세요.');
+    const future = validateNotFuture(toDateKey(date));
+    if (future) return notify('입력 확인', future);
     await upsert('visits', {
       id: initial?.id ?? newId(),
       petId,
@@ -109,6 +111,8 @@ export function LabEditor({ petId, initial, onClose }: { petId: string; initial?
     const filled = rows.filter((r) => r.name.trim() || r.value.trim());
     // 건강검진 결과지처럼 사진만 남기는 것도 허용
     if (!filled.length && !photos.length) return notify('입력 확인', '검사 항목을 입력하거나 결과지 사진을 첨부해 주세요.');
+    const future = validateNotFuture(toDateKey(date));
+    if (future) return notify('입력 확인', future);
     const items = [];
     for (const r of filled) {
       const v = parseNumber(r.value);
@@ -194,6 +198,9 @@ export function VaccineEditor({ petId, initial, onClose }: { petId: string; init
   const save = async () => {
     const err = validateRequired('접종명', name, LIMITS.short);
     if (err) return notify('입력 확인', err);
+    // 접종일은 이미 맞은 날이라 미래 불가 (다음 접종 예정일은 미래가 정상)
+    const future = validateNotFuture(toDateKey(date));
+    if (future) return notify('입력 확인', future);
     if (nextDate && nextDate <= toDateKey(date)) return notify('입력 확인', '다음 접종일은 접종일 이후여야 해요.');
     await saveVaccine({
       id: initial?.id ?? newId(),
