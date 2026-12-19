@@ -3,12 +3,15 @@
  *  - 첫 화면(index.html): 인터넷 우선, 단 1.5초 안에 안 오면 저장해 둔 화면 (느린 인터넷에서 오래 기다리지 않게)
  *  - 스크립트·그림(이름에 해시가 있어 바뀌지 않음): 저장본 우선
  *  - .json (version·버전 기록·수정 사항): 항상 인터넷, 저장 안 함
+ *  - ml/ (소리 구분 모델·엔진, 폴더 이름에 버전): 따로 보관해서 새 배포 뒤에도 다시 안 받음
  *  - 공식 주소의 워커는 배포 전(/preview/) 요청을 건드리지 않음
  */
 const SCOPE = self.registration.scope; // 예: https://x.github.io/Study/pet/
 const BUILD = new URL(self.location.href).searchParams.get('b') || 'dev';
 const PREFIX = 'daro|' + SCOPE + '|';
 const CACHE = PREFIX + BUILD;
+// 큰 모델·엔진 파일(ml/…, 폴더 이름에 버전이 있어 바뀌지 않음)은 배포가 바뀌어도 다시 받지 않게 따로 보관
+const ML_CACHE = PREFIX + 'ml';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -16,7 +19,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE && k !== ML_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -58,6 +61,22 @@ self.addEventListener('fetch', (event) => {
           return cached;
         });
       }),
+    );
+    return;
+  }
+
+  if (url.pathname.includes('/ml/')) {
+    event.respondWith(
+      caches.open(ML_CACHE).then((c) =>
+        c.match(req).then(
+          (hit) =>
+            hit ||
+            fetch(req).then((res) => {
+              if (res.ok && res.type === 'basic') c.put(req, res.clone());
+              return res;
+            }),
+        ),
+      ),
     );
     return;
   }
