@@ -46,6 +46,7 @@ test('불필요·위험 안드로이드 권한 차단', () => {
 test('마이크 기능을 켠 앱만 RECORD_AUDIO 선언, 나머지는 계속 차단', () => {
   const on = createAppConfig({ ...base, features: ['microphone'] }).android;
   assert.ok(on.permissions.includes('android.permission.RECORD_AUDIO'));
+  assert.ok(on.permissions.includes('android.permission.MODIFY_AUDIO_SETTINGS'), 'WebView 마이크는 MODIFY_AUDIO_SETTINGS 도 필요');
   assert.ok(!on.blockedPermissions.includes('android.permission.RECORD_AUDIO'));
   assert.ok(on.blockedPermissions.includes('android.permission.ACCESS_FINE_LOCATION'));
   const off = createAppConfig({ ...base, features: ['camera'] }).android;

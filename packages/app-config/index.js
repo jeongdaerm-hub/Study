@@ -88,7 +88,8 @@ function createAppConfig(o) {
   }
   if (features.has('camera')) androidPermissions.push('android.permission.CAMERA');
   // 마이크: 켠 앱만 선언하고, 안 켠 앱은 아래에서 계속 차단
-  if (features.has('microphone')) androidPermissions.push('android.permission.RECORD_AUDIO');
+  // MODIFY_AUDIO_SETTINGS: 앱 안 웹 화면(WebView)이 마이크를 실제로 켜려면 함께 필요 (없으면 'Could not start audio source')
+  if (features.has('microphone')) androidPermissions.push('android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS');
   if (features.has('photos') || features.has('camera')) {
     plugins.push([
       'expo-image-picker',

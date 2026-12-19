@@ -52,13 +52,7 @@ export function SoundListenScreen({ pet, onClose }: { pet: Pet; onClose: () => v
       setPhase('listening');
     } catch (e) {
       setPhase('idle');
-      const name = (e as { name?: string })?.name;
-      await notify(
-        '소리를 들을 수 없어요',
-        name === 'NotAllowedError'
-          ? '마이크 권한이 꺼져 있어요. 폰 설정 > 앱 > 다로펫 > 권한에서 마이크를 허용해 주세요.'
-          : `준비하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요. (${(e as Error)?.message ?? '알 수 없는 오류'})`,
-      );
+      await notify('소리를 들을 수 없어요', listenErrorText(e));
     }
   };
 
@@ -157,4 +151,16 @@ export function SoundListenScreen({ pet, onClose }: { pet: Pet; onClose: () => v
       )}
     </ViewModal>
   );
+}
+
+/** 듣기 시작 실패 → 사용자가 할 일을 알려 주는 문구 */
+function listenErrorText(e: unknown): string {
+  const name = (e as { name?: string })?.name;
+  const msg = (e as Error)?.message ?? '';
+  if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError')
+    return '마이크 권한이 꺼져 있어요. 폰 설정 > 애플리케이션 > 다로펫 > 권한에서 마이크를 허용해 주세요.';
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return '이 폰에서 마이크를 찾지 못했어요.';
+  if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError' || /audio source/i.test(msg))
+    return `마이크를 켜지 못했어요. 통화·녹음 중인 다른 앱이 있으면 끄고 다시 해 주세요. 계속 안 되면 최신 다로펫 앱(APK)을 설치해 주세요. (${msg || name})`;
+  return `준비하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요. (${msg || name || '알 수 없는 오류'})`;
 }
