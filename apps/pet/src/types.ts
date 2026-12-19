@@ -115,10 +115,12 @@ export interface WeightEntry {
 }
 
 /* ───────── 생활일지 ───────── */
-export type LogKind = 'meal' | 'water' | 'poop' | 'vomit' | 'note' | 'medicine';
+export type LogKind = 'meal' | 'water' | 'poop' | 'urine' | 'vomit' | 'note' | 'medicine';
 /** 투약: 줬어요 / 건너뜀 */
 export type DoseStatus = 'given' | 'skipped';
 export type PoopStatus = 'normal' | 'hard' | 'soft' | 'diarrhea' | 'blood' | 'none';
+/** 소변: 정상 / 양 많음 / 찔끔·자주 / 피 섞임 / 힘주는데 안 나옴 / 화장실 밖 */
+export type UrineStatus = 'normal' | 'large' | 'small' | 'blood' | 'straining' | 'outside';
 export type VomitType = 'food' | 'foam' | 'hairball' | 'blood' | 'other';
 
 export interface DailyLog {
@@ -128,11 +130,13 @@ export interface DailyLog {
   /** HH:mm */
   time: string;
   kind: LogKind;
-  /** meal: g, water: ml */
+  /** meal: g, water: ml, urine: 덩어리 수(횟수) */
   amount?: number;
   /** meal: 사료/간식 이름 */
   food?: string;
   poop?: PoopStatus;
+  /** urine: 소변 상태 (urine 기록의 amount = 덩어리·횟수, 없으면 1) */
+  urine?: UrineStatus;
   vomit?: VomitType;
   memo: string;
   photos: string[];

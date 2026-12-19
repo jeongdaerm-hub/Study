@@ -26,7 +26,7 @@ import { doseText, isDoseType } from '../logic/doses.ts';
 import { ONE_TAP_KINDS, ONE_TAP_LABEL, quickText, type OneTapKind } from '../logic/quickLog.ts';
 import { useOneTap } from '../components/useOneTap.ts';
 
-const QUICK: LogKind[] = ['meal', 'water', 'poop', 'vomit'];
+const QUICK: LogKind[] = ['meal', 'water', 'poop', 'urine', 'vomit'];
 
 /** 홈 화면 위젯·바로가기에서 온 원탭 기록 요청 (n = 같은 종류를 또 눌러도 새 요청으로) */
 export interface QuickRequest {
@@ -135,7 +135,7 @@ export function HomeScreen({
           <Stat label="체중" value={weight.latest ? `${weight.latest.kg}kg` : '-'} sub={weight.diff !== undefined ? `${weight.diff > 0 ? '▲' : weight.diff < 0 ? '▼' : ''}${Math.abs(weight.diff)}kg` : ''} />
           <Stat label="오늘 식사" value={`${sum.mealCount}회`} sub={sum.mealG ? `${sum.mealG}g` : ''} />
           <Stat label="오늘 음수" value={`${sum.waterMl}ml`} sub={water ? `참고 ${water}ml` : ''} />
-          <Stat label="배변/구토" value={`${sum.poopCount}/${sum.vomitCount}`} sub="회" />
+          <Stat label="배변/구토" value={`${sum.poopCount}/${sum.vomitCount}`} sub={sum.urineCount ? `소변 ${sum.urineCount}회` : '회'} />
         </View>
         <Pressable onPress={() => setSheet('timeline')} style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: color.divider }} accessibilityRole="button" accessibilityLabel={`${pet.name}의 타임라인 보기`}>
           {memory && <Text style={{ color: color.text, fontWeight: '700', marginBottom: 2 }}>📅 {memory}</Text>}
@@ -242,7 +242,7 @@ export function HomeScreen({
             accessibilityLabel={`${ONE_TAP_LABEL[k]} 바로 기록`}
             accessibilityHint="지금 시각으로 바로 저장해요"
           >
-            <Text style={{ color: color.primary, fontWeight: '700', fontSize: 13 }} numberOfLines={1}>
+            <Text style={{ color: color.primary, fontWeight: '700', fontSize: 12 }} numberOfLines={1}>
               {LOG_EMOJI[k]} {ONE_TAP_LABEL[k]}
             </Text>
           </Pressable>
@@ -281,7 +281,7 @@ export function HomeScreen({
 
 const sheetStyle = { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: color.card, borderRadius: 14, paddingVertical: 12 };
 const skipStyle = { borderWidth: 1, borderColor: color.line, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 };
-const oneTapStyle = { flex: 1, alignItems: 'center' as const, borderWidth: 1, borderColor: color.primary, backgroundColor: color.primarySoft, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 4 };
+const oneTapStyle = { flex: 1, alignItems: 'center' as const, borderWidth: 1, borderColor: color.primary, backgroundColor: color.primarySoft, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 2 };
 const doneStyle = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, backgroundColor: color.card, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 8 };
 const undoStyle = { paddingHorizontal: 10, paddingVertical: 6 };
 const quickStyle = { flex: 1, backgroundColor: color.card, borderRadius: 14, paddingVertical: 14, alignItems: 'center' as const };

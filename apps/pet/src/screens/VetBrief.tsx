@@ -61,6 +61,12 @@ export function VetBriefScreen({ pet, onClose }: { pet: Pet; onClose: () => void
         <Row label="배변" value={`${b.poopCount}회 · 이상 ${b.poopIssues.length}회`} warn={b.poopIssues.length > 0}>
           <Events list={b.poopIssues} />
         </Row>
+        {b.urine.days > 0 && (
+          <Row label="소변" value={`하루 평균 ${b.urine.perDay}회 · 이상 ${b.urine.issues.length}회`} warn={b.urine.issues.length > 0}>
+            <Text style={s.sub}>기록한 {b.urine.days}일 기준</Text>
+            <Events list={b.urine.issues} />
+          </Row>
+        )}
         <Row label="구토" value={`${b.vomits.length}회`} warn={b.vomits.length > 0}>
           <Events list={b.vomits} />
         </Row>

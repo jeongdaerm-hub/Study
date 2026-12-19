@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
+import { Text } from 'react-native';
 import { Label, newId, SelectChips, useDialog, DateTimeField } from '@daro/app-core';
-import type { DailyLog, DoseStatus, LogKind, PoopStatus, VomitType } from '../types.ts';
-import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import type { DailyLog, DoseStatus, LogKind, PoopStatus, UrineStatus, VomitType } from '../types.ts';
+import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, POOP_LABEL, URINE_LABEL, VOMIT_LABEL } from '../labels.ts';
 import { useAppData } from '../state/AppData.tsx';
 import { Field, FormModal } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { PhotoField } from '../components/PhotoField.tsx';
-import { cleanText, LIMITS, parseNumber, validateAmount } from '../logic/validate.ts';
+import { cleanText, LIMITS, parseNumber, validateAmount, validateUrineCount } from '../logic/validate.ts';
 import { dateFromKey } from '../components/OptionalDate.tsx';
 import { toDateKey } from '@daro/app-core';
+import { color } from '../theme.ts';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -47,6 +49,7 @@ export function LogEditor({
   const [amount, setAmount] = useState(initial?.amount ? String(initial.amount) : '');
   const [food, setFood] = useState(initial?.food ?? '');
   const [poop, setPoop] = useState<PoopStatus>(initial?.poop ?? 'normal');
+  const [urine, setUrine] = useState<UrineStatus>(initial?.urine ?? 'normal');
   const [vomit, setVomit] = useState<VomitType>(initial?.vomit ?? 'food');
   const [medicine, setMedicine] = useState(initial?.medicine ?? '');
   const [dose, setDose] = useState<DoseStatus>(initial?.dose ?? 'given');
@@ -61,6 +64,10 @@ export function LogEditor({
       const err = validateAmount(kind, amt);
       if (err) return notify('입력 확인', err);
     }
+    if (kind === 'urine' && urine !== 'straining') {
+      const err = validateUrineCount(amt);
+      if (err) return notify('입력 확인', err);
+    }
     if (kind === 'note' && !memo.trim() && !photos.length) return notify('입력 확인', '메모나 사진을 입력해 주세요.');
     if (kind === 'medicine' && !medicine.trim()) return notify('입력 확인', supplement ? '영양제 이름을 입력해 주세요.' : '약 이름을 입력해 주세요.');
     await upsert('logs', {
@@ -69,9 +76,10 @@ export function LogEditor({
       date: toDateKey(when),
       time: `${pad(when.getHours())}:${pad(when.getMinutes())}`,
       kind,
-      amount: kind === 'meal' || kind === 'water' ? (amt ?? undefined) : undefined,
+      amount: kind === 'meal' || kind === 'water' ? (amt ?? undefined) : kind === 'urine' && urine !== 'straining' ? (amt ?? 1) : undefined,
       food: kind === 'meal' ? cleanText(food, LIMITS.short) : undefined,
       poop: kind === 'poop' ? poop : undefined,
+      urine: kind === 'urine' ? urine : undefined,
       vomit: kind === 'vomit' ? vomit : undefined,
       medicine: kind === 'medicine' ? cleanText(medicine, LIMITS.short) : undefined,
       dose: kind === 'medicine' ? dose : undefined,
@@ -116,6 +124,20 @@ export function LogEditor({
         <>
           <Label>배변 상태</Label>
           <SelectChips value={poop} onChange={setPoop} options={(Object.keys(POOP_LABEL) as PoopStatus[]).map((k) => ({ value: k, label: POOP_LABEL[k] }))} />
+        </>
+      )}
+      {kind === 'urine' && (
+        <>
+          <Label>소변 상태</Label>
+          <SelectChips value={urine} onChange={setUrine} options={(Object.keys(URINE_LABEL) as UrineStatus[]).map((k) => ({ value: k, label: URINE_LABEL[k] }))} />
+          {urine !== 'straining' && (
+            <Field label="횟수 (모래 덩어리 수, 비우면 1)" value={amount} onChangeText={setAmount} keyboardType="number-pad" placeholder="예) 3" maxLength={2} />
+          )}
+          {urine === 'straining' && (
+            <Text style={{ color: color.danger, fontSize: 13, marginTop: 6 }}>
+              소변이 막히면 응급이에요. 특히 수컷 고양이가 힘만 주고 소변이 안 나오면 바로 병원에 연락하세요.
+            </Text>
+          )}
         </>
       )}
       {kind === 'vomit' && (

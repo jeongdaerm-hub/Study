@@ -24,7 +24,7 @@ export interface FamilySource {
 }
 
 /** 업데이트 뒤 한 번 가족 기록을 처음부터 다시 받음 (앱 시작 때 받은 기록이 사라지던 문제로 빠진 기록 채우기) */
-const REFETCH_TAG = '2026-12-17-medicine-logs';
+const REFETCH_TAG = '2026-12-19-urine-logs';
 
 interface FamilyApi {
   status: SyncStatus;

@@ -1,5 +1,6 @@
 import { addDays, toDateKey } from '@daro/app-core/logic.ts';
 import type { DailyLog, PoopStatus } from '../types.ts';
+import { LIMITS } from './validate.ts';
 
 export type Level = 'ok' | 'watch' | 'vet';
 export interface Signal {
@@ -39,6 +40,41 @@ export function poopSignal(logs: DailyLog[], petId: string, today = new Date()):
   return { level: 'ok', message: '배변 상태 양호' };
 }
 
+/** 소변 기록 한 건이 몇 번(덩어리)인지: 힘만 주고 안 나온 기록은 0, 이상한 값은 1 */
+export function urineCount(l: DailyLog): number {
+  if (l.kind !== 'urine' || l.urine === 'straining') return 0;
+  const n = l.amount;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= LIMITS.urineCount ? n : 1;
+}
+
+/**
+ * 소변 신호 (고양이 비뇨기 문제를 빨리 알아채기)
+ * - 힘주는데 안 나옴 (오늘·어제) → 병원 권장: 요도가 막히면 응급
+ * - 피 섞임 (7일) → 병원 권장
+ * - 찔끔·자주 2일 이상, 또는 화장실 밖 소변 (7일) → 관찰
+ * - 최근 30일 소변 기록이 아예 없으면 null (소변을 안 적는 집에는 줄을 안 보여 줌)
+ * ※ 기록 기반 참고 정보, 진단 아님
+ */
+export function urineSignal(logs: DailyLog[], petId: string, today = new Date()): Signal | null {
+  const mine = logs.filter((l) => l.petId === petId && l.kind === 'urine');
+  const month = toDateKey(addDays(today, -29));
+  const todayKey = toDateKey(today);
+  if (!mine.some((l) => l.date >= month && l.date <= todayKey)) return null;
+  const twoDays = new Set([todayKey, toDateKey(addDays(today, -1))]);
+  const week = new Set(Array.from({ length: 7 }, (_, i) => toDateKey(addDays(today, -i))));
+  const w = mine.filter((l) => week.has(l.date));
+  if (w.some((l) => l.urine === 'straining' && twoDays.has(l.date))) {
+    return { level: 'vet', message: '소변을 보려 힘주는데 안 나온 기록이 있어요. 소변이 막히면 응급이라 바로 병원에 연락하세요.' };
+  }
+  if (w.some((l) => l.urine === 'blood')) return { level: 'vet', message: '최근 7일 내 피 섞인(붉은) 소변이 있었어요. 병원 진료를 권장해요.' };
+  const smallDays = new Set(w.filter((l) => l.urine === 'small').map((l) => l.date)).size;
+  if (smallDays >= 2) return { level: 'watch', message: `이번 주 ${smallDays}일 찔끔·자주 소변을 봤어요. 계속되면 병원에 물어보세요.` };
+  if (w.some((l) => l.urine === 'outside')) return { level: 'watch', message: '이번 주 화장실 밖 소변이 있었어요. 비뇨기 불편이나 스트레스 신호일 수 있어 지켜봐 주세요.' };
+  if (w.some((l) => l.urine === 'straining')) return { level: 'watch', message: '이번 주 힘주는데 안 나온 기록이 있었어요. 다시 그러면 바로 병원에 연락하세요.' };
+  if (!w.length) return { level: 'ok', message: '최근 7일 소변 기록이 없어요.' };
+  return { level: 'ok', message: '소변 상태 양호' };
+}
+
 /**
  * 구토 신호
  * - 피 섞인 구토 (7일) → 병원
@@ -63,11 +99,13 @@ export interface DaySummary {
   mealG: number;
   waterMl: number;
   poopCount: number;
+  /** 소변 횟수 (덩어리 수 합) */
+  urineCount: number;
   vomitCount: number;
 }
 
 export function daySummary(logs: DailyLog[], petId: string, date: string): DaySummary {
-  const s: DaySummary = { mealCount: 0, mealG: 0, waterMl: 0, poopCount: 0, vomitCount: 0 };
+  const s: DaySummary = { mealCount: 0, mealG: 0, waterMl: 0, poopCount: 0, urineCount: 0, vomitCount: 0 };
   for (const l of logs) {
     if (l.petId !== petId || l.date !== date) continue;
     if (l.kind === 'meal') {
@@ -75,6 +113,7 @@ export function daySummary(logs: DailyLog[], petId: string, date: string): DaySu
       s.mealG += l.amount ?? 0;
     } else if (l.kind === 'water') s.waterMl += l.amount ?? 0;
     else if (l.kind === 'poop' && l.poop !== 'none') s.poopCount++;
+    else if (l.kind === 'urine') s.urineCount += urineCount(l);
     else if (l.kind === 'vomit') s.vomitCount++;
   }
   return s;

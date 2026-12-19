@@ -22,6 +22,7 @@ export function buildSample(now: Date): PetDb {
     L(daro, n, '10:00', 'poop', { poop: n === 1 ? 'soft' : 'normal' });
     L(nabi, n, '07:30', 'meal', { amount: 35, food: '습식 캔' });
     L(nabi, n, '12:00', 'water', { amount: 120 });
+    L(nabi, n, '21:00', 'urine', { urine: 'normal', amount: n === 0 ? 2 : 3 });
   }
   L(nabi, 2, '22:10', 'vomit', { vomit: 'hairball' });
   L(daro, 0, '20:00', 'note', { memo: '산책 40분, 컨디션 좋음' });

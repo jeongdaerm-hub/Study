@@ -1,7 +1,7 @@
 import { sortByUpcoming, toDateKey } from '@daro/app-core/logic.ts';
 import type { PetDb, Schedule } from '../types.ts';
 import { abnormalItems, latestVaccines, vaccineStatus } from './health.ts';
-import { poopSignal, vomitSignal, type Level } from './logs.ts';
+import { poopSignal, urineSignal, vomitSignal, type Level } from './logs.ts';
 import { weightTrend } from './weight.ts';
 import { findUnusual, usualLine } from './unusual.ts';
 
@@ -29,6 +29,10 @@ export function statusItems(db: PetDb, petId: string, now = new Date()): StatusI
   const items: StatusItem[] = [];
   const poop = poopSignal(db.logs, petId, now);
   items.push({ key: 'poop', level: poop.level, icon: '💩', text: poop.message });
+
+  // 소변: 최근 30일 안에 소변을 적은 적이 있을 때만 줄을 보여 줌
+  const urine = urineSignal(db.logs, petId, now);
+  if (urine) items.push({ key: 'urine', level: urine.level, icon: '🚽', text: urine.message });
 
   const vomit = vomitSignal(db.logs, petId, now);
   items.push({ key: 'vomit', level: vomit.level, icon: '🤮', text: vomit.message });

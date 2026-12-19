@@ -8,14 +8,14 @@
  */
 import { addDays, toDateKey } from '@daro/app-core/logic.ts';
 import type { DailyLog, WeightEntry } from '../types.ts';
-import type { Level } from './logs.ts';
+import { urineCount, type Level } from './logs.ts';
 
 export const RECENT_DAYS = 3;
 export const BASE_DAYS = 14;
 export const MIN_BASE_DAYS = 7;
 export const MIN_RECENT_DAYS = 2;
 
-export type UnusualKey = 'water' | 'mealG' | 'mealCount' | 'weight';
+export type UnusualKey = 'water' | 'mealG' | 'mealCount' | 'urine' | 'weight';
 
 export interface Unusual {
   key: UnusualKey;
@@ -95,6 +95,21 @@ const RULES: Rule[] = [
     down: 40,
     minDiff: 1,
   },
+  {
+    // 소변 횟수: 늘면 신장·당뇨, 줄면 비뇨기 문제 신호로 흔히 언급됨 (고양이)
+    key: 'urine',
+    icon: '🚽',
+    label: '소변 횟수',
+    unit: '회',
+    day: (logs) => {
+      const urines = logs.filter((l) => l.kind === 'urine');
+      if (!urines.length) return undefined;
+      return urines.reduce((a, l) => a + urineCount(l), 0);
+    },
+    up: 50,
+    down: 40,
+    minDiff: 1,
+  },
 ];
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -170,7 +185,7 @@ export function findUnusual(logs: DailyLog[], weights: WeightEntry[], petId: str
   return { items, checked };
 }
 
-const LABEL: Record<UnusualKey, string> = { water: '물', mealG: '식사', mealCount: '식사', weight: '체중' };
+const LABEL: Record<UnusualKey, string> = { water: '물', mealG: '식사', mealCount: '식사', urine: '소변', weight: '체중' };
 
 /** 평소와 비슷할 때 한 줄 (비교할 기록이 있을 때만) */
 export function usualLine(r: UnusualResult): string | undefined {

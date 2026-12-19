@@ -26,6 +26,8 @@ export const LIMITS = {
   cost: 100_000_000,
   labItems: 40,
   labValue: 1_000_000,
+  /** 소변 한 번에 적는 덩어리·횟수 */
+  urineCount: 20,
 } as const;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -58,6 +60,13 @@ export function validateAmount(kind: 'meal' | 'water', n: number | null): string
   if (n === null) return null; // 선택 입력
   const max = kind === 'meal' ? LIMITS.mealG : LIMITS.waterMl;
   if (n <= 0 || n > max) return `${kind === 'meal' ? '식사량' : '음수량'}은 0 ~ ${max.toLocaleString()} 사이로 입력해 주세요.`;
+  return null;
+}
+
+/** 소변 덩어리·횟수: 1 ~ 20 정수 (비우면 1) */
+export function validateUrineCount(n: number | null): string | null {
+  if (n === null) return null;
+  if (!Number.isInteger(n) || n < 1 || n > LIMITS.urineCount) return `소변 횟수는 1 ~ ${LIMITS.urineCount} 사이 정수로 입력해 주세요.`;
   return null;
 }
 
@@ -116,7 +125,8 @@ export const isLog = (x: unknown): x is DailyLog =>
   isDateKey(x.date) &&
   typeof x.time === 'string' &&
   TIME_RE.test(x.time) &&
-  oneOf(x, 'kind', ['meal', 'water', 'poop', 'vomit', 'note', 'medicine']) &&
+  oneOf(x, 'kind', ['meal', 'water', 'poop', 'urine', 'vomit', 'note', 'medicine']) &&
+  (x.urine === undefined || oneOf(x, 'urine', ['normal', 'large', 'small', 'blood', 'straining', 'outside'])) &&
   (x.dose === undefined || oneOf(x, 'dose', ['given', 'skipped'])) &&
   (x.supplement === undefined || typeof x.supplement === 'boolean') &&
   strArr(x, 'photos');

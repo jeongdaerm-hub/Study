@@ -43,7 +43,7 @@ test('daySummary', () => {
     log(0, 'meal', { amount: 80 }), log(0, 'meal', { amount: 70 }), log(0, 'water', { amount: 200 }),
     poop(0, 'normal'), poop(0, 'none'), vomit(0, 'food'), log(1, 'meal', { amount: 100 }),
   ];
-  assert.deepEqual(daySummary(logs, 'p1', day(0)), { mealCount: 2, mealG: 150, waterMl: 200, poopCount: 1, vomitCount: 1 });
+  assert.deepEqual(daySummary(logs, 'p1', day(0)), { mealCount: 2, mealG: 150, waterMl: 200, poopCount: 1, urineCount: 0, vomitCount: 1 });
 });
 
 test('labFlag / abnormalItems', () => {

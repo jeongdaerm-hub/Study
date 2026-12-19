@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { addDays, Fab, toDateKey } from '@daro/app-core';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
-import { daySummary, poopSignal, vomitSignal } from '../logic/logs.ts';
-import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import { daySummary, poopSignal, urineSignal, vomitSignal } from '../logic/logs.ts';
+import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, POOP_LABEL, URINE_LABEL, VOMIT_LABEL } from '../labels.ts';
 import type { DailyLog } from '../types.ts';
 import { Card, EmptyState, LevelBadge, Screen, s } from '../components/common.tsx';
 import { PetSwitcher } from '../components/PetSwitcher.tsx';
@@ -22,11 +22,13 @@ function detail(l: DailyLog): string {
   if (l.kind === 'meal') return [l.food, l.amount ? `${l.amount}g` : ''].filter(Boolean).join(' · ');
   if (l.kind === 'water') return l.amount ? `${l.amount}ml` : '';
   if (l.kind === 'poop' && l.poop) return POOP_LABEL[l.poop];
+  if (l.kind === 'urine') return [l.urine ? URINE_LABEL[l.urine] : '', l.urine !== 'straining' && l.amount && l.amount > 1 ? `${l.amount}회` : ''].filter(Boolean).join(' · ');
   if (l.kind === 'vomit' && l.vomit) return VOMIT_LABEL[l.vomit];
   if (l.kind === 'medicine') return [l.supplement ? '🌿 영양제' : '', l.medicine, l.dose ? DOSE_LABEL[l.dose] : ''].filter(Boolean).join(' · ');
   return '';
 }
-const isAbnormal = (l: DailyLog) => (l.kind === 'poop' && l.poop !== 'normal') || l.kind === 'vomit';
+const isAbnormal = (l: DailyLog) =>
+  (l.kind === 'poop' && l.poop !== 'normal') || (l.kind === 'urine' && !!l.urine && l.urine !== 'normal' && l.urine !== 'large') || l.kind === 'vomit';
 
 export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
   const { db, upsert } = useAppData();
@@ -49,6 +51,7 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
   const sum = daySummary(db.logs, pet.id, date);
   const poop = poopSignal(db.logs, pet.id, d);
   const vomit = vomitSignal(db.logs, pet.id, d);
+  const urine = urineSignal(db.logs, pet.id, d);
   const move = (n: number) => {
     const next = toDateKey(addDays(d, n));
     if (next <= today) setDate(next);
@@ -78,11 +81,12 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
           <Mini icon="🍚" label="식사" value={`${sum.mealCount}회`} sub={sum.mealG ? `${sum.mealG}g` : ''} />
           <Mini icon="💧" label="음수" value={`${sum.waterMl}ml`} />
           <Mini icon="💩" label="배변" value={`${sum.poopCount}회`} />
+          {(sum.urineCount > 0 || !!urine) && <Mini icon="🚽" label="소변" value={`${sum.urineCount}회`} />}
           <Mini icon="🤮" label="구토" value={`${sum.vomitCount}회`} />
         </View>
-        {(poop.level !== 'ok' || vomit.level !== 'ok') && (
+        {(poop.level !== 'ok' || vomit.level !== 'ok' || (urine && urine.level !== 'ok')) && (
           <View style={{ marginTop: 12, gap: 6 }}>
-            {[poop, vomit].filter((x) => x.level !== 'ok').map((x) => (
+            {[poop, urine, vomit].filter((x): x is NonNullable<typeof x> => !!x && x.level !== 'ok').map((x) => (
               <View key={x.message} style={s.row}>
                 <LevelBadge level={x.level} />
                 <Text style={{ flex: 1, color: color.text, fontSize: 13 }}>{x.message}</Text>
