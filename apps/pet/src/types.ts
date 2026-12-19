@@ -115,7 +115,10 @@ export interface WeightEntry {
 }
 
 /* ───────── 생활일지 ───────── */
-export type LogKind = 'meal' | 'water' | 'poop' | 'vomit' | 'note' | 'medicine' | 'mood';
+export type LogKind = 'meal' | 'water' | 'poop' | 'vomit' | 'note' | 'medicine' | 'mood' | 'sound';
+
+/** sound: 폰 안에서 구분한 소리 종류 (녹음 파일은 저장·전송 안 함) */
+export type SoundType = 'meow' | 'purr' | 'hiss' | 'growl' | 'bark' | 'whimper' | 'howl';
 
 /** mood: 보호자가 본 기분·행동 (긍정 3개 + 살펴볼 것) */
 export type MoodSign =
@@ -179,6 +182,10 @@ export interface DailyLog {
   signs?: MoodSign[];
   /** mood: 표정 체크 (고양이, 선택) */
   face?: FaceScores;
+  /** sound: 소리 종류별 들린 횟수 (이어진 소리는 한 번) */
+  sounds?: Partial<Record<SoundType, number>>;
+  /** sound: 실제로 들은 시간 (분, 소수) */
+  listenMin?: number;
 }
 
 /* ───────── 자동 급식기 ───────── */

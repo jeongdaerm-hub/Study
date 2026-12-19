@@ -111,8 +111,8 @@ export function hasNativeBridge(): boolean {
 }
 
 /** 껍데기 앱이 지원하는 기능 (예: 'app.exit'). 옛날 껍데기는 목록이 없음 */
-/** 껍데기 기능 이름: 부탁 종류 + 'file.share'(나눠 보낸 파일을 공유 창으로 저장) */
-export type ShellFeature = BridgeType | 'file.share';
+/** 껍데기 기능 이름: 부탁 종류 + 'file.share'(나눠 보낸 파일을 공유 창으로 저장) + 'mic'(웹 화면에서 마이크 사용 가능) */
+export type ShellFeature = BridgeType | 'file.share' | 'mic';
 export function shellSupports(feature: ShellFeature): boolean {
   const f = g.DaroShell?.features;
   return Array.isArray(f) && f.includes(feature);

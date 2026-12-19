@@ -4,12 +4,13 @@ const { createAppConfig } = require('@daro/app-config');
 module.exports = createAppConfig({
   name: '다로펫',
   slug: 'pet',
-  version: '1.3.0',
+  version: '1.4.0',
   bundleId: 'com.daro.pet',
   brandColor: '#FF8A00',
   easProjectId: process.env.EAS_PROJECT_ID_PET, // `eas init` 후 값 입력 또는 환경변수
   // quickWidget: 홈 화면 위젯 [밥 줬음][물 줬음][배변 정상] (새 APK 설치해야 생김)
-  features: ['notifications', 'photos', 'camera', 'quickWidget'],
+  // microphone: 소리 듣기 (울음·그르릉 종류만 폰 안에서 구분, 녹음은 저장·전송 안 함. 새 APK 설치해야 생김)
+  features: ['notifications', 'photos', 'camera', 'quickWidget', 'microphone'],
   // 앱 아이콘: 주황 배경 + 크림색 고양이 얼굴 + 하트 (scripts 없이 assets/ PNG 직접 관리)
   icons: {
     icon: './assets/icon.png',
@@ -27,5 +28,6 @@ module.exports = createAppConfig({
   permissionText: {
     photos: '반려동물 일기에 사진을 첨부하려면 사진 접근 권한이 필요해요.',
     camera: '반려동물 사진을 촬영하려면 카메라 권한이 필요해요.',
+    microphone: '반려동물 소리를 들으려면 마이크 권한이 필요해요. 소리는 폰 안에서만 구분하고 저장하거나 보내지 않아요.',
   },
 });

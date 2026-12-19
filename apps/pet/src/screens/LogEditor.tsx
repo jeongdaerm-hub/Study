@@ -5,6 +5,7 @@ import type { DailyLog, DoseStatus, FaceScore, FaceScores, FaceUnit, LogKind, Mo
 import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, MOOD_SIGN_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
 import { FACE_GUIDE, FACE_HINT, FACE_LABEL, FACE_SCORE_LABEL, FACE_UNITS, isFaceScores, MOOD_DISCLAIMER, POSITIVE_SIGNS, signsFor } from '../logic/mood.ts';
 import { color } from '../theme.ts';
+import { soundDetail } from '../logic/sound.ts';
 import { useAppData } from '../state/AppData.tsx';
 import { Field, FormModal, s } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
@@ -92,6 +93,8 @@ export function LogEditor({
       dueAt: kind === 'medicine' ? initial?.dueAt : undefined,
       signs: kind === 'mood' && signs.length ? signs : undefined,
       face: useFace ? face : undefined,
+      sounds: kind === 'sound' ? initial?.sounds : undefined,
+      listenMin: kind === 'sound' ? initial?.listenMin : undefined,
       memo: cleanText(memo),
       photos,
     });
@@ -113,7 +116,10 @@ export function LogEditor({
       <SelectChips
         value={kind}
         onChange={setKind}
-        options={(Object.keys(LOG_LABEL) as LogKind[]).map((k) => ({ value: k, label: `${LOG_EMOJI[k]} ${LOG_LABEL[k]}` }))}
+        options={(Object.keys(LOG_LABEL) as LogKind[])
+          // 소리 기록은 '소리 듣기'로만 생김 (직접 입력 없음, 고칠 때는 메모·사진만)
+          .filter((k) => (k === 'sound' ? initial?.kind === 'sound' : initial?.kind !== 'sound'))
+          .map((k) => ({ value: k, label: `${LOG_EMOJI[k]} ${LOG_LABEL[k]}` }))}
       />
       <Label>날짜·시간</Label>
       <DateTimeField value={when} onChange={setWhen} maximumDate={new Date()} />
@@ -146,6 +152,7 @@ export function LogEditor({
           <SelectChips value={dose} onChange={setDose} options={(Object.keys(DOSE_LABEL) as DoseStatus[]).map((k) => ({ value: k, label: DOSE_LABEL[k] }))} />
         </>
       )}
+      {kind === 'sound' && initial && <Text style={[s.hint, { marginTop: 8 }]}>{soundDetail(initial)}</Text>}
       {kind === 'mood' && (
         <>
           <Label>오늘 본 기분·행동 (여러 개 골라도 돼요)</Label>

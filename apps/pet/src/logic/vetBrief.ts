@@ -13,6 +13,7 @@ import { petLine, scheduledMedicines, text } from './emergency.ts';
 import { doseSummary, recentlyGiven } from './doses.ts';
 import { findUnusual } from './unusual.ts';
 import { recentConcerns } from './mood.ts';
+import { alertSoundCount } from './sound.ts';
 import { MOOD_SIGN_LABEL } from '../labels.ts';
 
 export interface BriefEvent {
@@ -137,7 +138,13 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
     conditions: text(pet.conditions),
     medicines: uniq([text(pet.medicines), ...scheduledMedicines(db, pet.id, now), ...recentlyGiven(db.logs, pet.id, now, days)]),
     unusual: findUnusual(db.logs, db.weights, pet.id, now).items.map((u) => u.text),
-    behaviors: recentConcerns(db.logs, pet.id, now, days).map((c) => `${MOOD_SIGN_LABEL[c.sign]} ${c.days}일`),
+    behaviors: [
+      ...recentConcerns(db.logs, pet.id, now, days).map((c) => `${MOOD_SIGN_LABEL[c.sign]} ${c.days}일`),
+      ...(() => {
+        const n = alertSoundCount(db.logs, pet.id, from, to);
+        return n ? [`소리 듣기에서 하악·으르렁 ${n}번`] : [];
+      })(),
+    ],
     doses: (() => {
       const d = doseSummary(db.logs, pet.id, from, to);
       return {
