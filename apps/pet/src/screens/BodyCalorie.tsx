@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Text, View } from 'react-native';
-import { Label, PrimaryButton, SelectChips, toDateKey, useDialog } from '@daro/app-core';
+import React, { useRef, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
+import { Label, PrimaryButton, SelectChips, pickImagesForUpload, toDateKey, useDialog, type PickedImage } from '@daro/app-core';
+import { AI_OFF_TEXT, AiFailure, aiPrivacy, useAi } from '../ai/aiClient.ts';
 import type { Pet } from '../types.ts';
 import { useAppData } from '../state/AppData.tsx';
 import {
@@ -21,6 +22,16 @@ import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { color } from '../theme.ts';
 
 const SCORES: BcsScore[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const photoBtn = { borderWidth: 1, borderColor: color.primary, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 };
+
+interface PhotoBcs {
+  usable: boolean;
+  score: number | null;
+  low: number | null;
+  high: number | null;
+  observations: string[];
+  retake: string | null;
+}
 
 /** ④ 체형 점수 + 하루 칼로리 참고 (체중 탭에서 열림) */
 export function BodyCalorieScreen({ pet, onClose }: { pet: Pet; onClose: () => void }) {
@@ -29,6 +40,36 @@ export function BodyCalorieScreen({ pet, onClose }: { pet: Pet; onClose: () => v
   const { saving, guard } = useSaveGuard();
   const saved = readBodyCondition(pet);
   const [score, setScore] = useState<BcsScore | undefined>(saved?.score);
+  const [by, setBy] = useState<'self' | 'photo'>(saved?.by ?? 'self');
+  const ai = useAi();
+  const [photos, setPhotos] = useState<PickedImage[]>([]);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiResult, setAiResult] = useState<PhotoBcs | null>(null);
+  const ctl = useRef<AbortController | null>(null);
+  const species = pet.species === 'cat' || pet.species === 'dog' ? pet.species : null;
+
+  const pick = async (source: 'library' | 'camera') => {
+    try {
+      const got = await pickImagesForUpload(source, 2 - photos.length);
+      if (got.length) setPhotos((p) => [...p, ...got].slice(0, 2));
+    } catch (e) {
+      await notify('사진', e instanceof Error ? e.message : '사진을 불러오지 못했어요.');
+    }
+  };
+  const analyze = async () => {
+    if (aiBusy || !species || !photos.length) return;
+    setAiBusy(true);
+    setAiResult(null);
+    ctl.current = new AbortController();
+    try {
+      const r = await ai.call<PhotoBcs>('bcs', { species, images: photos.map((p) => ({ mediaType: p.mediaType, data: p.base64 })) }, ctl.current.signal);
+      setAiResult(r);
+    } catch (e) {
+      if (!(e instanceof AiFailure && e.message === 'cancelled')) await notify('사진 체형', e instanceof Error ? e.message : '분석하지 못했어요.');
+    } finally {
+      setAiBusy(false);
+    }
+  };
   const [kcalText, setKcalText] = useState(pet.foodKcalPerKg ? String(pet.foodKcalPerKg) : '');
 
   const kg = latestKg(db.weights, pet.id);
@@ -36,14 +77,14 @@ export function BodyCalorieScreen({ pet, onClose }: { pet: Pet; onClose: () => v
   const foodKcal = parseNumber(kcalText) ?? undefined;
   const grams = advice ? gramsPerDay(advice.kcal, foodKcal) : undefined;
   const eaten = recentMealG(db.logs, pet.id);
-  const dirty = score !== saved?.score || (foodKcal ?? undefined) !== (pet.foodKcalPerKg ?? undefined);
+  const dirty = score !== saved?.score || (score !== undefined && by !== saved?.by) || (foodKcal ?? undefined) !== (pet.foodKcalPerKg ?? undefined);
 
   const save = async () => {
     if (kcalText.trim() && (foodKcal === undefined || foodKcal < 500 || foodKcal > 9000)) {
       return notify('입력 확인', '사료 열량은 kcal/kg 로 500 ~ 9000 사이로 적어 주세요. 봉지에 kcal/100g 으로 적혀 있으면 10을 곱해 주세요.');
     }
     const next: Pet = { ...pet };
-    if (score !== undefined && score !== saved?.score) next.bodyCondition = { score, date: toDateKey(new Date()), by: 'self' };
+    if (score !== undefined && (score !== saved?.score || by !== saved?.by)) next.bodyCondition = { score, date: toDateKey(new Date()), by };
     if (kcalText.trim()) next.foodKcalPerKg = Math.round(foodKcal!);
     else delete next.foodKcalPerKg;
     await upsert('pets', next);
@@ -53,12 +94,22 @@ export function BodyCalorieScreen({ pet, onClose }: { pet: Pet; onClose: () => v
   const cantCalc = pet.species !== 'cat' && pet.species !== 'dog';
 
   return (
-    <ViewModal title="체형·하루 칼로리" onClose={onClose} footer={<PrimaryButton label={saving ? '저장 중…' : '저장'} onPress={guard(save)} disabled={saving || !dirty} />}>
+    <ViewModal title="체형·하루 칼로리" onClose={() => {
+      ctl.current?.abort();
+      onClose();
+    }} footer={<PrimaryButton label={saving ? '저장 중…' : '저장'} onPress={guard(save)} disabled={saving || !dirty} />}>
       <Card>
         <Text style={s.title}>🐾 {pet.name} 체형 점수 (1~9)</Text>
         <Text style={[s.sub, { marginTop: 4, lineHeight: 19 }]}>옆구리를 손바닥으로 쓸어 보고, 위와 옆에서 보며 가장 가까운 걸 골라 주세요. 5가 이상적이에요.</Text>
         <View style={{ marginTop: 8 }}>
-          <SelectChips value={score ?? 0} onChange={(v) => setScore(v as BcsScore)} options={SCORES.map((n) => ({ value: n, label: String(n) }))} />
+          <SelectChips
+            value={score ?? 0}
+            onChange={(v) => {
+              setScore(v as BcsScore);
+              setBy('self');
+            }}
+            options={SCORES.map((n) => ({ value: n, label: String(n) }))}
+          />
         </View>
         {score !== undefined ? (
           <View style={{ marginTop: 8 }}>
@@ -77,6 +128,77 @@ export function BodyCalorieScreen({ pet, onClose }: { pet: Pet; onClose: () => v
         )}
         {saved && <Text style={[s.hint, { marginTop: 6 }]}>마지막 저장: {saved.date} {saved.score}점{saved.by === 'photo' ? ' (사진으로 추정)' : ''}</Text>}
       </Card>
+
+      {species && (
+        <Card>
+          <Text style={s.title}>📷 사진으로 체형 보기 (AI)</Text>
+          <Text style={[s.sub, { marginTop: 4, lineHeight: 19 }]}>서 있는 모습을 위에서 1장, 옆에서 1장 찍으면 AI 가 점수를 추정해요. 털이 길면 덜 정확해요.</Text>
+          <View style={{ marginTop: 6 }}>
+            {ai.state.status === 'off' ? (
+              <Text style={s.sub}>{AI_OFF_TEXT[ai.state.why]}</Text>
+            ) : ai.state.status === 'ready' ? (
+              <Text style={s.hint}>{aiPrivacy(ai.state.engine)}</Text>
+            ) : (
+              <ActivityIndicator color={color.primary} />
+            )}
+          </View>
+          {ai.state.status === 'ready' && (
+            <>
+              <View style={[s.row, { gap: 8, marginTop: 8, flexWrap: 'wrap' }]}>
+                {photos.map((p, i) => (
+                  <Pressable key={i} onPress={() => setPhotos((x) => x.filter((_, j) => j !== i))} accessibilityRole="button" accessibilityLabel={`${i + 1}번째 사진 빼기`}>
+                    <Image source={{ uri: p.uri }} style={{ width: 72, height: 72, borderRadius: 10 }} />
+                    <Text style={[s.hint, { textAlign: 'center' }]}>빼기 ✕</Text>
+                  </Pressable>
+                ))}
+                {photos.length < 2 && (
+                  <>
+                    <Pressable onPress={() => void pick('camera')} style={photoBtn} accessibilityRole="button">
+                      <Text style={{ color: color.primary, fontWeight: '700' }}>📸 찍기</Text>
+                    </Pressable>
+                    <Pressable onPress={() => void pick('library')} style={photoBtn} accessibilityRole="button">
+                      <Text style={{ color: color.primary, fontWeight: '700' }}>🖼️ 앨범</Text>
+                    </Pressable>
+                  </>
+                )}
+              </View>
+              <View style={{ marginTop: 8 }}>
+                <PrimaryButton label={aiBusy ? '보는 중…' : '🤖 체형 추정하기'} onPress={analyze} disabled={aiBusy || !photos.length} />
+              </View>
+            </>
+          )}
+          {aiResult && (
+            <View style={{ marginTop: 10 }}>
+              {aiResult.usable && aiResult.score ? (
+                <>
+                  <Text style={s.title}>
+                    추정 {aiResult.score}점 · {BCS_LABEL[aiResult.score as BcsScore]}
+                    {aiResult.low !== aiResult.high ? ` (${aiResult.low}~${aiResult.high}점)` : ''}
+                  </Text>
+                  {aiResult.observations.map((o) => (
+                    <Text key={o} style={[s.sub, { marginTop: 2 }]}>
+                      • {o}
+                    </Text>
+                  ))}
+                  <Pressable
+                    onPress={() => {
+                      setScore(aiResult.score as BcsScore);
+                      setBy('photo');
+                    }}
+                    style={{ marginTop: 8 }}
+                    accessibilityRole="button"
+                  >
+                    <Text style={{ color: color.primary, fontWeight: '700' }}>이 점수로 고르기 › (아래 저장을 눌러야 저장돼요)</Text>
+                  </Pressable>
+                  <Text style={[s.hint, { marginTop: 4 }]}>사진만 보고 한 추정이에요. 옆구리를 만져 보고 다르면 직접 고친 점수가 더 정확해요.</Text>
+                </>
+              ) : (
+                <Text style={s.sub}>사진으로는 체형을 보기 어려웠어요. {aiResult.retake ?? '몸 전체가 나오게 밝은 곳에서 다시 찍어 주세요.'}</Text>
+              )}
+            </View>
+          )}
+        </Card>
+      )}
 
       <Card>
         <Text style={s.title}>🍽️ 하루 칼로리 참고</Text>
