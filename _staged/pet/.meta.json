@@ -1,0 +1,1 @@
+{"commit": "5ba3ba6cc015a2a0364ae3b0a8ed7fd6402a9b38", "tree": "282d1668ebfe169272f0d9ffaf4ac6ebb98ea9e3", "branch": "claude/pet-input-safety", "notes": "다로펫 입력 안전: 같은 이름 경고, 미래 날짜 막기, 체중 오타 확인", "tests": []}
