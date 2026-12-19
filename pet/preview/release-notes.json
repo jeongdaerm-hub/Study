@@ -1,1 +1,1 @@
-{"build": "2cb2e59-202612190924", "notes": "다로펫: 마음 신호 C단계 (소리 듣기, 폰 안에서 소리 종류만 구분)", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/50470420040"}
+{"build": "f5d554f-202612191121", "notes": "🎙️ 소리 듣기에서 마이크가 안 켜지던 문제 수정 (새 앱 1.4.0)", "tests": ["새 테스트 APK 설치 → 소리 듣기 → 듣기 시작 → 마이크 허용 → 소리 세기가 시작된다", "폰 설정에서 다로펫 마이크 권한을 끄고 시도 → '마이크 권한이 꺼져 있어요' 안내", "앱 버전이 1.4.0 으로 보인다"], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/50481158405"}
