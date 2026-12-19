@@ -266,7 +266,7 @@ export function ageChecklist(pet: Pet, db: Pick<PetDb, 'visits' | 'labs' | 'vacc
     items.push({ key: 'observe', label: '관절·인지 변화 살펴보기', detail: '계단을 꺼리거나, 밤에 헤매거나, 부르는 소리에 반응이 느려지면 병원에 말해요.', status: 'watch' });
   }
   if (older && isCat) {
-    items.push({ key: 'observe', label: '물·소변 양 변화 살펴보기', detail: '물을 많이 마시고 소변이 늘면 신장·갑상선·당뇨 신호일 수 있어요. 생활일지 음수 기록이 도움돼요.', status: 'watch' });
+    items.push({ key: 'observe', label: '물·소변 양 변화 살펴보기', detail: '물을 많이 마시고 소변이 늘면 신장·갑상선·당뇨 신호일 수 있어요. 생활일지 음수·소변 기록이 도움돼요.', status: 'watch' });
   }
 
   const checkable = items.filter((i) => i.status !== 'watch');
