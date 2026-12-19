@@ -11,12 +11,15 @@ import { WeightChart } from '../components/WeightChart.tsx';
 import { dateFromKey } from '../components/OptionalDate.tsx';
 import { color } from '../theme.ts';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
+import { BodyCalorieScreen } from './BodyCalorie.tsx';
+import { BCS_LABEL, calorieAdvice, readBodyCondition } from '../logic/bodyCondition.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
 
 export function WeightScreen({ onAddPet }: { onAddPet: () => void }) {
   const { db } = useAppData();
   const pet = useCurrentPet();
   const [editing, setEditing] = useState<WeightEntry | 'new' | null>(null);
+  const [bodyOpen, setBodyOpen] = useState(false);
   const quickDelete = useQuickDelete();
   if (!pet) return null;
   const entries = db.weights.filter((w) => w.petId === pet.id);
@@ -46,6 +49,26 @@ export function WeightScreen({ onAddPet }: { onAddPet: () => void }) {
         </View>
         {trend.level === 'watch' && <Text style={[s.hint, { color: color.warn }]}>{trend.message}</Text>}
       </Card>
+
+      {/* ④ 체형 점수 + 하루 칼로리 */}
+      {(() => {
+        const bc = readBodyCondition(pet);
+        const adv = calorieAdvice(pet, trend.latest?.kg, bc?.score);
+        const line = [bc ? `체형 ${bc.score}점 · ${BCS_LABEL[bc.score]}` : '체형 점수 고르기', adv ? `하루 약 ${adv.kcal.toLocaleString()}kcal` : ''].filter(Boolean).join(' · ');
+        return (
+          <Pressable onPress={() => setBodyOpen(true)} accessibilityRole="button" accessibilityLabel={`체형과 하루 칼로리: ${line}`}>
+            <Card>
+              <View style={[s.row, { justifyContent: 'space-between' }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.title}>🐾 체형·하루 칼로리</Text>
+                  <Text style={[s.sub, { marginTop: 2 }]}>{line}</Text>
+                </View>
+                <Text style={{ color: color.primary, fontWeight: '700' }}>열기 ›</Text>
+              </View>
+            </Card>
+          </Pressable>
+        );
+      })()}
 
       <SectionTitle title="날짜별 변화" />
       <Card>
@@ -83,6 +106,7 @@ export function WeightScreen({ onAddPet }: { onAddPet: () => void }) {
       </Card>
 
       {editing && <WeightEditor petId={pet.id} initial={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {bodyOpen && <BodyCalorieScreen pet={pet} onClose={() => setBodyOpen(false)} />}
     </Screen>
   );
 }

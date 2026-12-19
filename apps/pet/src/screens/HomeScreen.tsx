@@ -15,6 +15,7 @@ import { LogEditor } from './LogEditor.tsx';
 import { VetBriefScreen } from './VetBrief.tsx';
 import { EmergencyCardScreen } from './EmergencyCard.tsx';
 import { HandoverScreen } from './Handover.tsx';
+import { AiAskScreen, AiReportScreen } from './AiHelper.tsx';
 import { TimelineScreen } from './Timeline.tsx';
 import { buildTimeline, onThisDay, onThisDayLine } from '../logic/timeline.ts';
 import { handoverOf, homeLine } from '../logic/handover.ts';
@@ -51,7 +52,7 @@ export function HomeScreen({
   const pet = useCurrentPet();
   const [petForm, setPetForm] = useState<'new' | 'edit' | null>(null);
   const [quick, setQuick] = useState<LogKind | null>(null);
-  const [sheet, setSheet] = useState<'brief' | 'emergency' | 'handover' | 'timeline' | null>(null);
+  const [sheet, setSheet] = useState<'brief' | 'emergency' | 'handover' | 'timeline' | 'aiReport' | 'aiAsk' | null>(null);
   const quickDelete = useQuickDelete();
   const oneTap = useOneTap();
   // 위젯·바로가기에서 온 요청: 지금 보고 있는 반려동물로 바로 기록
@@ -152,6 +153,18 @@ export function HomeScreen({
         <Pressable onPress={() => setSheet('emergency')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="응급 카드 보기">
           <Text style={{ fontSize: 20 }}>🚑</Text>
           <Text style={{ color: color.text, fontWeight: '700' }}>응급 카드</Text>
+        </Pressable>
+      </View>
+
+      {/* AI 도우미: 한 주 리포트 · 기록 보고 답하기 */}
+      <View style={[s.row, { gap: 8, marginBottom: 12 }]}>
+        <Pressable onPress={() => setSheet('aiReport')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="AI 주간 리포트 보기">
+          <Text style={{ fontSize: 20 }}>🤖</Text>
+          <Text style={{ color: color.text, fontWeight: '700' }}>AI 주간 리포트</Text>
+        </Pressable>
+        <Pressable onPress={() => setSheet('aiAsk')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="AI 에게 물어보기">
+          <Text style={{ fontSize: 20 }}>💬</Text>
+          <Text style={{ color: color.text, fontWeight: '700' }}>AI 에게 물어보기</Text>
         </Pressable>
       </View>
 
@@ -274,6 +287,8 @@ export function HomeScreen({
       {sheet === 'emergency' && <EmergencyCardScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'handover' && <HandoverScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'timeline' && <TimelineScreen pet={pet} onClose={() => setSheet(null)} />}
+      {sheet === 'aiReport' && <AiReportScreen pet={pet} onClose={() => setSheet(null)} />}
+      {sheet === 'aiAsk' && <AiAskScreen pet={pet} onClose={() => setSheet(null)} />}
       {quick && <LogEditor petId={pet.id} kind={quick} date={today} onClose={() => setQuick(null)} />}
     </Screen>
   );
