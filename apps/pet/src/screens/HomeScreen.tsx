@@ -26,7 +26,7 @@ import { doseText, isDoseType } from '../logic/doses.ts';
 import { ONE_TAP_KINDS, ONE_TAP_LABEL, quickText, type OneTapKind } from '../logic/quickLog.ts';
 import { useOneTap } from '../components/useOneTap.ts';
 
-const QUICK: LogKind[] = ['meal', 'water', 'poop', 'vomit'];
+const QUICK: LogKind[] = ['meal', 'water', 'poop', 'pee', 'vomit'];
 
 /** 홈 화면 위젯·바로가기에서 온 원탭 기록 요청 (n = 같은 종류를 또 눌러도 새 요청으로) */
 export interface QuickRequest {
