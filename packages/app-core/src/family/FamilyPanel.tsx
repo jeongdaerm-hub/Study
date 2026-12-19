@@ -139,11 +139,14 @@ function InFamily() {
                 run(async () => {
                   const ok = await dialog.confirm({
                     title: `${m.name} 님을 내보낼까요?`,
-                    message: '그 폰은 더 이상 가족 기록을 보거나 적을 수 없어요. 다시 들어오려면 새 초대 코드가 필요해요.',
+                    message: '그 폰은 더 이상 가족 기록을 보거나 적을 수 없어요. 아직 안 쓴 초대 코드도 모두 중지돼요. 다시 부르려면 새 초대 코드를 만들어 주세요.',
                     confirmText: '내보내기',
                     destructive: true,
                   });
-                  if (ok) await f.removeMember(m.userId);
+                  if (ok) {
+                    await f.removeMember(m.userId);
+                    setInvite(null); // 내보내면 서버에서 코드가 모두 중지됨 → 화면의 코드도 지움
+                  }
                 })
               }
             >

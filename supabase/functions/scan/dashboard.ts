@@ -724,6 +724,9 @@ async function readLimited(req: Request, max: number): Promise<string | null> {
   return new TextDecoder().decode(buf);
 }
 
+/** 하루 사용량 확인 결과 */
+export type GateResult = null | 'daily_limit' | 'unavailable';
+
 export function createHandler(cfg: HandlerConfig) {
   const maxImages = cfg.maxImages ?? 3;
   const maxImageBytes = cfg.maxImageBytes ?? 4_000_000;
@@ -736,8 +739,10 @@ export function createHandler(cfg: HandlerConfig) {
 
   /**
    * @param rateKey 요청 제한 기준 (로그인 사용자 ID 등). 없으면 본문의 installId
+   * @param gate AI 를 부르기 직전 마지막 확인 (예: DB 의 하루 사용량). 요청 검사를 다 통과한 뒤에만 불림.
+   *             null = 허용, 'daily_limit' = 오늘 한도 다 씀(429), 'unavailable' = 확인 못 함(503, AI 안 부름)
    */
-  return async function handle(req: Request, clientIp: string, rateKey?: string): Promise<Response> {
+  return async function handle(req: Request, clientIp: string, rateKey?: string, gate?: () => Promise<GateResult>): Promise<Response> {
     const url = new URL(req.url);
     const origin = req.headers.get('origin');
     const cors: Record<string, string> = {};
@@ -788,6 +793,24 @@ export function createHandler(cfg: HandlerConfig) {
       inputs.push({ mediaType: detected, data });
     }
 
+    // 하루 사용량 (서버 재시작에도 유지되는 한도). 확인이 안 되면 AI 를 부르지 않음
+    if (gate) {
+      let g: GateResult;
+      try {
+        g = await gate();
+      } catch {
+        g = 'unavailable';
+      }
+      if (g === 'daily_limit') {
+        log({ event: 'scan_quota', code: 'daily_limit' });
+        return reply(429, { ok: false, error: 'daily_limit' });
+      }
+      if (g !== null) {
+        log({ event: 'scan_quota', code: 'unavailable' });
+        return reply(503, { ok: false, error: 'upstream_busy' });
+      }
+    }
+
     // 날짜 기준: 기기 날짜를 쓰되 서버 날짜와 ±1일 이내일 때만 (조작 방지)
     const serverToday = now();
     const okKeys = [-1, 0, 1].map((d) => toKey(new Date(serverToday.getTime() + d * 86_400_000)));
@@ -823,6 +846,8 @@ function json(status: number, body: unknown, extra: Record<string, string> = {})
  *  - AI 키는 Supabase 함수 비밀값(ANTHROPIC_API_KEY / GEMINI_API_KEY)에만. 앱·저장소에 없음
  *  - 앱 로그인(익명 포함) 토큰을 Supabase 인증 서버에 확인한 사용자만 사용 가능
  *  - 사용자 ID 기준 분당·일간 요청 제한 + IP 기준 제한 (인스턴스 메모리 기준)
+ *  - + DB 하루 사용량(take_scan_quota): 한 사람 하루 30회, 전체 하루 300회. 서버 재시작·여러 인스턴스에도 유지
+ *    확인이 안 되면 AI 를 부르지 않음 (비용 보호)
  *  - 허용된 웹 출처(GitHub Pages)만 브라우저 호출 허용
  *  - 사진·결과는 저장·로그하지 않음 (처리 시간·건수만)
  *  - 판독·검증 로직은 services/scan-api 와 같은 코드를 그대로 사용
@@ -876,6 +901,26 @@ async function userIdOf(req: Request): Promise<string | null> {
   }
 }
 
+/** DB 하루 사용량 1회 차감 (사용자 토큰으로 호출 → 그 사람 몫만 줄어듦). 'ok' 가 아니면 막음 */
+async function takeQuota(req: Request): Promise<GateResult> {
+  const auth = req.headers.get('authorization') ?? '';
+  const apikey = req.headers.get('apikey') ?? '';
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/take_scan_quota`, {
+      method: 'POST',
+      headers: { Authorization: auth, apikey, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!res.ok) return 'unavailable';
+    const v = await res.json();
+    if (v === 'ok') return null;
+    if (v === 'user_limit' || v === 'global_limit') return 'daily_limit';
+    return 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+}
+
 /** 함수 경로(/scan, /scan/health) → 공용 핸들러 경로(/v1/scan, /health) */
 function forward(req: Request, path: string): Request {
   const u = new URL(req.url);
@@ -903,5 +948,5 @@ Deno.serve(async (req) => {
       },
     });
   }
-  return handle(forward(req, '/v1/scan'), ip, `u:${user}`);
+  return handle(forward(req, '/v1/scan'), ip, `u:${user}`, () => takeQuota(req));
 });

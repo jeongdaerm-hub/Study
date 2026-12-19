@@ -85,6 +85,9 @@ async function readLimited(req: Request, max: number): Promise<string | null> {
   return new TextDecoder().decode(buf);
 }
 
+/** 하루 사용량 확인 결과 */
+export type GateResult = null | 'daily_limit' | 'unavailable';
+
 export function createHandler(cfg: HandlerConfig) {
   const maxImages = cfg.maxImages ?? 3;
   const maxImageBytes = cfg.maxImageBytes ?? 4_000_000;
@@ -97,8 +100,10 @@ export function createHandler(cfg: HandlerConfig) {
 
   /**
    * @param rateKey 요청 제한 기준 (로그인 사용자 ID 등). 없으면 본문의 installId
+   * @param gate AI 를 부르기 직전 마지막 확인 (예: DB 의 하루 사용량). 요청 검사를 다 통과한 뒤에만 불림.
+   *             null = 허용, 'daily_limit' = 오늘 한도 다 씀(429), 'unavailable' = 확인 못 함(503, AI 안 부름)
    */
-  return async function handle(req: Request, clientIp: string, rateKey?: string): Promise<Response> {
+  return async function handle(req: Request, clientIp: string, rateKey?: string, gate?: () => Promise<GateResult>): Promise<Response> {
     const url = new URL(req.url);
     const origin = req.headers.get('origin');
     const cors: Record<string, string> = {};
@@ -147,6 +152,24 @@ export function createHandler(cfg: HandlerConfig) {
       const detected = detectType(head(data));
       if (!detected || detected !== mediaType) return reply(415, { ok: false, error: 'unsupported_image' });
       inputs.push({ mediaType: detected, data });
+    }
+
+    // 하루 사용량 (서버 재시작에도 유지되는 한도). 확인이 안 되면 AI 를 부르지 않음
+    if (gate) {
+      let g: GateResult;
+      try {
+        g = await gate();
+      } catch {
+        g = 'unavailable';
+      }
+      if (g === 'daily_limit') {
+        log({ event: 'scan_quota', code: 'daily_limit' });
+        return reply(429, { ok: false, error: 'daily_limit' });
+      }
+      if (g !== null) {
+        log({ event: 'scan_quota', code: 'unavailable' });
+        return reply(503, { ok: false, error: 'upstream_busy' });
+      }
     }
 
     // 날짜 기준: 기기 날짜를 쓰되 서버 날짜와 ±1일 이내일 때만 (조작 방지)

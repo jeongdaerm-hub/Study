@@ -8,7 +8,7 @@ import { Field, FormModal } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { OptionalDate } from '../components/OptionalDate.tsx';
 import { PhotoField } from '../components/PhotoField.tsx';
-import { cleanText, LIMITS, validateRequired } from '../logic/validate.ts';
+import { cleanText, LIMITS, sameNamePets, validateNotFuture, validateRequired } from '../logic/validate.ts';
 import { countRecords } from '../logic/mergePets.ts';
 import { color } from '../theme.ts';
 
@@ -28,6 +28,22 @@ export function PetForm({ initial, onClose }: { initial?: Pet; onClose: () => vo
   const save = async () => {
     const err = validateRequired('이름', name, LIMITS.name);
     if (err) return notify('입력 확인', err);
+    const future = validateNotFuture(birthDate, new Date(), 'birth');
+    if (future) return notify('입력 확인', future);
+    // 같은 이름이 이미 있으면 한 번 물어봄 (같은 아이를 두 번 등록해서 기록이 갈라지는 걸 막기)
+    const dup = sameNamePets(db.pets, name, initial?.id);
+    if (dup.length) {
+      const n = cleanText(name, LIMITS.name);
+      const ok = await confirm({
+        title: `'${n}'이(가) 이미 있어요`,
+        message:
+          `이미 등록된 ${dup[0].name}(${describe(dup[0])})이(가) 있어요.\n\n` +
+          `· 같은 아이라면 저장하지 말고, 위에서 ${dup[0].name}을(를) 골라 기록해 주세요. 둘로 나뉘면 가족 폰마다 기록이 갈라져요.\n` +
+          `· 다른 아이라면 '${n}2'처럼 구분되는 이름을 추천해요.`,
+        confirmText: '그래도 저장',
+      });
+      if (!ok) return;
+    }
     const pet: Pet = {
       // 이 화면에 없는 칸(응급 카드 등)은 그대로 둠
       ...initial,
@@ -50,7 +66,8 @@ export function PetForm({ initial, onClose }: { initial?: Pet; onClose: () => vo
     if (!initial) return;
     const ok = await confirm({
       title: `${initial.name} 삭제`,
-      message: '건강수첩, 체중, 생활일지, 일정, 사진이 모두 삭제되고 되돌릴 수 없어요.',
+      // 이름이 같은 아이가 있을 때 어느 쪽을 지우는지 알 수 있게 품종·중성화·기록 수를 같이 보여 줌
+      message: `${initial.name}(${describe(initial)})의 건강수첩, 체중, 생활일지, 일정, 사진이 모두 삭제되고 되돌릴 수 없어요.`,
       confirmText: '모두 삭제',
       destructive: true,
     });

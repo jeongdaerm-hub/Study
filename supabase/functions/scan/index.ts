@@ -8,6 +8,8 @@
  *  - AI 키는 Supabase 함수 비밀값(ANTHROPIC_API_KEY / GEMINI_API_KEY)에만. 앱·저장소에 없음
  *  - 앱 로그인(익명 포함) 토큰을 Supabase 인증 서버에 확인한 사용자만 사용 가능
  *  - 사용자 ID 기준 분당·일간 요청 제한 + IP 기준 제한 (인스턴스 메모리 기준)
+ *  - + DB 하루 사용량(take_scan_quota): 한 사람 하루 30회, 전체 하루 300회. 서버 재시작·여러 인스턴스에도 유지
+ *    확인이 안 되면 AI 를 부르지 않음 (비용 보호)
  *  - 허용된 웹 출처(GitHub Pages)만 브라우저 호출 허용
  *  - 사진·결과는 저장·로그하지 않음 (처리 시간·건수만)
  *  - 판독·검증 로직은 services/scan-api 와 같은 코드를 그대로 사용
@@ -15,7 +17,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { claudeExtractor, DEFAULT_MODEL, ScanError } from '../../../services/scan-api/src/extract.ts';
 import { GEMINI_DEFAULT_MODEL, geminiExtractorFromKey } from '../../../services/scan-api/src/gemini.ts';
-import { createHandler } from '../../../services/scan-api/src/handler.ts';
+import { createHandler, type GateResult } from '../../../services/scan-api/src/handler.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
 const int = (v: string, d: number) => (/^\d+$/.test(v) ? Number(v) : d);
@@ -62,6 +64,26 @@ async function userIdOf(req: Request): Promise<string | null> {
   }
 }
 
+/** DB 하루 사용량 1회 차감 (사용자 토큰으로 호출 → 그 사람 몫만 줄어듦). 'ok' 가 아니면 막음 */
+async function takeQuota(req: Request): Promise<GateResult> {
+  const auth = req.headers.get('authorization') ?? '';
+  const apikey = req.headers.get('apikey') ?? '';
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/take_scan_quota`, {
+      method: 'POST',
+      headers: { Authorization: auth, apikey, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!res.ok) return 'unavailable';
+    const v = await res.json();
+    if (v === 'ok') return null;
+    if (v === 'user_limit' || v === 'global_limit') return 'daily_limit';
+    return 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+}
+
 /** 함수 경로(/scan, /scan/health) → 공용 핸들러 경로(/v1/scan, /health) */
 function forward(req: Request, path: string): Request {
   const u = new URL(req.url);
@@ -89,5 +111,5 @@ Deno.serve(async (req) => {
       },
     });
   }
-  return handle(forward(req, '/v1/scan'), ip, `u:${user}`);
+  return handle(forward(req, '/v1/scan'), ip, `u:${user}`, () => takeQuota(req));
 });
