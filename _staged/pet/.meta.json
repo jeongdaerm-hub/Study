@@ -1,1 +1,1 @@
-{"commit": "f5d554f43f3fab5f039d9ea0fb00cb704e8a5bff", "tree": "c5d714351f4e38d57a2af4a7e2374794d0b75e1e", "branch": "claude/pet-mind-sound", "notes": "🎙️ 소리 듣기에서 마이크가 안 켜지던 문제 수정 (새 앱 1.4.0)", "tests": ["새 테스트 APK 설치 → 소리 듣기 → 듣기 시작 → 마이크 허용 → 소리 세기가 시작된다", "폰 설정에서 다로펫 마이크 권한을 끄고 시도 → '마이크 권한이 꺼져 있어요' 안내", "앱 버전이 1.4.0 으로 보인다"]}
+{"commit": "2d7bd253a33ed1ddb2cca37dd88159b9952d3db2", "tree": "68c208d6092ce1695e1ea5a86a002a6d5c2e89f2", "branch": "claude/pet-mind-sound", "notes": "Merge branch 'claude/pet-mind-signals' into claude/pet-mind-sound", "tests": []}
