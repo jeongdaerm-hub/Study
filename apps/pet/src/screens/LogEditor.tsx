@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { Chip, ChipRow, Label, newId, SelectChips, useDialog, DateTimeField } from '@daro/app-core';
 import type { DailyLog, DoseStatus, FaceScore, FaceScores, FaceUnit, LogKind, MoodSign, PoopStatus, VomitType } from '../types.ts';
 import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, MOOD_SIGN_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
-import { FACE_GUIDE, FACE_HINT, FACE_LABEL, FACE_SCORE_LABEL, FACE_UNITS, isFaceScores, MOOD_DISCLAIMER, POSITIVE_SIGNS, signsFor } from '../logic/mood.ts';
+import { completeFace, FACE_GUIDE, FACE_HINT, FACE_LABEL, FACE_SCORE_LABEL, FACE_UNITS, isFaceScores, MOOD_DISCLAIMER, POSITIVE_SIGNS, signsFor } from '../logic/mood.ts';
 import { color } from '../theme.ts';
 import { soundDetail } from '../logic/sound.ts';
 import { useAppData } from '../state/AppData.tsx';
@@ -60,7 +60,8 @@ export function LogEditor({
   const [photos, setPhotos] = useState<string[]>(initial?.photos ?? []);
   const [signs, setSigns] = useState<MoodSign[]>(initial?.signs ?? []);
   const [faceOn, setFaceOn] = useState<boolean>(!!initial?.face);
-  const [face, setFace] = useState<FaceScores>(initial?.face && isFaceScores(initial.face) ? initial.face : { ears: 0, eyes: 0, muzzle: 0, whiskers: 0, head: 0 });
+  // 새로 켤 때는 아무 칸도 골라 두지 않음 (안 본 칸이 '없음'으로 저장되면 '편안해 보여요'로 잘못 보임)
+  const [face, setFace] = useState<Partial<FaceScores>>(initial?.face && isFaceScores(initial.face) ? initial.face : {});
   const toggleSign = (v: MoodSign) => setSigns((cur) => (cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]));
   const setFaceUnit = (u: FaceUnit, v: FaceScore) => setFace((cur) => ({ ...cur, [u]: v }));
   const useFace = kind === 'mood' && species === 'cat' && faceOn;
@@ -75,6 +76,11 @@ export function LogEditor({
       if (err) return notify('입력 확인', err);
     }
     if (kind === 'note' && !memo.trim() && !photos.length) return notify('입력 확인', '메모나 사진을 입력해 주세요.');
+    const faceValue = useFace ? completeFace(face) : null;
+    if (useFace && !faceValue) {
+      const left = FACE_UNITS.filter((u) => face[u] === undefined).map((u) => FACE_LABEL[u]);
+      return notify('입력 확인', `표정 체크는 5칸을 모두 골라 주세요. 아직 안 고른 칸: ${left.join(', ')}. 잘 안 보이면 '조금·모르겠음'을 고르거나 표정 체크를 '안 함'으로 바꿔 주세요.`);
+    }
     if (kind === 'mood' && !signs.length && !useFace && !memo.trim()) return notify('입력 확인', '본 행동을 하나 이상 고르거나 메모를 적어 주세요.');
     if (kind === 'medicine' && !medicine.trim()) return notify('입력 확인', supplement ? '영양제 이름을 입력해 주세요.' : '약 이름을 입력해 주세요.');
     await upsert('logs', {
@@ -94,7 +100,7 @@ export function LogEditor({
       scheduleId: kind === 'medicine' ? initial?.scheduleId : undefined,
       dueAt: kind === 'medicine' ? initial?.dueAt : undefined,
       signs: kind === 'mood' && signs.length ? signs : undefined,
-      face: useFace ? face : undefined,
+      face: faceValue ?? undefined,
       sounds: kind === 'sound' ? initial?.sounds : undefined,
       listenMin: kind === 'sound' ? initial?.listenMin : undefined,
       memo: cleanText(memo),
@@ -180,10 +186,10 @@ export function LogEditor({
                   {FACE_UNITS.map((u) => (
                     <View key={u} style={{ marginTop: 10 }}>
                       <Text style={{ color: color.text, fontWeight: '700', marginBottom: 4 }}>
-                        {FACE_LABEL[u]} · {FACE_HINT[u][face[u]]}
+                        {FACE_LABEL[u]} · {face[u] === undefined ? '골라 주세요' : FACE_HINT[u][face[u]!]}
                       </Text>
                       <SelectChips
-                        value={face[u]}
+                        value={face[u] ?? (-1 as FaceScore)}
                         onChange={(v) => setFaceUnit(u, v)}
                         options={([0, 1, 2] as FaceScore[]).map((v) => ({ value: v, label: FACE_SCORE_LABEL[v] }))}
                       />

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays, toDateKey } from '@daro/app-core/logic.ts';
-import { faceTotal, moodDetail, moodSignals, recentConcerns, signsFor } from '../src/logic/mood.ts';
+import { completeFace, faceTotal, moodDetail, moodSignals, recentConcerns, signsFor } from '../src/logic/mood.ts';
 import { statusItems } from '../src/logic/dashboard.ts';
 import { isLog } from '../src/logic/validate.ts';
 import { buildVetBrief, vetBriefText } from '../src/logic/vetBrief.ts';
@@ -134,4 +134,12 @@ test('병원 요약: 기간 안 살펴볼 행동과 기분 메모가 들어감',
   const text = vetBriefText(b);
   assert.match(text, /보호자가 본 행동: 숨어 있어요 2일, 평소보다 많이 울어요 1일/);
   assert.match(text, /기분·행동.*밤에 침대 밑/);
+});
+
+test('표정 체크: 5칸을 다 골라야 저장값이 생김 (안 고른 칸을 없음으로 보지 않음)', () => {
+  assert.equal(completeFace({}), null);
+  assert.equal(completeFace({ ears: 0, eyes: 0, muzzle: 0, whiskers: 0 }), null, '하나 빠짐');
+  assert.equal(completeFace({ ...FACE0, head: -1 as unknown as 0 }), null, '고르지 않은 표시값');
+  assert.deepEqual(completeFace(FACE0), FACE0);
+  assert.deepEqual(completeFace({ ears: 2, eyes: 1, muzzle: 0, whiskers: 1, head: 0 }), { ears: 2, eyes: 1, muzzle: 0, whiskers: 1, head: 0 });
 });
