@@ -1,5 +1,5 @@
 {
- "current": "r24",
+ "current": "r25",
  "releases": [
   {
    "n": 1,
@@ -250,6 +250,16 @@
    "tests": [],
    "at": "2026-12-19T11:13:20Z",
    "archived": true
+  },
+  {
+   "n": 25,
+   "build": "7a60d33-202612210615",
+   "commit": "7a60d33555a6308b00431b5cf36f841df2676fcc",
+   "tree": "68c208d6092ce1695e1ea5a86a002a6d5c2e89f2",
+   "notes": "Merge pull request #51 from jeongdaerm-hub/claude/pet-mind-sound",
+   "tests": [],
+   "at": "2026-12-21T06:34:03Z",
+   "archived": true
   }
  ],
  "events": [
@@ -372,6 +382,11 @@
    "type": "release",
    "to": "r24",
    "at": "2026-12-19T11:13:20Z"
+  },
+  {
+   "type": "release",
+   "to": "r25",
+   "at": "2026-12-21T06:34:03Z"
   }
  ]
 }
