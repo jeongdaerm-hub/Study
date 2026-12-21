@@ -43,6 +43,17 @@ test('불필요·위험 안드로이드 권한 차단', () => {
   assert.equal(createAppConfig(base).android.allowBackup, false);
 });
 
+test('마이크 기능을 켠 앱만 RECORD_AUDIO 선언, 나머지는 계속 차단', () => {
+  const on = createAppConfig({ ...base, features: ['microphone'] }).android;
+  assert.ok(on.permissions.includes('android.permission.RECORD_AUDIO'));
+  assert.ok(on.permissions.includes('android.permission.MODIFY_AUDIO_SETTINGS'), 'WebView 마이크는 MODIFY_AUDIO_SETTINGS 도 필요');
+  assert.ok(!on.blockedPermissions.includes('android.permission.RECORD_AUDIO'));
+  assert.ok(on.blockedPermissions.includes('android.permission.ACCESS_FINE_LOCATION'));
+  const off = createAppConfig({ ...base, features: ['camera'] }).android;
+  assert.ok(!off.permissions.includes('android.permission.RECORD_AUDIO'));
+  assert.ok(off.blockedPermissions.includes('android.permission.RECORD_AUDIO'));
+});
+
 test('카메라 기능을 켜면 CAMERA 권한 선언', () => {
   assert.ok(createAppConfig({ ...base, features: ['camera'] }).android.permissions.includes('android.permission.CAMERA'));
   assert.ok(!createAppConfig({ ...base, features: ['photos'] }).android.permissions.includes('android.permission.CAMERA'));

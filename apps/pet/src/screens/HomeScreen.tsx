@@ -12,6 +12,7 @@ import { Card, EmptyState, LevelBadge, levelColor, Screen, SectionTitle, s } fro
 import { PetAvatar, PetSwitcher } from '../components/PetSwitcher.tsx';
 import { PetForm } from './PetForm.tsx';
 import { LogEditor } from './LogEditor.tsx';
+import { SoundListenScreen } from './SoundListen.tsx';
 import { VetBriefScreen } from './VetBrief.tsx';
 import { EmergencyCardScreen } from './EmergencyCard.tsx';
 import { HandoverScreen } from './Handover.tsx';
@@ -51,7 +52,7 @@ export function HomeScreen({
   const pet = useCurrentPet();
   const [petForm, setPetForm] = useState<'new' | 'edit' | null>(null);
   const [quick, setQuick] = useState<LogKind | null>(null);
-  const [sheet, setSheet] = useState<'brief' | 'emergency' | 'handover' | 'timeline' | null>(null);
+  const [sheet, setSheet] = useState<'brief' | 'emergency' | 'handover' | 'timeline' | 'sound' | null>(null);
   const quickDelete = useQuickDelete();
   const oneTap = useOneTap();
   // 위젯·바로가기에서 온 요청: 지금 보고 있는 반려동물로 바로 기록
@@ -268,12 +269,24 @@ export function HomeScreen({
           </Pressable>
         ))}
       </View>
+      {/* 마음 신호: 기분·행동·표정 체크 + 소리 듣기 (폰 안에서만 계산, 참고 정보) */}
+      <View style={[s.row, { gap: 8, marginTop: 8 }]}>
+        <Pressable onPress={() => setQuick('mood')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="오늘 기분과 행동 체크하기">
+          <Text style={{ fontSize: 18 }}>{LOG_EMOJI.mood}</Text>
+          <Text style={{ color: color.text, fontWeight: '600' }}>기분·행동 체크</Text>
+        </Pressable>
+        <Pressable onPress={() => setSheet('sound')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="소리 듣기">
+          <Text style={{ fontSize: 18 }}>{LOG_EMOJI.sound}</Text>
+          <Text style={{ color: color.text, fontWeight: '600' }}>소리 듣기</Text>
+        </Pressable>
+      </View>
 
       {petForm && <PetForm initial={petForm === 'edit' ? pet : undefined} onClose={() => setPetForm(null)} />}
       {sheet === 'brief' && <VetBriefScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'emergency' && <EmergencyCardScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'handover' && <HandoverScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'timeline' && <TimelineScreen pet={pet} onClose={() => setSheet(null)} />}
+      {sheet === 'sound' && <SoundListenScreen pet={pet} onClose={() => setSheet(null)} />}
       {quick && <LogEditor petId={pet.id} kind={quick} date={today} onClose={() => setQuick(null)} />}
     </Screen>
   );

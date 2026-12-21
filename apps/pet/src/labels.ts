@@ -1,11 +1,11 @@
-import type { DoseStatus, LogKind, PeeStatus, PoopStatus, ScheduleType, Sex, Species, VomitType } from './types.ts';
+import type { DoseStatus, FaceUnit, LogKind, MoodSign, SoundType, PeeStatus, PoopStatus, ScheduleType, Sex, Species, VomitType } from './types.ts';
 
 export const SPECIES_LABEL: Record<Species, string> = { dog: '강아지', cat: '고양이', other: '기타' };
 export const SPECIES_EMOJI: Record<Species, string> = { dog: '🐶', cat: '🐱', other: '🐾' };
 export const SEX_LABEL: Record<Sex, string> = { M: '남아', F: '여아', U: '모름' };
 
-export const LOG_LABEL: Record<LogKind, string> = { meal: '식사', water: '음수', poop: '배변', pee: '소변', vomit: '구토', note: '메모', medicine: '투약' };
-export const LOG_EMOJI: Record<LogKind, string> = { meal: '🍚', water: '💧', poop: '💩', pee: '🚽', vomit: '🤮', note: '📝', medicine: '💊' };
+export const LOG_LABEL: Record<LogKind, string> = { meal: '식사', water: '음수', poop: '배변', pee: '소변', vomit: '구토', note: '메모', medicine: '투약', mood: '기분·행동', sound: '소리' };
+export const LOG_EMOJI: Record<LogKind, string> = { meal: '🍚', water: '💧', poop: '💩', pee: '🚽', vomit: '🤮', note: '📝', medicine: '💊', mood: '🐾', sound: '🎙️' };
 
 export const POOP_LABEL: Record<PoopStatus, string> = {
   normal: '정상',
@@ -50,3 +50,31 @@ export const SCHEDULE_EMOJI: Record<ScheduleType, string> = {
 };
 
 export const DOSE_LABEL: Record<DoseStatus, string> = { given: '줬어요', skipped: '건너뜀' };
+
+/** 기분·행동: 보호자가 눈으로 볼 수 있는 것만 (판정이 아니라 기록) */
+export const MOOD_SIGN_LABEL: Record<MoodSign, string> = {
+  play: '잘 놀아요',
+  affection: '다가와 애교',
+  relaxed: '편하게 잠',
+  hiding: '숨어 있어요',
+  vocal: '평소보다 많이 울어요',
+  restless: '안절부절·서성임',
+  lethargic: '기운 없음',
+  irritable: '만지면 싫어해요',
+  hunched: '웅크린 자세',
+  overgroom: '한 곳을 계속 핥아요',
+  undergroom: '그루밍 안 해요',
+  litter: '화장실 밖 실수',
+  panting: '쉴 때 헐떡임',
+  trembling: '몸을 떨어요',
+};
+
+export const SOUND_LABEL: Record<SoundType, string> = {
+  meow: '야옹',
+  purr: '그르릉',
+  hiss: '하악',
+  growl: '으르렁',
+  bark: '멍멍',
+  whimper: '낑낑',
+  howl: '하울링',
+};

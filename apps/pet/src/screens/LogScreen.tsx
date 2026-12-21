@@ -3,6 +3,8 @@ import { Image, Pressable, Text, View } from 'react-native';
 import { addDays, Fab, toDateKey } from '@daro/app-core';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
 import { daySummary, poopSignal, vomitSignal } from '../logic/logs.ts';
+import { moodDetail } from '../logic/mood.ts';
+import { soundDetail } from '../logic/sound.ts';
 import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, PEE_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
 import { peeCount, peeSignal } from '../logic/pee.ts';
 import type { DailyLog } from '../types.ts';
@@ -25,6 +27,8 @@ function detail(l: DailyLog): string {
   if (l.kind === 'poop' && l.poop) return POOP_LABEL[l.poop];
   if (l.kind === 'pee' && l.pee) return PEE_LABEL[l.pee];
   if (l.kind === 'vomit' && l.vomit) return VOMIT_LABEL[l.vomit];
+  if (l.kind === 'mood') return moodDetail(l);
+  if (l.kind === 'sound') return soundDetail(l);
   if (l.kind === 'medicine') return [l.supplement ? '🌿 영양제' : '', l.medicine, l.dose ? DOSE_LABEL[l.dose] : ''].filter(Boolean).join(' · ');
   return '';
 }

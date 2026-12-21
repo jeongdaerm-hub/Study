@@ -12,8 +12,11 @@ import {
   type BridgeReply, type BridgeRequest,
 } from '../web/bridge.ts';
 
-/** 웹에 알려 줄 껍데기 기능 (파일 저장은 안드로이드 폴더 선택으로만. file.begin = 큰 파일 나눠 저장) */
-const SHELL_FEATURES = Platform.OS === 'android' ? ['app.exit', 'file.save', 'file.begin', 'file.share'] : ['app.exit'];
+/** 웹에 알려 줄 껍데기 기능 (파일 저장은 안드로이드 폴더 선택으로만. file.begin = 큰 파일 나눠 저장, mic = 마이크) */
+// mic: 이 껍데기는 마이크 권한(RECORD_AUDIO)을 선언해서 웹 화면의 마이크 요청을 안드로이드 권한 창으로 넘김 (react-native-webview)
+const hasMic = (Constants.expoConfig?.android?.permissions ?? []).includes('android.permission.RECORD_AUDIO');
+const SHELL_FEATURES =
+  Platform.OS === 'android' ? ['app.exit', 'file.save', 'file.begin', 'file.share', ...(hasMic ? ['mic'] : [])] : ['app.exit'];
 
 /** 폴더 선택 창·공유 창이 이 시간 안에 안 뜨면 '안 열림'으로 보고 바로 알려 줌 (5분 기다리지 않게) */
 const OPEN_WAIT_MS = 8000;

@@ -12,6 +12,9 @@ import { sortByDate, weightTrend } from './weight.ts';
 import { petLine, scheduledMedicines, text } from './emergency.ts';
 import { doseSummary, recentlyGiven } from './doses.ts';
 import { findUnusual } from './unusual.ts';
+import { recentConcerns } from './mood.ts';
+import { alertSoundCount } from './sound.ts';
+import { MOOD_SIGN_LABEL } from '../labels.ts';
 
 export interface BriefEvent {
   date: string;
@@ -46,6 +49,8 @@ export interface VetBrief {
   doses: { given: number; skipped: number; list: BriefEvent[] };
   /** 평소(2주)와 달라진 것 (오늘 기준) */
   unusual: string[];
+  /** 기간 안 보호자가 체크한 살펴볼 행동 (예: '숨어 있어요 3일') */
+  behaviors: string[];
   lab?: { date: string; title: string; out: string[] };
   visits: { date: string; hospital: string; reason: string; diagnosis: string }[];
 }
@@ -92,8 +97,8 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
       if (l.pee && l.pee !== 'normal') peeIssues.push({ date: l.date, time: l.time, what: PEE_LABEL[l.pee] ?? '이상', memo });
     } else if (l.kind === 'vomit') {
       vomits.push({ date: l.date, time: l.time, what: l.vomit ? VOMIT_LABEL[l.vomit] ?? '구토' : '구토', memo });
-    } else if (l.kind === 'note' && memo) {
-      notes.push({ date: l.date, time: l.time, what: '메모', memo });
+    } else if ((l.kind === 'note' || l.kind === 'mood') && memo) {
+      notes.push({ date: l.date, time: l.time, what: l.kind === 'mood' ? '기분·행동' : '메모', memo });
     }
   }
   const mealList = [...mealDays.values()];
@@ -143,6 +148,13 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
     conditions: text(pet.conditions),
     medicines: uniq([text(pet.medicines), ...scheduledMedicines(db, pet.id, now), ...recentlyGiven(db.logs, pet.id, now, days)]),
     unusual: findUnusual(db.logs, db.weights, pet.id, now).items.map((u) => u.text),
+    behaviors: [
+      ...recentConcerns(db.logs, pet.id, now, days).map((c) => `${MOOD_SIGN_LABEL[c.sign]} ${c.days}일`),
+      ...(() => {
+        const n = alertSoundCount(db.logs, pet.id, from, to);
+        return n ? [`소리 듣기에서 하악·으르렁 ${n}번`] : [];
+      })(),
+    ],
     doses: (() => {
       const d = doseSummary(db.logs, pet.id, from, to);
       return {
@@ -196,6 +208,7 @@ export function vetBriefText(b: VetBrief): string {
     L.push('평소와 다름 (기록 기반 참고):');
     b.unusual.forEach((u) => L.push(`  · ${u}`));
   }
+  if (b.behaviors.length) L.push(`보호자가 본 행동: ${b.behaviors.join(', ')}`);
   if (b.notes.length) {
     L.push('메모:');
     b.notes.forEach((e) => L.push(`  · ${ev(e)}`));
