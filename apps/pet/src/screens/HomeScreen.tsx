@@ -268,6 +268,16 @@ export function HomeScreen({
           </Pressable>
         ))}
       </View>
+      {/* 마음 신호: 기분·행동·표정 체크 (폰 안에서만 계산, 참고 정보) */}
+      <Pressable
+        onPress={() => setQuick('mood')}
+        style={[sheetStyle, { marginTop: 8 }]}
+        accessibilityRole="button"
+        accessibilityLabel="오늘 기분과 행동 체크하기"
+      >
+        <Text style={{ fontSize: 18 }}>{LOG_EMOJI.mood}</Text>
+        <Text style={{ color: color.text, fontWeight: '600' }}>오늘 기분·행동 체크</Text>
+      </Pressable>
 
       {petForm && <PetForm initial={petForm === 'edit' ? pet : undefined} onClose={() => setPetForm(null)} />}
       {sheet === 'brief' && <VetBriefScreen pet={pet} onClose={() => setSheet(null)} />}

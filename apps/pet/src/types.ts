@@ -115,7 +115,30 @@ export interface WeightEntry {
 }
 
 /* ───────── 생활일지 ───────── */
-export type LogKind = 'meal' | 'water' | 'poop' | 'vomit' | 'note' | 'medicine';
+export type LogKind = 'meal' | 'water' | 'poop' | 'vomit' | 'note' | 'medicine' | 'mood';
+
+/** mood: 보호자가 본 기분·행동 (긍정 3개 + 살펴볼 것) */
+export type MoodSign =
+  | 'play'
+  | 'affection'
+  | 'relaxed'
+  | 'hiding'
+  | 'vocal'
+  | 'restless'
+  | 'lethargic'
+  | 'irritable'
+  | 'hunched'
+  | 'overgroom'
+  | 'undergroom'
+  | 'litter'
+  | 'panting'
+  | 'trembling';
+
+/** mood: 표정 체크 5칸 (고양이 찡그림 척도 Feline Grimace Scale 항목을 보호자용 말로) */
+export type FaceUnit = 'ears' | 'eyes' | 'muzzle' | 'whiskers' | 'head';
+/** 0 없음 · 1 조금/잘 모르겠음 · 2 뚜렷 */
+export type FaceScore = 0 | 1 | 2;
+export type FaceScores = Record<FaceUnit, FaceScore>;
 /** 투약: 줬어요 / 건너뜀 */
 export type DoseStatus = 'given' | 'skipped';
 export type PoopStatus = 'normal' | 'hard' | 'soft' | 'diarrhea' | 'blood' | 'none';
@@ -152,6 +175,10 @@ export interface DailyLog {
   careItem?: string;
   /** medicine: 영양제 일정의 '시간 되면 자동 기록'으로 생긴 기록이면 true (못 준 날은 지우면 됨) */
   autoDose?: boolean;
+  /** mood: 오늘 본 기분·행동 */
+  signs?: MoodSign[];
+  /** mood: 표정 체크 (고양이, 선택) */
+  face?: FaceScores;
 }
 
 /* ───────── 자동 급식기 ───────── */
