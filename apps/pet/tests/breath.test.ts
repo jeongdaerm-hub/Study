@@ -192,3 +192,23 @@ test('상태 줄·병원 요약: 숨을 세는 아이만 줄이 생김, 힘듦�
 test('다른 아이 기록은 섞지 않음', () => {
   assert.equal(breathSignal([br(1, 33, '22:00', {}, 'd1'), br(0, 36, '01:00', {}, 'd1')], cat, NOW).used, false);
 });
+
+test('첫 탭은 시계 시작 신호 (세지 않음), 다음 탭부터 1번씩, －1은 0 아래로 안 감', async () => {
+  const { breathTap, breathUntap, TAP_START } = await import('../src/logic/breath.ts');
+  let s = breathTap(TAP_START);
+  assert.deepEqual(s, { started: true, count: 0 });
+  s = breathTap(breathTap(breathTap(s)));
+  assert.equal(s.count, 3);
+  assert.equal(breathUntap(breathUntap(breathUntap(breathUntap(s)))).count, 0);
+  assert.equal(breathUntap(TAP_START).started, false);
+});
+
+test('끝 진동: 진동을 쓸 수 있으면 부탁하고, 없거나 막히면 조용히 넘어감', async () => {
+  const { vibrateEnd } = await import('../src/components/vibrate.ts');
+  let got: unknown = null;
+  assert.equal(vibrateEnd({ vibrate: (p) => ((got = p), true) }), true);
+  assert.deepEqual(got, [400, 150, 400]);
+  assert.equal(vibrateEnd({}), false);
+  assert.equal(vibrateEnd(undefined), false);
+  assert.equal(vibrateEnd({ vibrate: () => { throw new Error('blocked'); } }), false);
+});
