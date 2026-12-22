@@ -1,1 +1,1 @@
-{"build": "fc8511b-202612220414", "notes": "체형·하루 칼로리, AI 주간 리포트, AI 질문창 (PR #52)", "tests": ["체중 탭 → 체형·하루 칼로리", "홈 → AI 주간 리포트", "홈 → AI 에게 물어보기"], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/50970073718"}
+{"build": "9f8c2d7-202612220427", "notes": "다로펫 홈 재배치·대비: 빠른 기록 위로, 기록 버튼 한 줄, 누르면 이동, 주황 대비 4.5:1", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/50972099473"}
