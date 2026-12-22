@@ -1,1 +1,1 @@
-{"commit": "138de5fdfa5378c7ac8c944b5bb9d5de45f59882", "tree": "e099314aec3a2e9e6058416e615abc560405cc5c", "branch": "claude/emotional-polish", "notes": "감성 다듬기 PR #63: 사진 헤더·오늘 기록 고리·선 아이콘·최근 사료·약 N살", "tests": ["홈 프로필 사진 있는 아이/없는 아이", "빠른 기록 누르면 고리 숫자 올라가는지", "하단 탭 선 아이콘 라이트·다크", "식사 길게 눌러 최근 사료 칩", "반려동물 수정에서 약 3살 칩"]}
+{"commit": "84945799b805b9306312afc53e36aa2dd474ef04", "tree": "031264515df1b6dbe0573bd221efac573dc4a336", "branch": "main", "notes": "Merge pull request #63 from jeongdaerm-hub/design/emotional-polish", "tests": []}
