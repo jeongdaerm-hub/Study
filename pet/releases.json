@@ -1,5 +1,5 @@
 {
- "current": "r33",
+ "current": "r34",
  "releases": [
   {
    "n": 1,
@@ -35,7 +35,7 @@
    "tree": "96d25e215b0226309c74dc751c5b50d8156c008a",
    "notes": "자동 급식기 — 요일별 시간·그램·사료, 🔔 알림, 여행·맡길 때 예외 일정",
    "at": "2026-12-07T13:07:22Z",
-   "archived": true
+   "archived": false
   },
   {
    "n": 5,
@@ -344,6 +344,16 @@
    "tests": [],
    "at": "2026-12-22T06:27:51Z",
    "archived": true
+  },
+  {
+   "n": 34,
+   "build": "3c9e02a-202612221138",
+   "commit": "3c9e02a45c64f47c3c21de3ec73a9c10ab325bc2",
+   "tree": "5a8c7462ae8b02043e6e5df0efce30d8761e560d",
+   "notes": "Merge pull request #97 from jeongdaerm-hub/feat/sleep-breath-and-poop-score",
+   "tests": [],
+   "at": "2026-12-22T11:44:38Z",
+   "archived": true
   }
  ],
  "events": [
@@ -511,6 +521,11 @@
    "type": "release",
    "to": "r33",
    "at": "2026-12-22T06:27:51Z"
+  },
+  {
+   "type": "release",
+   "to": "r34",
+   "at": "2026-12-22T11:44:38Z"
   }
  ]
 }
