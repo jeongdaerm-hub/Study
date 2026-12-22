@@ -34,7 +34,7 @@ export function SettingsScreen({ onBack }: { onBack?: () => void }) {
       <Card>
         <Text style={s.title}>반려동물 {db.pets.length}마리</Text>
         <Text style={[s.hint, { marginTop: 6 }]}>
-          기록은 이 폰에 저장돼요. 가족 공유를 켜면 가족과 같은 기록을 함께 보고, 앱을 지워도 다시 로그인하면 돌아와요. (사진은 각 폰에만)
+          기록은 이 폰에 저장돼요. 가족 공유를 켜면 가족과 같은 기록을 함께 보고, 앱을 지워도 다시 로그인하면 돌아와요. 기록에 넣은 사진도 가족 폰에서 함께 볼 수 있어요.
         </Text>
         {db.pets.length >= 2 && <PetOrderList />}
       </Card>
@@ -82,9 +82,10 @@ export function SettingsScreen({ onBack }: { onBack?: () => void }) {
           고르면 화면이 한 번 새로 열리며 바로 바뀌어요. 기록은 그대로예요. 밤에는 '어둡게'가 눈이 덜 부셔요.
         </Text>
       </Card>
-      <BackupCard />
       {/* 예시 이름: 지금 보고 있는 반려동물 → 첫 반려동물 → (없으면) 공용 기본값 */}
+      {/* 자주 쓰는 가족 공유를 위로, 가끔 쓰는 백업은 아래로 (2026-12 웹 점검 U8) */}
       <FamilyPanel examplePet={current?.name ?? db.pets[0]?.name} />
+      <BackupCard />
       <AppInfoAndAdmin />
     </Screen>
   );

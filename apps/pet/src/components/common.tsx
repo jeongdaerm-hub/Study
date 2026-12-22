@@ -9,6 +9,8 @@ import {
   Text,
   TextInput,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
@@ -206,17 +208,38 @@ export function ViewModal({
 /** 모달 머리글이 시계·배터리 표시와 겹치지 않게 (웹은 고정 여백) */
 export const headerInset = (top: number) => ({ paddingTop: Platform.OS === 'web' ? 16 : Math.max(top, 24) + 12 });
 
-/** 화면 공통 스크롤 틀 (웹에서는 가운데 정렬 + 최대 폭) */
+/**
+ * 화면 공통 스크롤 틀 (웹에서는 가운데 정렬 + 최대 폭)
+ *  - footer(오른쪽 아래 ＋버튼)는 아래로 스크롤하는 동안 숨기고, 위로 올리거나 맨 위면 다시 보임
+ *    → 목록 오른쪽 [건너뜀] 같은 버튼을 ＋버튼이 가리지 않게 (2026-12 웹 점검 B10)
+ */
 export function Screen({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) {
+  const [hideFooter, setHideFooter] = React.useState(false);
+  const lastY = React.useRef(0);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    const dy = y - lastY.current;
+    if (Math.abs(dy) < 6) return;
+    lastY.current = y;
+    const next = footerHidden(y, dy);
+    setHideFooter((h) => (h === next ? h : next));
+  };
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.screen}>
+      <ScrollView contentContainerStyle={s.screen} onScroll={footer ? onScroll : undefined} scrollEventThrottle={32}>
         <View style={s.inner}>{children}</View>
       </ScrollView>
-      {footer}
+      {footer && (
+        <View style={[StyleSheet.absoluteFill, { opacity: hideFooter ? 0 : 1 }]} pointerEvents={hideFooter ? 'none' : 'box-none'}>
+          {footer}
+        </View>
+      )}
     </View>
   );
 }
+
+/** 맨 위 근처면 항상 보임, 아래로 내리면 숨김, 위로 올리면 보임 */
+export const footerHidden = (y: number, dy: number): boolean => (y <= 40 ? false : dy > 0);
 
 export const s = StyleSheet.create({
   card: { backgroundColor: color.card, borderRadius: 16, padding: 16, marginBottom: 12 },
@@ -245,5 +268,5 @@ export const s = StyleSheet.create({
   rowItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderColor: color.divider },
   title: { fontSize: 16, fontWeight: '700', color: color.text },
   sub: { fontSize: 13, color: color.sub, marginTop: 2 },
-  hint: { fontSize: 12, color: color.sub, marginTop: 6, lineHeight: 18 },
+  hint: { fontSize: 13, color: color.sub, marginTop: 6, lineHeight: 19 }, // 작은 회색 글씨는 최소 13px (2026-12 웹 점검 D7)
 });

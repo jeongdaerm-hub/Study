@@ -47,6 +47,8 @@ export interface VetBrief {
   allergies: string;
   conditions: string;
   medicines: string[];
+  /** 영양제: 약과 따로 (2026-12 웹 점검 U10) */
+  supplements: string[];
   /** 기간 안 투약 기록: 줬어요 / 건너뜀 */
   doses: { given: number; skipped: number; list: BriefEvent[] };
   /** 평소(2주)와 달라진 것 (오늘 기준) */
@@ -163,7 +165,10 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
     notes: notes.sort(byTime).slice(0, 10),
     allergies: text(pet.allergies),
     conditions: text(pet.conditions),
-    medicines: uniq([text(pet.medicines), ...scheduledMedicines(db, pet.id, now), ...recentlyGiven(db.logs, pet.id, now, days)]),
+    medicines: uniq([text(pet.medicines), ...scheduledMedicines(db, pet.id, now, 'medicine'), ...recentlyGiven(db.logs, pet.id, now, days, 'medicine')]),
+    supplements: uniq([...scheduledMedicines(db, pet.id, now, 'supplement'), ...recentlyGiven(db.logs, pet.id, now, days, 'supplement')]).filter(
+      (x) => x.toLowerCase() !== text(pet.medicines).toLowerCase(),
+    ),
     unusual: findUnusual(db.logs, db.weights, pet.id, now).items.map((u) => u.text),
     behaviors: [
       ...recentConcerns(db.logs, pet.id, now, days).map((c) => `${moodSignLabel(c.sign, pet.species)} ${c.days}일`),
@@ -240,6 +245,7 @@ export function vetBriefText(b: VetBrief): string {
   L.push(`알러지: ${b.allergies || '적어 둔 내용 없음'}`);
   if (b.conditions) L.push(`지병·주의: ${b.conditions}`);
   L.push(`먹는 약: ${b.medicines.join(', ') || '적어 둔 내용 없음'}`);
+  if (b.supplements.length) L.push(`영양제: ${b.supplements.join(', ')}`);
   if (b.doses.given || b.doses.skipped) {
     L.push(`투약 기록: 줬어요 ${b.doses.given}회, 건너뜀 ${b.doses.skipped}회`);
     b.doses.list.slice(0, 10).forEach((e) => L.push(`  · ${ev(e)}`));

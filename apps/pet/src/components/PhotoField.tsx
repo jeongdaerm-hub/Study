@@ -61,7 +61,7 @@ export function PhotoField({
         {Array.from({ length: preparing }, (_, i) => (
           <View key={`preparing-${i}`} style={[st.thumb, st.add]} accessibilityLabel="사진 불러오는 중">
             <ActivityIndicator color={color.primary} />
-            <Text style={[st.addText, { fontSize: 12, marginTop: 4 }]}>불러오는 중</Text>
+            <Text style={[st.addText, { marginTop: 4 }]}>불러오는 중</Text>
           </View>
         ))}
         {!preparing && photos.length < max && (
@@ -82,6 +82,6 @@ export function PhotoField({
 const st = StyleSheet.create({
   thumb: { width: 80, height: 80, borderRadius: 10 },
   add: { borderWidth: 1, borderStyle: 'dashed', borderColor: color.line, alignItems: 'center', justifyContent: 'center', backgroundColor: color.card },
-  addText: { textAlign: 'center', color: color.sub, fontSize: 12 },
+  addText: { textAlign: 'center', color: color.sub, fontSize: 13 },
   remove: { position: 'absolute', top: 4, right: 4, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 10, width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
 });

@@ -47,6 +47,7 @@ export function EmergencyCardScreen({ pet, onClose }: { pet: Pet; onClose: () =>
         <Big label="알러지" value={card.allergies || '적어 둔 내용 없음'} warn={!!card.allergies} empty={!card.allergies} />
         <Big label="지병·주의할 점" value={card.conditions || '적어 둔 내용 없음'} warn={!!card.conditions} empty={!card.conditions} />
         <Big label="먹는 약" value={meds.join(', ') || '적어 둔 내용 없음'} empty={!meds.length} sub={card.scheduledMeds.length ? '투약 일정과 최근 7일 준 약도 함께 보여요' : undefined} />
+        {card.supplements.length > 0 && <Big label="영양제" value={card.supplements.join(', ')} sub="영양제 일정과 최근 7일 준 영양제" />}
         <Big
           label="주치 병원"
           value={[card.vetName || card.recentHospital, card.vetPhone].filter(Boolean).join('  ') || '적어 둔 내용 없음'}
@@ -70,7 +71,7 @@ export function EmergencyCardScreen({ pet, onClose }: { pet: Pet; onClose: () =>
 function Big({ label, value, sub, warn, empty }: { label: string; value: string; sub?: string; warn?: boolean; empty?: boolean }) {
   return (
     <View style={{ marginTop: 14 }}>
-      <Text style={{ fontSize: 12, color: color.sub }}>{label}</Text>
+      <Text style={{ fontSize: 13, color: color.sub }}>{label}</Text>
       <Text style={{ fontSize: 18, fontWeight: '800', color: warn ? color.danger : empty ? color.sub : color.text, marginTop: 2, lineHeight: 26 }} selectable>
         {value}
       </Text>

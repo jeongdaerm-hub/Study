@@ -99,6 +99,7 @@ export function VetBriefScreen({ pet, onClose }: { pet: Pet; onClose: () => void
         <Row label="알러지" value={b.allergies || '적어 둔 내용 없음'} warn={!!b.allergies} />
         {!!b.conditions && <Row label="지병·주의할 점" value={b.conditions} warn />}
         <Row label="먹는 약" value={b.medicines.join(', ') || '적어 둔 내용 없음'} />
+        {b.supplements.length > 0 && <Row label="영양제" value={b.supplements.join(', ')} />}
         {(b.doses.given > 0 || b.doses.skipped > 0) && (
           <Row label="투약 기록" value={`줬어요 ${b.doses.given}회 · 건너뜀 ${b.doses.skipped}회`} warn={b.doses.skipped > 0}>
             <Events list={b.doses.list.slice(0, 10)} />
@@ -131,7 +132,7 @@ export function VetBriefScreen({ pet, onClose }: { pet: Pet; onClose: () => void
 function Row({ label, value, warn, children }: { label: string; value: string; warn?: boolean; children?: React.ReactNode }) {
   return (
     <View style={{ marginTop: 14 }}>
-      <Text style={{ fontSize: 12, color: color.sub }}>{label}</Text>
+      <Text style={{ fontSize: 13, color: color.sub }}>{label}</Text>
       <Text style={{ fontSize: 16, fontWeight: '800', color: warn ? color.danger : color.text, marginTop: 2 }} selectable>
         {value}
       </Text>

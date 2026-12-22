@@ -57,3 +57,19 @@ export function runAutoDoses(schedules: Schedule[], logs: DailyLog[], now: Date)
   }
   return out;
 }
+
+/**
+ * 자동 기록을 새로 켜는데 첫 회차 시각이 이미 지났는지 (2026-12 웹 점검 U9)
+ *  - 켠 순간 이후 회차만 자동으로 적으므로, 지난 회차(대개 오늘 아침 분)는 말없이 건너뛰어짐
+ *  - 이때 저장하면서 '오늘 이미 줬어요?'를 물어봐서 기록이 빠지지 않게
+ */
+export function autoStartsAfterDue(opts: { autoOn: boolean; wasAuto: boolean; when: Date; now: Date }): boolean {
+  return opts.autoOn && !opts.wasAuto && opts.when.getTime() <= opts.now.getTime();
+}
+
+/** 홈 '오늘 할 일'에 보일 오늘 자동 기록 (못 줬으면 바로 지우게 · 2026-12 웹 점검 U3) */
+export function todayAutoDoses(logs: DailyLog[], petId: string, todayKey: string): DailyLog[] {
+  return logs
+    .filter((l) => l.petId === petId && l.autoDose === true && l.kind === 'medicine' && l.date === todayKey && l.dose === 'given')
+    .sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
+}

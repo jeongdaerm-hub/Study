@@ -152,7 +152,7 @@ export function LabEditor({ petId, initial, onClose }: { petId: string; initial?
             </Pressable>
           </View>
           <View style={[s.row, { gap: 6, marginTop: 6 }]}>
-            <Text style={{ color: color.sub, fontSize: 12 }}>참고 범위</Text>
+            <Text style={{ color: color.sub, fontSize: 13 }}>참고 범위</Text>
             <Mini value={r.refMin} onChange={(v) => set(i, { refMin: v })} placeholder="최소" numeric flex={1} />
             <Text style={{ color: color.sub }}>~</Text>
             <Mini value={r.refMax} onChange={(v) => set(i, { refMax: v })} placeholder="최대" numeric flex={1} />

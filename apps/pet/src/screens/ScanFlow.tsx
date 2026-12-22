@@ -362,7 +362,7 @@ export function PreparingTile() {
       accessibilityLabel="사진 불러오는 중"
     >
       <ActivityIndicator color={color.primary} />
-      <Text style={{ color: color.sub, fontSize: 12 }}>불러오는 중</Text>
+      <Text style={{ color: color.sub, fontSize: 13 }}>불러오는 중</Text>
     </View>
   );
 }

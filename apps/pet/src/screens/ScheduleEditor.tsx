@@ -5,6 +5,7 @@ import type { Schedule, ScheduleType } from '../types.ts';
 import { SCHEDULE_EMOJI, SCHEDULE_LABEL } from '../labels.ts';
 import { useAppData } from '../state/AppData.tsx';
 import { isDoseType } from '../logic/doses.ts';
+import { autoStartsAfterDue } from '../logic/autoDose.ts';
 import { cleanText, LIMITS } from '../logic/validate.ts';
 import { Field, FormModal, s } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
@@ -20,6 +21,13 @@ const PLACEHOLDER: Record<ScheduleType, string> = {
   etc: '예) 사료 주문',
 };
 
+/** '오늘 08:30' / '12-21 08:30' (지난 회차 안내용) */
+function dueText(d: Date, now = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  return `${sameDay ? '오늘' : `${p(d.getMonth() + 1)}-${p(d.getDate())}`} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 function defaultTime(): Date {
   const d = new Date();
   d.setHours(d.getHours() + 1, 0, 0, 0);
@@ -27,7 +35,7 @@ function defaultTime(): Date {
 }
 
 export function ScheduleEditor({ petId, initial, onClose }: { petId: string; initial?: Schedule; onClose: () => void }) {
-  const { saveSchedule, remove } = useAppData();
+  const { saveSchedule, recordDose, remove } = useAppData();
   const { notify, confirm } = useDialog();
   const { saving, guard } = useSaveGuard();
   const [type, setType] = useState<ScheduleType>(initial?.type ?? 'medicine');
@@ -47,8 +55,19 @@ export function ScheduleEditor({ petId, initial, onClose }: { petId: string; ini
     const t = cleanText(title, LIMITS.short) || SCHEDULE_LABEL[type];
     if (t.length > LIMITS.short) return notify('입력 확인', '제목이 너무 길어요.');
     const autoOn = type === 'supplement' && auto;
+    // 자동 기록을 새로 켜는데 첫 회차가 이미 지났으면, 그 회차는 자동으로 안 적히니 줬는지 먼저 물어봄 (2026-12 웹 점검 U9)
+    let givenPast = false;
+    if (autoStartsAfterDue({ autoOn, wasAuto: initial?.autoGiven === true, when, now: new Date() })) {
+      givenPast = await confirm({
+        title: '이번 회차는 자동으로 안 적혀요',
+        message: `${dueText(when)}은 이미 지나서 자동 기록은 다음 회차부터예요.\n이번 회차에 이미 줬다면 지금 '줬어요'로 남길까요?`,
+        confirmText: '줬어요 기록',
+        cancelText: '안 줬어요',
+      });
+    }
+    const id = initial?.id ?? newId();
     await saveSchedule({
-      id: initial?.id ?? newId(),
+      id,
       petId,
       type,
       title: t,
@@ -61,6 +80,8 @@ export function ScheduleEditor({ petId, initial, onClose }: { petId: string; ini
       // 켠 순간부터만 자동 기록 (이미 지난 시간은 거슬러 만들지 않음)
       ...(autoOn ? { autoGiven: true, autoSince: initial?.autoGiven && initial.autoSince ? initial.autoSince : new Date().toISOString() } : {}),
     });
+    // 이번(지난) 회차를 줬어요로 남기고 다음 회차로 넘김 = 홈에서 [줬어요]를 누른 것과 같음
+    if (givenPast) await recordDose(id, 'given');
     onClose();
   };
   const del = initial
@@ -103,8 +124,11 @@ export function ScheduleEditor({ petId, initial, onClose }: { petId: string; ini
           />
           {auto && (
             <Text style={[s.hint, { color: color.sub }]}>
-              정한 시간이 되면 생활일지에 '줬어요'가 자동으로 적혀요. 못 준 날은 생활일지에서 그 기록을 지워 주세요. 미리 알면 일정의 [건너뜀]을 눌러도 돼요.
+              정한 시간이 되면 생활일지에 '줬어요'가 자동으로 적혀요. 못 준 날은 홈 '오늘 할 일'에서 [못 줬어요]를 눌러 주세요. 미리 알면 일정의 [건너뜀]을 눌러도 돼요.
             </Text>
+          )}
+          {autoStartsAfterDue({ autoOn: auto, wasAuto: initial?.autoGiven === true, when, now: new Date() }) && (
+            <Text style={[s.hint, { color: color.warn, fontWeight: '700' }]}>⏰ {dueText(when)}은 이미 지나서 자동 기록은 다음 회차부터예요. 저장할 때 이번 회차에 줬는지 물어볼게요.</Text>
           )}
         </>
       )}
