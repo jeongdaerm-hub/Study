@@ -29,6 +29,10 @@ export interface Pet {
   vetPhone?: string;
   /** 돌봄 인수인계 (여행·출장 때 맡기는 동안). 없으면 안 씀 */
   handover?: CareHandover;
+  /** 체형 점수 (9점 척도, 5 = 이상적). 마지막으로 고른 값 */
+  bodyCondition?: { score: number; date: string; by: 'self' | 'photo' };
+  /** 먹는 사료 열량 (kcal/kg, 봉지 뒷면). 하루 몇 g 인지 계산용 */
+  foodKcalPerKg?: number;
 }
 
 /* ───────── 돌봄 인수인계 ───────── */
