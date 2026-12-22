@@ -1,5 +1,5 @@
 {
- "current": "r28",
+ "current": "r29",
  "releases": [
   {
    "n": 1,
@@ -290,6 +290,20 @@
    "tests": [],
    "at": "2026-12-22T04:03:10Z",
    "archived": true
+  },
+  {
+   "n": 29,
+   "build": "fc8511b-202612220414",
+   "commit": "fc8511b1dfbc063d724f94b41d0034f77e88ee37",
+   "tree": "d708fb65dcda65b1ca9da39e40d67ac4efc4d5ef",
+   "notes": "체형·하루 칼로리, AI 주간 리포트, AI 질문창 (PR #52)",
+   "tests": [
+    "체중 탭 → 체형·하루 칼로리",
+    "홈 → AI 주간 리포트",
+    "홈 → AI 에게 물어보기"
+   ],
+   "at": "2026-12-22T04:22:51Z",
+   "archived": true
   }
  ],
  "events": [
@@ -432,6 +446,11 @@
    "type": "release",
    "to": "r28",
    "at": "2026-12-22T04:03:10Z"
+  },
+  {
+   "type": "release",
+   "to": "r29",
+   "at": "2026-12-22T04:22:51Z"
   }
  ]
 }
