@@ -64,6 +64,17 @@ export const isFaceScores = (x: unknown): x is FaceScores =>
     return v === 0 || v === 1 || v === 2;
   });
 
+/** 표정 체크 5칸을 다 골랐을 때만 저장용 값으로 (하나라도 안 고르면 null: 안 고른 칸을 '없음'으로 보지 않게) */
+export function completeFace(f: Partial<FaceScores>): FaceScores | null {
+  const out: Partial<FaceScores> = {};
+  for (const u of FACE_UNITS) {
+    const v = f[u];
+    if (v !== 0 && v !== 1 && v !== 2) return null;
+    out[u] = v;
+  }
+  return out as FaceScores;
+}
+
 export function faceTotal(f: FaceScores): { total: number; count: number } {
   let total = 0;
   let count = 0;

@@ -23,8 +23,13 @@ export interface FamilySource {
   photoIds?: () => string[];
 }
 
-/** 업데이트 뒤 한 번 가족 기록을 처음부터 다시 받음 (앱 시작 때 받은 기록이 사라지던 문제로 빠진 기록 채우기) */
-const REFETCH_TAG = '2026-12-19-pee-logs';
+/**
+ * 업데이트 뒤 한 번 가족 기록을 처음부터 다시 받음 (앱 시작 때 받은 기록이 사라지던 문제로 빠진 기록 채우기)
+ * 새 기록 종류가 생길 때마다 바꿈: 옛 화면은 모르는 종류를 버리면서도 '받음'으로 넘어가서, 업데이트 뒤 다시 받아야 함
+ *  - 2026-12-17: 투약(medicine) 기록
+ *  - 2026-12-22: 기분·행동(mood), 소리(sound) 기록
+ */
+export const REFETCH_TAG = '2026-12-22-pee-logs';
 
 interface FamilyApi {
   status: SyncStatus;
