@@ -3,9 +3,8 @@ import { Image, Pressable, Text, View } from 'react-native';
 import { addDays, Fab, toDateKey } from '@daro/app-core';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
 import { daySummary, poopSignal, vomitSignal } from '../logic/logs.ts';
-import { moodDetail } from '../logic/mood.ts';
-import { soundDetail } from '../logic/sound.ts';
-import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, PEE_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import { logDetail, isAbnormalLog } from '../logic/logDetail.ts';
+import { LOG_EMOJI, LOG_LABEL } from '../labels.ts';
 import { peeCount, peeSignal } from '../logic/pee.ts';
 import type { DailyLog } from '../types.ts';
 import { Card, EmptyState, LevelBadge, Screen, s } from '../components/common.tsx';
@@ -18,21 +17,13 @@ import type { FeederPlan } from '../types.ts';
 import { color } from '../theme.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
 import { PhotoImage } from '../components/PhotoImage.tsx';
+import { TimelineScreen } from './Timeline.tsx';
+import type { LogKind } from '../types.ts';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 
-function detail(l: DailyLog): string {
-  if (l.kind === 'meal') return [l.food, l.amount ? `${l.amount}g` : ''].filter(Boolean).join(' · ');
-  if (l.kind === 'water') return l.amount ? `${l.amount}ml` : '';
-  if (l.kind === 'poop' && l.poop) return POOP_LABEL[l.poop];
-  if (l.kind === 'pee' && l.pee) return PEE_LABEL[l.pee];
-  if (l.kind === 'vomit' && l.vomit) return VOMIT_LABEL[l.vomit];
-  if (l.kind === 'mood') return moodDetail(l);
-  if (l.kind === 'sound') return soundDetail(l);
-  if (l.kind === 'medicine') return [l.supplement ? '🌿 영양제' : '', l.medicine, l.dose ? DOSE_LABEL[l.dose] : ''].filter(Boolean).join(' · ');
-  return '';
-}
-const isAbnormal = (l: DailyLog) => (l.kind === 'poop' && l.poop !== 'normal') || (l.kind === 'pee' && !!l.pee && l.pee !== 'normal') || l.kind === 'vomit';
+const detail = logDetail;
+const isAbnormal = isAbnormalLog;
 
 export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
   const { db, upsert } = useAppData();
@@ -42,6 +33,8 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
   const [editing, setEditing] = useState<DailyLog | 'new' | null>(null);
   const quickDelete = useQuickDelete();
   const [feeder, setFeeder] = useState<FeederPlan | 'new' | null>(null);
+  // 요약 칸(배변·구토 등)을 누르면 그 종류만 모은 타임라인
+  const [byKind, setByKind] = useState<LogKind | null>(null);
   if (!pet) return null;
   const plans = db.feeders.filter((f) => f.petId === pet.id);
 
@@ -84,12 +77,13 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
 
       <Card>
         <View style={[s.row, { justifyContent: 'space-around' }]}>
-          <Mini icon="🍚" label="식사" value={`${sum.mealCount}회`} sub={sum.mealG ? `${sum.mealG}g` : ''} />
-          <Mini icon="💧" label="음수" value={`${sum.waterMl}ml`} />
-          <Mini icon="💩" label="배변" value={`${sum.poopCount}회`} />
-          <Mini icon="🚽" label="소변" value={`${pees}회`} />
-          <Mini icon="🤮" label="구토" value={`${sum.vomitCount}회`} />
+          <Mini icon="🍚" label="식사" value={`${sum.mealCount}회`} sub={sum.mealG ? `${sum.mealG}g` : ''} onPress={() => setByKind('meal')} />
+          <Mini icon="💧" label="음수" value={`${sum.waterMl}ml`} onPress={() => setByKind('water')} />
+          <Mini icon="💩" label="배변" value={`${sum.poopCount}회`} onPress={() => setByKind('poop')} />
+          <Mini icon="🚽" label="소변" value={`${pees}회`} onPress={() => setByKind('pee')} />
+          <Mini icon="🤮" label="구토" value={`${sum.vomitCount}회`} onPress={() => setByKind('vomit')} />
         </View>
+        <Text style={[s.hint, { marginTop: 8, textAlign: 'center' }]}>칸을 누르면 그 기록만 날짜별로 모아 봐요</Text>
         {(poop.level !== 'ok' || vomit.level !== 'ok' || pee.level !== 'ok') && (
           <View style={{ marginTop: 12, gap: 6 }}>
             {[pee, poop, vomit].filter((x) => x.level !== 'ok').map((x) => (
@@ -155,6 +149,7 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
       </Card>
 
       {feeder && <FeederEditor petId={pet.id} initial={feeder === 'new' ? undefined : feeder} onClose={() => setFeeder(null)} />}
+      {byKind && <TimelineScreen pet={pet} initialFilters={[byKind]} onClose={() => setByKind(null)} />}
       {editing && (
         <LogEditor petId={pet.id} date={date} initial={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
       )}
@@ -162,13 +157,13 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
   );
 }
 
-function Mini({ icon, label, value, sub }: { icon: string; label: string; value: string; sub?: string }) {
+function Mini({ icon, label, value, sub, onPress }: { icon: string; label: string; value: string; sub?: string; onPress?: () => void }) {
   return (
-    <View style={{ alignItems: 'center' }}>
+    <Pressable onPress={onPress} disabled={!onPress} hitSlop={6} style={{ alignItems: 'center' }} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={onPress ? `${label} 기록 모아 보기` : undefined}>
       <Text style={{ fontSize: 18 }}>{icon}</Text>
       <Text style={{ fontSize: 12, color: color.sub }}>{label}</Text>
       <Text style={{ fontWeight: '800', color: color.text }}>{value}</Text>
       {!!sub && <Text style={{ fontSize: 12, color: color.sub }}>{sub}</Text>}
-    </View>
+    </Pressable>
   );
 }

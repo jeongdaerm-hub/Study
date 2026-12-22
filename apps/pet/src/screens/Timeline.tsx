@@ -2,7 +2,24 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { Pet } from '../types.ts';
 import { useAppData } from '../state/AppData.tsx';
-import { buildTimeline, dayLabel, groupByYear, MAX_PHOTOS_PER_DAY, onThisDay, type Moment } from '../logic/timeline.ts';
+import {
+  buildTimeline,
+  dayLabel,
+  DEFAULT_FILTERS,
+  FILTER_ORDER,
+  filteredTimeline,
+  filterLabel,
+  groupByYear,
+  kindStats,
+  kindStatsLine,
+  MAX_PHOTOS_PER_DAY,
+  onThisDay,
+  toggleFilter,
+  type Moment,
+  type TimelineFilter,
+} from '../logic/timeline.ts';
+import type { LogKind } from '../types.ts';
+import { Chip, ChipRow } from '@daro/app-core';
 import { ageText } from '../logic/age.ts';
 import { Card, ViewModal, s } from '../components/common.tsx';
 import { PetAvatar } from '../components/PetSwitcher.tsx';
@@ -13,15 +30,26 @@ import { color } from '../theme.ts';
 /** 처음엔 이만큼만 그리고 '더 보기'로 늘림 (사진이 많으면 느려져서) */
 const PAGE = 40;
 
-/** F7 생애주기 타임라인: 이미 적어 둔 기록에서 중요한 날만 골라 시간순으로 (읽기만 함) */
-export function TimelineScreen({ pet, onClose }: { pet: Pet; onClose: () => void }) {
+/**
+ * F7 생애주기 타임라인: 이미 적어 둔 기록에서 중요한 날만 골라 시간순으로 (읽기만 함)
+ * 위 칩으로 종류별로 골라 보기: 배변·구토처럼 생활일지 기록을 날짜 상관없이 모아 봄 (닫으면 처음대로)
+ */
+export function TimelineScreen({ pet, onClose, initialFilters }: { pet: Pet; onClose: () => void; initialFilters?: TimelineFilter[] }) {
   const { db } = useAppData();
   const [limit, setLimit] = useState(PAGE);
+  const [filters, setFilters] = useState<TimelineFilter[]>(initialFilters?.length ? initialFilters : DEFAULT_FILTERS);
   const [view, setView] = useState<{ photos: string[]; start: number; caption: string } | null>(null);
   const open = (m: Moment, start: number) => m.photos && setView({ photos: m.photos, start, caption: dayLabel(m.date) });
   const all = useMemo(() => buildTimeline(pet, db), [pet, db]);
   const memories = useMemo(() => onThisDay(all), [all]);
-  const years = groupByYear(all.slice(0, limit));
+  const shown = useMemo(() => filteredTimeline(pet, db, filters, new Date(), all), [pet, db, filters, all]);
+  const logKinds = filters.filter((f): f is LogKind => f !== 'key');
+  const onlyKey = filters.length === 1 && filters[0] === 'key';
+  const years = groupByYear(shown.slice(0, limit));
+  const pick = (f: TimelineFilter) => {
+    setFilters((cur) => toggleFilter(cur, f));
+    setLimit(PAGE);
+  };
 
   return (
     <ViewModal
@@ -42,7 +70,30 @@ export function TimelineScreen({ pet, onClose }: { pet: Pet; onClose: () => void
         {!pet.birthDate && <Text style={s.hint}>홈 → 정보 수정에서 생일을 적으면 생일과 생애 단계도 함께 보여요.</Text>}
       </Card>
 
-      {memories.length > 0 && (
+      <Card>
+        <Text style={[s.title, { marginBottom: 8 }]}>골라 보기</Text>
+        <ChipRow>
+          {FILTER_ORDER.map((f) => (
+            <Chip key={f} label={filterLabel(f)} selected={filters.includes(f)} onPress={() => pick(f)} />
+          ))}
+        </ChipRow>
+        <Text style={[s.hint, { marginTop: 8 }]}>
+          {onlyKey ? '배변·구토 같은 기록만 모아 보려면 칩을 눌러요. 여러 개 같이 골라도 돼요.' : '칩을 한 번 더 누르면 빠져요. 다 빼면 중요한 날로 돌아가요.'}
+        </Text>
+      </Card>
+
+      {logKinds.length > 0 && (
+        <Card>
+          {logKinds.map((k) => (
+            <View key={`st-${k}`} style={{ marginTop: 2, marginBottom: 4 }}>
+              <Text style={{ color: color.text, fontWeight: '700' }}>{filterLabel(k)}</Text>
+              <Text style={s.sub}>{kindStatsLine(kindStats(pet.id, db.logs, k))}</Text>
+            </View>
+          ))}
+        </Card>
+      )}
+
+      {filters.includes('key') && memories.length > 0 && (
         <Card style={{ backgroundColor: color.highlight }}>
           <Text style={s.title}>📅 지난해 오늘</Text>
           {memories.map((m) => (
@@ -51,11 +102,18 @@ export function TimelineScreen({ pet, onClose }: { pet: Pet; onClose: () => void
         </Card>
       )}
 
-      {all.length === 0 ? (
-        <Card>
-          <Text style={s.title}>아직 보여 줄 순간이 없어요.</Text>
-          <Text style={[s.sub, { marginTop: 6, lineHeight: 20 }]}>생일, 접종, 체중, 생활일지 사진을 적으면 여기에 시간순으로 모여요.</Text>
-        </Card>
+      {shown.length === 0 ? (
+        onlyKey ? (
+          <Card>
+            <Text style={s.title}>아직 보여 줄 순간이 없어요.</Text>
+            <Text style={[s.sub, { marginTop: 6, lineHeight: 20 }]}>생일, 접종, 체중, 생활일지 사진을 적으면 여기에 시간순으로 모여요.</Text>
+          </Card>
+        ) : (
+          <Card>
+            <Text style={s.title}>고른 종류의 기록이 아직 없어요.</Text>
+            <Text style={[s.sub, { marginTop: 6, lineHeight: 20 }]}>생활일지에서 기록하면 여기에 날짜별로 모여요.</Text>
+          </Card>
+        )
       ) : (
         years.map((y) => (
           <View key={y.year}>
@@ -63,7 +121,7 @@ export function TimelineScreen({ pet, onClose }: { pet: Pet; onClose: () => void
             <Card>
               {y.moments.map((m, i) => (
                 <View key={m.key} style={i > 0 ? { borderTopWidth: 1, borderTopColor: color.divider, marginTop: 10, paddingTop: 10 } : undefined}>
-                  <MomentRow m={m} lead={dayLabel(m.date)} onPhoto={open} />
+                  <MomentRow m={m} lead={m.time ? `${dayLabel(m.date)} ${m.time}` : dayLabel(m.date)} onPhoto={open} />
                 </View>
               ))}
             </Card>
@@ -71,9 +129,9 @@ export function TimelineScreen({ pet, onClose }: { pet: Pet; onClose: () => void
         ))
       )}
 
-      {all.length > limit && (
+      {shown.length > limit && (
         <Pressable onPress={() => setLimit((n) => n + PAGE)} accessibilityRole="button" style={{ alignItems: 'center', padding: 12 }}>
-          <Text style={{ color: color.primary, fontWeight: '700' }}>더 보기 ({all.length - limit}개 남음)</Text>
+          <Text style={{ color: color.primary, fontWeight: '700' }}>더 보기 ({shown.length - limit}개 남음)</Text>
         </Pressable>
       )}
     </ViewModal>
@@ -88,7 +146,7 @@ function MomentRow({ m, lead, onPhoto }: { m: Moment; lead: string; onPhoto: (m:
       <Pressable disabled={!shown.length} onPress={() => onPhoto(m, 0)} style={[s.row, { alignItems: 'flex-start' }]} accessibilityRole={shown.length ? 'button' : undefined}>
         <Text style={{ fontSize: 18 }}>{m.icon}</Text>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: color.text, fontWeight: '700' }}>{m.title}</Text>
+          <Text style={{ color: m.alert ? color.danger : color.text, fontWeight: '700' }}>{m.title}</Text>
           <Text style={s.sub}>{[lead, m.sub].filter(Boolean).join(' · ')}</Text>
         </View>
       </Pressable>
