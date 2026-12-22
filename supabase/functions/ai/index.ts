@@ -33,7 +33,7 @@ const handle = createAiHandler({
     ENGINE === 'claude'
       ? claudeAiCall(new Anthropic({ apiKey: KEY }), env('AI_MODEL') || AI_DEFAULT_MODEL)
       : ENGINE === 'gemini'
-        ? geminiAiCallFromKey(GEMINI_KEY, env('AI_MODEL') || undefined)
+        ? geminiAiCallFromKey(GEMINI_KEY, env('AI_MODEL') || undefined, (e) => console.warn(JSON.stringify(e)))
         : () => Promise.reject(new AiError('upstream_error')),
   allowedOrigins: ORIGINS,
   allowHeaders: ['Authorization', 'apikey', 'x-client-info'],
