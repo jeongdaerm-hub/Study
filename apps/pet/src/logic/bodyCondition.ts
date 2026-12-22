@@ -48,6 +48,19 @@ export const BCS_GUIDE: Record<BcsScore, string> = {
   9: '갈비뼈가 만져지지 않고, 배·얼굴·다리까지 지방이 두꺼워요.',
 };
 
+/** 고르기 목록에 점수마다 바로 보이는 한 줄 (누르기 전에 뜻을 알 수 있게) */
+export const BCS_SHORT: Record<BcsScore, string> = {
+  1: '뼈가 멀리서도 보여요',
+  2: '갈비뼈·척추가 쉽게 보여요',
+  3: '갈비뼈가 바로 만져져요',
+  4: '갈비뼈가 쉽게 만져져요',
+  5: '갈비뼈가 살짝 만져지고 허리가 들어가요',
+  6: '허리가 덜 보여요',
+  7: '갈비뼈를 꾹 눌러야 만져져요',
+  8: '갈비뼈가 잘 안 만져져요',
+  9: '배·얼굴·다리까지 두툼해요',
+};
+
 export const BCS_DISCLAIMER = '체형 점수와 칼로리는 기록을 돕는 참고 계산이에요. 진단이 아니고, 줄이거나 늘리는 양은 수의사와 함께 정해 주세요.';
 
 export function isBcsScore(n: unknown): n is BcsScore {

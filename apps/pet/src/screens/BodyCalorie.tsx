@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
-import { Label, PrimaryButton, SelectChips, pickImagesForUpload, toDateKey, useDialog, type PickedImage } from '@daro/app-core';
+import { Label, PrimaryButton, pickImagesForUpload, toDateKey, useDialog, type PickedImage } from '@daro/app-core';
 import { AI_OFF_TEXT, AiFailure, aiPrivacy, useAi } from '../ai/aiClient.ts';
 import type { Pet } from '../types.ts';
 import { useAppData } from '../state/AppData.tsx';
@@ -8,6 +8,7 @@ import {
   BCS_DISCLAIMER,
   BCS_GUIDE,
   BCS_LABEL,
+  BCS_SHORT,
   calorieAdvice,
   gramsPerDay,
   idealWeight,
@@ -36,7 +37,7 @@ interface PhotoBcs {
 /** ④ 체형 점수 + 하루 칼로리 참고 (체중 탭에서 열림) */
 export function BodyCalorieScreen({ pet, onClose }: { pet: Pet; onClose: () => void }) {
   const { db, upsert } = useAppData();
-  const { notify } = useDialog();
+  const { confirm, notify } = useDialog();
   const { saving, guard } = useSaveGuard();
   const saved = readBodyCondition(pet);
   const [score, setScore] = useState<BcsScore | undefined>(saved?.score);
@@ -93,23 +94,73 @@ export function BodyCalorieScreen({ pet, onClose }: { pet: Pet; onClose: () => v
 
   const cantCalc = pet.species !== 'cat' && pet.species !== 'dog';
 
+  // 고른 점수·사료 열량을 저장 안 하고 닫으면 한 번 물어봄 (말없이 사라지지 않게). 폰 [뒤로]도 같음
+  const requestClose = async () => {
+    if (dirty && !saving) {
+      const ok = await confirm({
+        title: '저장하지 않고 닫을까요?',
+        message: '고른 체형 점수나 사료 열량이 저장되지 않아요.',
+        confirmText: '저장 안 하고 닫기',
+        cancelText: '계속 고르기',
+      });
+      if (!ok) return;
+    }
+    ctl.current?.abort();
+    onClose();
+  };
+
   return (
-    <ViewModal title="체형·하루 칼로리" onClose={() => {
-      ctl.current?.abort();
-      onClose();
-    }} footer={<PrimaryButton label={saving ? '저장 중…' : '저장'} onPress={guard(save)} disabled={saving || !dirty} />}>
+    <ViewModal title="체형·하루 칼로리" onClose={() => void requestClose()} footer={<PrimaryButton label={saving ? '저장 중…' : '저장'} onPress={guard(save)} disabled={saving || !dirty} />}>
       <Card>
         <Text style={s.title}>🐾 {pet.name} 체형 점수 (1~9)</Text>
-        <Text style={[s.sub, { marginTop: 4, lineHeight: 19 }]}>옆구리를 손바닥으로 쓸어 보고, 위와 옆에서 보며 가장 가까운 걸 골라 주세요. 5가 이상적이에요.</Text>
-        <View style={{ marginTop: 8 }}>
-          <SelectChips
-            value={score ?? 0}
-            onChange={(v) => {
-              setScore(v as BcsScore);
-              setBy('self');
-            }}
-            options={SCORES.map((n) => ({ value: n, label: String(n) }))}
-          />
+        <Text style={[s.sub, { marginTop: 4, lineHeight: 19 }]}>옆구리를 손바닥으로 쓸어 보고, 위와 옆에서 보며 가장 가까운 줄을 눌러 주세요. 5가 이상적이에요.</Text>
+        <View style={{ marginTop: 8, gap: 6 }} accessibilityRole="radiogroup">
+          {SCORES.map((n) => {
+            const on = score === n;
+            return (
+              <Pressable
+                key={n}
+                onPress={() => {
+                  setScore(n);
+                  setBy('self');
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on, checked: on }}
+                accessibilityLabel={`${n}점 ${BCS_LABEL[n]}: ${BCS_SHORT[n]}`}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  paddingVertical: 8,
+                  paddingHorizontal: 10,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: on ? color.primary : color.divider,
+                  backgroundColor: on ? color.primarySoft : 'transparent',
+                }}
+              >
+                <View
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 14,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: on ? color.primary : n === 5 ? color.primarySoft : color.divider,
+                  }}
+                >
+                  <Text style={{ fontWeight: '800', color: on ? color.onPrimary : color.text }}>{n}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: '700', color: color.text }}>
+                    {BCS_LABEL[n]}
+                    {n === 5 ? ' ⭐' : ''}
+                  </Text>
+                  <Text style={[s.hint, { marginTop: 1 }]}>{BCS_SHORT[n]}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
         </View>
         {score !== undefined ? (
           <View style={{ marginTop: 8 }}>

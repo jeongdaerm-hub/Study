@@ -70,3 +70,11 @@ test('최근 식사량: 직접 적은 것만, 3일 미만이면 없음', () => {
   assert.equal(recentMealG([L(1, 50), L(2, 50)], 'A', NOW), undefined);
   assert.deepEqual(recentMealG([L(1, 50), L(1, 10), L(2, 60), L(3, 60), L(3, 99, 'f'), L(0, 999)], 'A', NOW), { perDayG: 60, days: 3 });
 });
+
+test('체형 고르기: 1~9점마다 이름과 한 줄 설명이 있음 (누르기 전에 뜻이 보이게)', async () => {
+  const { BCS_SHORT, BCS_LABEL } = await import('../src/logic/bodyCondition.ts');
+  for (let n = 1 as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9; n <= 9; n = (n + 1) as typeof n) {
+    assert.ok(BCS_LABEL[n], `${n}점 이름`);
+    assert.ok(BCS_SHORT[n] && BCS_SHORT[n].length <= 24, `${n}점 한 줄 설명은 짧게`);
+  }
+});
