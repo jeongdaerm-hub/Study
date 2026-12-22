@@ -13,6 +13,7 @@ import { PetForm } from './src/screens/PetForm.tsx';
 import { SettingsScreen } from './src/screens/SettingsScreen.tsx';
 import { color, isDark } from './src/theme.ts';
 import { closeAll } from './src/components/backStack.ts';
+import { TabIcon, type TabIconName } from './src/components/TabIcon.tsx';
 
 type Tab = 'home' | 'health' | 'weight' | 'log' | 'schedule' | 'settings';
 const TABS: { key: Tab; label: string; icon: string }[] = [
@@ -126,7 +127,8 @@ function Main() {
               accessibilityState={{ selected: current === t.key }}
               accessibilityLabel={t.label}
             >
-              <Text style={{ fontSize: 20, opacity: current === t.key ? 1 : 0.55 }}>{t.icon}</Text>
+              {/* 이모지 대신 같은 굵기 선 아이콘 (D6, 폰마다 모양이 달라지지 않게) */}
+              <TabIcon name={t.key as TabIconName} active={current === t.key} color={current === t.key ? color.primary : color.sub} />
               <Text style={[s.tabText, current === t.key && s.tabOn]}>{t.label}</Text>
             </Pressable>
           ))}

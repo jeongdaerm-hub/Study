@@ -11,6 +11,7 @@ import { PhotoField } from '../components/PhotoField.tsx';
 import { cleanText, LIMITS, sameNamePets, validateNotFuture, validateRequired } from '../logic/validate.ts';
 import { countRecords } from '../logic/mergePets.ts';
 import { color } from '../theme.ts';
+import { ageText, birthFromAge } from '../logic/age.ts';
 
 export function PetForm({ initial, onClose }: { initial?: Pet; onClose: () => void }) {
   const [photosLoading, setPhotosLoading] = useState(false);
@@ -117,6 +118,15 @@ export function PetForm({ initial, onClose }: { initial?: Pet; onClose: () => vo
       </View>
       <Label>생일</Label>
       <OptionalDate value={birthDate} onChange={setBirthDate} maximumDate={new Date()} />
+      {/* 정확한 생일을 몰라도 '약 N살'로 (U7: 달력 연도를 여러 번 넘기지 않게). 오늘에서 N년 전 날로 저장 */}
+      <Text style={{ color: color.sub, fontSize: 13, marginTop: 8, marginBottom: 6 }}>생일을 모르면 대략 나이만 골라도 돼요</Text>
+      <ChipRow>
+        {[1, 2, 3, 5, 7, 10, 13].map((n) => {
+          const v = birthFromAge(n);
+          return <Chip key={n} label={`약 ${n}살`} selected={birthDate === v} onPress={() => setBirthDate(v)} />;
+        })}
+      </ChipRow>
+      {!!ageText(birthDate) && <Text style={{ color: color.sub, fontSize: 13, marginTop: 6 }}>지금 나이: {ageText(birthDate)}</Text>}
       {others.length > 0 && (
         <>
           <Label>다른 반려동물과 합치기</Label>

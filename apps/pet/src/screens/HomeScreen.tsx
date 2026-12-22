@@ -28,6 +28,9 @@ import { doseText, isDoseType } from '../logic/doses.ts';
 import { isOneTapKind, quickText, type OneTapKind } from '../logic/quickLog.ts';
 import { useOneTap } from '../components/useOneTap.ts';
 import { quickKinds, walkDay } from '../logic/speciesView.ts';
+import { dayProgress, progressLine, recordStreak } from '../logic/delight.ts';
+import { ProgressRing } from '../components/ProgressRing.tsx';
+import { PhotoImage } from '../components/PhotoImage.tsx';
 
 
 /** 홈 화면 위젯·바로가기에서 온 원탭 기록 요청 (n = 같은 종류를 또 눌러도 새 요청으로) */
@@ -110,6 +113,10 @@ export function HomeScreen({
   const care = handover ? homeLine(handover, db.logs, pet.id, today) : undefined;
   const water = recommendedWaterMl(weight.latest?.kg);
   const memory = onThisDayLine(onThisDay(buildTimeline(pet, db, now), now));
+  // 오늘 기록 진행 고리 · 연속 기록 (D5: 기록하면 작은 칭찬이 돌아오게)
+  const progress = dayProgress(db.logs, pet.id, pet.species, today);
+  const streak = recordStreak(db.logs, pet.id, now);
+  const cheer = progressLine(progress, streak);
   const info = [SPECIES_LABEL[pet.species], pet.breed, ageText(pet.birthDate), SEX_LABEL[pet.sex] + (pet.neutered ? '(중성화)' : '')]
     .filter(Boolean)
     .join(' · ');
@@ -126,11 +133,18 @@ export function HomeScreen({
 
       {/* 프로필 */}
       <Card>
+        {/* 사진이 있으면 크게 (D5 큰 사진 헤더). 없으면 예전처럼 동그란 얼굴 + 사진 넣기 안내 */}
+        {pet.photo && (
+          <Pressable onPress={() => setPetForm('edit')} accessibilityRole="button" accessibilityLabel={`${pet.name} 사진, 눌러서 정보 수정`}>
+            <PhotoImage uri={pet.photo} style={heroStyle} resizeMode="cover" />
+          </Pressable>
+        )}
         <Pressable style={s.row} onPress={() => setPetForm('edit')} accessibilityRole="button" accessibilityLabel={`${pet.name} 정보 수정`}>
-          <PetAvatar pet={pet} size={56} />
+          {!pet.photo && <PetAvatar pet={pet} size={64} />}
           <View style={{ flex: 1 }}>
-            <Text style={[s.title, { fontSize: 20 }]}>{pet.name}</Text>
+            <Text style={[s.title, { fontSize: 22 }]}>{pet.name}</Text>
             <Text style={s.sub}>{info}</Text>
+            {!pet.photo && <Text style={[s.sub, { color: color.primary, fontWeight: '700', marginTop: 2 }]}>📷 사진을 넣으면 여기에 크게 보여요</Text>}
           </View>
           <Text style={{ color: color.sub }}>수정 ›</Text>
         </Pressable>
@@ -143,6 +157,22 @@ export function HomeScreen({
           {walks && <Stat label="오늘 산책" value={`${walks.count}번`} sub={walks.min ? `${walks.min}분` : ''} onPress={() => goTo('log')} />}
           <Stat label="배변/구토" value={`${sum.poopCount}/${sum.vomitCount}`} sub="회" onPress={() => goTo('log')} />
         </View>
+        {/* 오늘 기록 진행: 다 못 채워도 경고 없이 칭찬 위주. 누르면 생활일지 */}
+        <Pressable
+          onPress={() => goTo('log')}
+          style={[s.row, { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: color.divider, gap: 12 }]}
+          accessibilityRole="button"
+          accessibilityLabel={`오늘 기록 ${progress.done.length}/${progress.total.length}. ${cheer}. 생활일지 보기`}
+        >
+          <ProgressRing done={progress.done.length} total={progress.total.length} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: color.text, fontWeight: '700', fontSize: 15, lineHeight: 21 }}>{cheer}</Text>
+            <Text style={[s.sub, { marginTop: 2 }]}>
+              오늘 기록 {progress.done.length}/{progress.total.length}
+              {progress.done.length > 0 ? ` · ${progress.done.map((k) => LOG_LABEL[k]).join('·')} 남겼어요` : ''}
+            </Text>
+          </View>
+        </Pressable>
         <Pressable onPress={() => setSheet('timeline')} style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: color.divider }} accessibilityRole="button" accessibilityLabel={`${pet.name}의 타임라인 보기`}>
           {memory && <Text style={{ color: color.text, fontWeight: '700', marginBottom: 2 }}>📅 {memory}</Text>}
           <Text style={{ color: color.primary, fontWeight: '700' }}>📖 {pet.name}의 타임라인 ›</Text>
@@ -317,6 +347,7 @@ export function HomeScreen({
   );
 }
 
+const heroStyle = { width: '100%' as const, height: 180, borderRadius: 12, marginBottom: 12 };
 const sheetStyle = { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: color.card, borderRadius: 14, paddingVertical: 12 };
 const skipStyle = { borderWidth: 1, borderColor: color.line, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 };
 const doneStyle = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, backgroundColor: color.card, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 8 };
