@@ -375,7 +375,11 @@ export function createAiHandler(cfg: AiHandlerConfig) {
     if (gate) {
       const g = await gate();
       if (g === 'daily_limit') return reply(429, { ok: false, error: 'daily_limit' });
-      if (g === 'unavailable') return reply(503, { ok: false, error: 'upstream_busy' });
+      if (g === 'unavailable') {
+        // 하루 사용량 확인(DB)이 안 된 것: AI 혼잡과 구분해서 기록·응답
+        log({ route, status: 503, error: 'quota_unavailable', ms: Date.now() - started });
+        return reply(503, { ok: false, error: 'quota_unavailable' });
+      }
     }
 
     const sp = input.species;

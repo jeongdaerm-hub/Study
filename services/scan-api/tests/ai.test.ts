@@ -72,3 +72,13 @@ test('HTTP: 정상, 허용 안 된 출처, 요청 제한, 하루 한도, AI 오�
   assert.equal((await failing(new Request('https://x/ai/health'), '/health', '1')).status, 200);
   assert.equal((await failing(post({}), '/nope', '1')).status, 404);
 });
+
+test('하루 사용량 확인 실패는 혼잡과 다른 오류로', async () => {
+  const logs: Record<string, string | number>[] = [];
+  const h = createAiHandler({ call: async () => ({}), allowedOrigins: [], log: (e) => logs.push(e) });
+  const req = new Request('http://x/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ species: 'cat', facts: ['물 200ml'] }) });
+  const res = await h(req, '/report', '1.1.1.1', 'u:1', async () => 'unavailable');
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, 'quota_unavailable');
+  assert.equal(logs[0].error, 'quota_unavailable');
+});
