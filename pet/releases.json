@@ -1,5 +1,5 @@
 {
- "current": "r30",
+ "current": "r31",
  "releases": [
   {
    "n": 1,
@@ -8,7 +8,7 @@
    "tree": "ec1b8f5d57df45918646eeb31a0b65167305cb55",
    "notes": "버전별 기록·원하는 버전으로 되돌리기, 관리자 화면에 공식 버전 기록",
    "at": "2026-12-06T23:46:58Z",
-   "archived": true
+   "archived": false
   },
   {
    "n": 2,
@@ -314,6 +314,16 @@
    "tests": [],
    "at": "2026-12-22T04:29:50Z",
    "archived": true
+  },
+  {
+   "n": 31,
+   "build": "f9c43f2-202612220500",
+   "commit": "f9c43f227b415197d691a16a4b796390bebe86bc",
+   "tree": "a18d7bbae5d9661a9dee83591fa968665a458775",
+   "notes": "Merge pull request #61 from jeongdaerm-hub/claude/pet-bcs-picker",
+   "tests": [],
+   "at": "2026-12-22T05:03:56Z",
+   "archived": true
   }
  ],
  "events": [
@@ -466,6 +476,11 @@
    "type": "release",
    "to": "r30",
    "at": "2026-12-22T04:29:50Z"
+  },
+  {
+   "type": "release",
+   "to": "r31",
+   "at": "2026-12-22T05:03:56Z"
   }
  ]
 }
