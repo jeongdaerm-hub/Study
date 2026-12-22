@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { firstPet, movePet, sortPets } from '../src/logic/petOrder.ts';
+import { firstPet, movePet, openingPetId, sortPets } from '../src/logic/petOrder.ts';
 import { isPet } from '../src/logic/validate.ts';
 
 const p = (id: string, createdAt: number, order?: number) => ({ id, createdAt, ...(order !== undefined ? { order } : {}) });
@@ -43,4 +43,10 @@ test('형식 검사: order 는 없어도 되고, 있으면 0~1000 숫자만 (예
   assert.ok(!isPet({ ...base, order: '3' }));
   assert.ok(!isPet({ ...base, order: -1 }));
   assert.ok(!isPet({ ...base, order: Number.NaN }));
+});
+
+test('앱을 열면 항상 순서상 1번 아이 (마지막에 보던 아이 대신)', () => {
+  assert.equal(openingPetId([p('a', 100, 2), p('b', 200, 1), p('c', 50)]), 'b');
+  assert.equal(openingPetId([p('c', 300), p('a', 100)]), 'a');
+  assert.equal(openingPetId([]), null);
 });

@@ -32,7 +32,7 @@ import { mapPhotos } from '../logic/photoRefs.ts';
 import { movePhotosOut } from '../logic/storageMigration.ts';
 import { fillEmergencyInfo, MERGE_COLLECTIONS, planMerge } from '../logic/mergePets.ts';
 import { applyRemotePhotos, referencedPhotoIds, withPhotoIdsList } from '../logic/sharedPhotos.ts';
-import { firstPet } from '../logic/petOrder.ts';
+import { firstPet, openingPetId } from '../logic/petOrder.ts';
 
 /** 컬렉션별 저장 키 + 형식 검사기 */
 const COLLECTIONS: { [K in Collection]: (x: unknown) => x is PetDb[K][number] } = {
@@ -220,8 +220,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       ref.current = loaded;
       setDb(loaded);
       await saveList(keyOf('schedules'), loaded.schedules);
-      const [saved] = await loadList<string>(CURRENT_KEY);
-      setCurrent(loaded.pets.some((p) => p.id === saved) ? saved : (firstPet(loaded.pets)?.id ?? null));
+      // 앱을 열면 항상 순서상 1번 아이부터 (사용자 요청 12-22). 마지막에 보던 아이는 저장만 해 둠
+      setCurrent(openingPetId(loaded.pets));
       setReady(true);
       loadGate.open();
       if (bootOps.length) {

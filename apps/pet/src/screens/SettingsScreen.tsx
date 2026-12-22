@@ -107,7 +107,7 @@ function PetOrderList() {
   return (
     <View style={{ marginTop: 14 }}>
       <Text style={s.title}>보여 줄 순서</Text>
-      <Text style={[s.hint, { marginTop: 2, marginBottom: 6 }]}>1번이 홈 위쪽에 맨 먼저 보여요. 가족 폰에도 같은 순서로 보여요.</Text>
+      <Text style={[s.hint, { marginTop: 2, marginBottom: 6 }]}>앱을 열면 1번 아이가 먼저 나오고, 홈 위쪽 칩도 이 순서예요. 가족 폰도 같은 순서로 보여요.</Text>
       {pets.map((p, i) => {
         const label = petDisplayName(db.pets, p);
         return (

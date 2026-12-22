@@ -33,3 +33,6 @@ export function movePet<T extends Orderable>(pets: readonly T[], id: string, to:
   list.splice(j, 0, p);
   return list.flatMap((x, k) => (x.order === k + 1 ? [] : [{ ...x, order: k + 1 }]));
 }
+
+/** 앱을 열 때 처음 보여 줄 아이: 마지막에 보던 아이가 아니라 항상 순서상 1번 (없으면 null) */
+export const openingPetId = <T extends Orderable>(pets: readonly T[]): string | null => firstPet(pets)?.id ?? null;
