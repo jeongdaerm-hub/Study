@@ -1,5 +1,5 @@
 {
- "current": "r27",
+ "current": "r28",
  "releases": [
   {
    "n": 1,
@@ -280,6 +280,16 @@
    "tests": [],
    "at": "2026-12-22T03:07:44Z",
    "archived": true
+  },
+  {
+   "n": 28,
+   "build": "5577167-202612220358",
+   "commit": "5577167166add5ccbed909ce5b78f7fc53569731",
+   "tree": "3f6b4932f3d34073f8a247455414f8f396e96ddf",
+   "notes": "Merge pull request #58 from jeongdaerm-hub/claude/pet-timeline-filter",
+   "tests": [],
+   "at": "2026-12-22T04:03:10Z",
+   "archived": true
   }
  ],
  "events": [
@@ -417,6 +427,11 @@
    "type": "release",
    "to": "r27",
    "at": "2026-12-22T03:07:44Z"
+  },
+  {
+   "type": "release",
+   "to": "r28",
+   "at": "2026-12-22T04:03:10Z"
   }
  ]
 }
