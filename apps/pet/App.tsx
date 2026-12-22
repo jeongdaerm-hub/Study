@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { canExitDirectly, DialogProvider, FamilySyncProvider, TestBuildRibbon, ThemeProvider, UpdateGate, useDialog, useFamilyOptional, useOnline, useShellBackButton, WebShell } from '@daro/app-core';
 import { AppDataProvider, useAppData } from './src/state/AppData.tsx';
 import { HomeScreen, type QuickRequest } from './src/screens/HomeScreen.tsx';
 import { isOneTapKind, quickFromSearch, searchWithoutQuick } from './src/logic/quickLog.ts';
+import { takeReturnToSettings } from './src/theme.ts';
+import { useOpenCount } from './src/components/backStack.ts';
+import { useBrowserBack } from './src/components/browserBack.ts';
 import { HealthScreen } from './src/screens/HealthScreen.tsx';
 import { WeightScreen } from './src/screens/WeightScreen.tsx';
 import { LogScreen } from './src/screens/LogScreen.tsx';
@@ -45,7 +48,8 @@ function Main() {
   const { ready, db, saveError } = useAppData();
   // 폰 아래쪽 버튼·제스처 영역만큼 탭 바를 올림
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState<Tab>('home');
+  // 화면 모드를 바꾸느라 새로고침했으면 설정 화면 그대로 (2026-12 웹 점검 U6)
+  const [tab, setTab] = useState<Tab>(() => (takeReturnToSettings() ? 'settings' : 'home'));
   const [addPet, setAddPet] = useState(false);
   const [quick, setQuick] = useState<QuickRequest | null>(takeStartQuick);
   useEffect(() => {
@@ -93,6 +97,32 @@ function Main() {
     return canExitDirectly() ? 'exit' : 'exit-next';
   });
 
+  // 웹 브라우저 [뒤로]: 열린 화면이 있거나 홈이 아니면 앱 안에서 닫고 홈으로 (앱 밖으로 나가지 않게)
+  const openCount = useOpenCount();
+  // 입력 창이 닫힌 직후 0.4초는 아래 화면 누름을 막음: [저장]을 빠르게 두 번 누르면
+  // 두 번째 누름이 뒤 목록에 닿아 엉뚱한 기록의 수정 창이 열리던 문제 (2026-12 웹 점검 B4)
+  const [shield, setShield] = useState(false);
+  const prevOpen = useRef(openCount);
+  useEffect(() => {
+    const closed = openCount < prevOpen.current;
+    prevOpen.current = openCount;
+    if (!closed) return;
+    setShield(true);
+    const t = setTimeout(() => setShield(false), 400);
+    return () => {
+      clearTimeout(t);
+      setShield(false);
+    };
+  }, [openCount]);
+  useBrowserBack(openCount > 0 || current !== 'home', () => {
+    if (dialog.isOpen()) {
+      dialog.dismiss();
+      return;
+    }
+    closeAll();
+    setTab('home');
+  });
+
   let body: React.ReactNode;
   if (!ready) body = <ActivityIndicator style={{ marginTop: 48 }} color={color.primary} />;
   else if (tab === 'settings') body = <SettingsScreen onBack={() => setTab('home')} />;
@@ -115,7 +145,8 @@ function Main() {
       <OfflineNotice />
       <View style={{ flex: 1 }}>{body}</View>
       {/* 반려동물을 등록하기 전에는 홈 하나뿐이라 탭 바를 숨김 (설정은 홈의 ⚙️) */}
-      {ready && hasPet && (
+      {/* 탭 바 안의 current: 설정 화면이면 홈 탭을 켜 둠 (홈의 ⚙️로 들어오니 어디 있는지 알 수 있게 · 2026-12 웹 점검 D8) */}
+      {ready && hasPet && ((current: Tab) => (
         <View style={[s.tabBar, { paddingBottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 0 : 4) }]} accessibilityRole="tablist">
           {TABS.map((t) => (
             <Pressable
@@ -131,8 +162,9 @@ function Main() {
             </Pressable>
           ))}
         </View>
-      )}
+      ))(current === 'settings' ? 'home' : current)}
       {addPet && <PetForm onClose={() => setAddPet(false)} />}
+      {shield && <View style={StyleSheet.absoluteFill} accessible={false} importantForAccessibility="no-hide-descendants" />}
     </View>
   );
 }
@@ -146,7 +178,7 @@ function OfflineNotice() {
   return (
     <View style={s.offline} accessibilityRole="alert">
       <Text style={{ color: color.warn, fontSize: 13, fontWeight: '700' }}>📴 인터넷 연결이 없어요</Text>
-      <Text style={{ color: color.sub, fontSize: 12, marginTop: 2, textAlign: 'center' }}>
+      <Text style={{ color: color.sub, fontSize: 13, marginTop: 2, textAlign: 'center' }}>
         {inFamily ? '기록은 이 폰에 저장되고, 연결되면 가족과 자동으로 주고받아요.' : '기록은 이 폰에 그대로 저장돼요.'}
       </Text>
     </View>
@@ -209,7 +241,7 @@ const s = StyleSheet.create({
   offline: { backgroundColor: color.warnSoft, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center' },
   tabBar: { flexDirection: 'row', borderTopWidth: 1, borderColor: color.line, backgroundColor: color.card },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 8 },
-  tabText: { fontSize: 12, color: color.sub, marginTop: 2 },
+  tabText: { fontSize: 13, color: color.sub, marginTop: 2 },
   tabOn: { color: color.primary, fontWeight: '700' },
 });
 

@@ -3,9 +3,9 @@ import { Image, Pressable, Text, View } from 'react-native';
 import { addDays, Fab, toDateKey } from '@daro/app-core';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
 import { daySummary, poopSignal, vomitSignal } from '../logic/logs.ts';
-import { logDetail, isAbnormalLog } from '../logic/logDetail.ts';
+import { logDetail, isAbnormalLog, logIcon, logLabel } from '../logic/logDetail.ts';
 import { walkDay } from '../logic/speciesView.ts';
-import { LOG_LABEL, logEmoji, petTitle } from '../labels.ts';
+import { petTitle } from '../labels.ts';
 import { peeCount, peeSignal } from '../logic/pee.ts';
 import type { DailyLog } from '../types.ts';
 import { Card, EmptyState, LevelBadge, Screen, s } from '../components/common.tsx';
@@ -131,15 +131,15 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
               key={l.id}
               style={[s.rowItem, noSelect]}
               onPress={() => setEditing(l)}
-              {...longPressDelete(() => void quickDelete('logs', l.id, `${LOG_LABEL[l.kind]} 기록`, `${l.time} ${LOG_LABEL[l.kind]} 기록을 삭제할까요?`))}
+              {...longPressDelete(() => void quickDelete('logs', l.id, `${logLabel(l)} 기록`, `${l.time} ${logLabel(l)} 기록을 삭제할까요?`))}
               accessibilityRole="button"
-              accessibilityLabel={`${l.time} ${LOG_LABEL[l.kind]} 수정`}
+              accessibilityLabel={`${l.time} ${logLabel(l)} 수정`}
             >
               <Text style={{ width: 44, color: color.sub }}>{l.time}</Text>
-              <Text style={{ fontSize: 20 }}>{logEmoji(l.kind, pet.species)}</Text>
+              <Text style={{ fontSize: 20 }}>{logIcon(l, pet.species)}</Text>
               <View style={{ flex: 1 }}>
                 <Text style={[s.title, { fontSize: 15 }, isAbnormal(l) && { color: color.danger }]}>
-                  {LOG_LABEL[l.kind]}
+                  {logLabel(l)}
                   {detail(l) ? ` · ${detail(l)}` : ''}
                 </Text>
                 {!!l.memo && <Text style={s.sub} numberOfLines={2}>{l.memo}</Text>}
@@ -164,9 +164,9 @@ function Mini({ icon, label, value, sub, onPress }: { icon: string; label: strin
   return (
     <Pressable onPress={onPress} disabled={!onPress} hitSlop={6} style={{ alignItems: 'center' }} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={onPress ? `${label} 기록 모아 보기` : undefined}>
       <Text style={{ fontSize: 18 }}>{icon}</Text>
-      <Text style={{ fontSize: 12, color: color.sub }}>{label}</Text>
+      <Text style={{ fontSize: 13, color: color.sub }}>{label}</Text>
       <Text style={{ fontWeight: '800', color: color.text }}>{value}</Text>
-      {!!sub && <Text style={{ fontSize: 12, color: color.sub }}>{sub}</Text>}
+      {!!sub && <Text style={{ fontSize: 13, color: color.sub }}>{sub}</Text>}
     </Pressable>
   );
 }

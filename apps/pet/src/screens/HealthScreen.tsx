@@ -151,9 +151,9 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
                       <View key={i.name} style={[s.row, { paddingVertical: 5, borderTopWidth: 1, borderColor: color.divider }]}>
                         <Text style={{ width: 64, fontWeight: '700', color: color.text }}>{i.name}</Text>
                         <Text style={{ flex: 1, color: color.text }}>
-                          {i.value} <Text style={{ color: color.sub, fontSize: 12 }}>{i.unit}</Text>
+                          {i.value} <Text style={{ color: color.sub, fontSize: 13 }}>{i.unit}</Text>
                         </Text>
-                        <Text style={{ width: 84, color: color.sub, fontSize: 12, textAlign: 'right' }}>{range}</Text>
+                        <Text style={{ width: 92, color: color.sub, fontSize: 13, textAlign: 'right' }}>{range}</Text>
                         <Text style={{ width: 56, textAlign: 'right', fontSize: 12, fontWeight: '700', color: f === 'high' || f === 'low' ? color.danger : color.ok }}>
                           {flagText}
                         </Text>

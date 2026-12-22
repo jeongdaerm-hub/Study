@@ -47,7 +47,8 @@ export const defaultTheme: Theme = {
   card: '#FFFFFF',
   soft: '#ECECF0',
   divider: '#F0F0F3',
-  placeholder: '#A0A0A8',
+  // 입력칸 안내 글자: 흰 칸에서 대비 4.5:1 이상 (#A0A0A8 은 2.6:1 이라 흐렸음, 2026-12 웹 점검 D2)
+  placeholder: '#75757E',
   okSoft: '#E8F5E9',
   warnSoft: '#FFF3E0',
   dangerSoft: '#FFEBEE',
@@ -72,7 +73,8 @@ export const darkTheme: Theme = {
   card: '#1E1E22',
   soft: '#2B2B31',
   divider: '#2B2B31',
-  placeholder: '#7A7A84',
+  // 어두운 칸(#1E1E22)에서 대비 4.8:1 (#7A7A84 는 3.9:1)
+  placeholder: '#8A8A94',
   okSoft: '#1D3320',
   warnSoft: '#3A2B12',
   dangerSoft: '#3D1F1F',

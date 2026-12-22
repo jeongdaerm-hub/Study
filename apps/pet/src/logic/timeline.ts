@@ -11,7 +11,7 @@
 import { addDays, toDateKey } from '@daro/app-core/logic.ts';
 import type { DailyLog, LogKind, Pet, PetDb, Species } from '../types.ts';
 import { LOG_EMOJI, LOG_LABEL, logEmoji } from '../labels.ts';
-import { isAbnormalLog, logDetail } from './logDetail.ts';
+import { isAbnormalLog, logDetail, logIcon, logLabel } from './logDetail.ts';
 import { costCategory } from './costBook.ts';
 import { isParasitePrevention } from './health.ts';
 import { stageChanges } from './lifeStage.ts';
@@ -217,8 +217,8 @@ export function logMoments(petId: string, logs: DailyLog[], kinds: LogKind[], to
         key: `log-${l.id}`,
         date: l.date,
         kind: 'log' as const,
-        icon: (LOG_EMOJI[l.kind] && logEmoji(l.kind, species)) ?? '📝',
-        title: `${LOG_LABEL[l.kind] ?? '기록'}${d ? ` · ${d}` : ''}`,
+        icon: LOG_EMOJI[l.kind] ? logIcon(l, species) : '📝',
+        title: `${logLabel(l)}${d ? ` · ${d}` : ''}`,
         sub: memo || undefined,
         photos: photos.length ? photos : undefined,
         time: timeOf(l),

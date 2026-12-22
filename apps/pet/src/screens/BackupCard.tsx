@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { PrimaryButton, useDialog, webPhotos } from '@daro/app-core';
+import { useDialog, webPhotos } from '@daro/app-core';
 import { useAppData } from '../state/AppData.tsx';
 import { Card, s } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
@@ -134,36 +134,48 @@ export function BackupCard() {
         모든 기록과 사진을 파일 하나로 저장해요. 폰을 바꾸거나 앱 데이터가 지워졌을 때 이 파일로 되살릴 수 있어요.
       </Text>
       <View style={{ height: 12 }} />
-      <PrimaryButton
+      {/* 백업은 가끔 쓰는 기능이라 꽉 찬 주황 버튼 대신 테두리 버튼 (2026-12 웹 점검 U8) */}
+      <ExportButton
         label={running === 'photos' ? '사진 포함 내보내는 중…' : saving ? '처리 중…' : '백업 파일 내보내기 (사진 포함)'}
+        active={running === 'photos'}
+        saving={saving}
         onPress={exportFile(true)}
-        disabled={saving}
       />
       {running === 'photos' && stageText}
-      <Pressable
+      <View style={{ height: 8 }} />
+      <ExportButton
+        label={running === 'records' ? '기록만 내보내는 중…' : '기록만 내보내기 (사진 빼고, 가벼움)'}
+        active={running === 'records'}
+        saving={saving}
         onPress={exportFile(false)}
-        disabled={saving}
-        style={{
-          alignItems: 'center',
-          padding: 12,
-          marginTop: 8,
-          borderRadius: 12,
-          borderWidth: 1.5,
-          borderColor: color.primary,
-          backgroundColor: running === 'records' ? color.primary : 'transparent',
-          opacity: saving && running !== 'records' ? 0.5 : 1,
-        }}
-        accessibilityRole="button"
-        accessibilityState={{ busy: running === 'records', disabled: saving }}
-      >
-        <Text style={{ color: running === 'records' ? color.onPrimary : color.primary, fontWeight: '700' }}>
-          {running === 'records' ? '기록만 내보내는 중…' : '기록만 내보내기 (사진 빼고, 가벼움)'}
-        </Text>
-      </Pressable>
+      />
       {running === 'records' && stageText}
       <Pressable onPress={() => void restoreFile()} disabled={saving} style={{ alignItems: 'center', padding: 12 }} accessibilityRole="button">
         <Text style={{ color: color.primary, fontWeight: '700', opacity: saving ? 0.5 : 1 }}>백업 파일에서 복원</Text>
       </Pressable>
     </Card>
+  );
+}
+
+/** 테두리 내보내기 버튼: 누른 버튼만 주황으로 채워 진행 중임을 보여 줌 */
+function ExportButton({ label, active, saving, onPress }: { label: string; active: boolean; saving: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={saving}
+      style={{
+        alignItems: 'center',
+        padding: 12,
+        borderRadius: 12,
+        borderWidth: 1.5,
+        borderColor: color.primary,
+        backgroundColor: active ? color.primary : 'transparent',
+        opacity: saving && !active ? 0.5 : 1,
+      }}
+      accessibilityRole="button"
+      accessibilityState={{ busy: active, disabled: saving }}
+    >
+      <Text style={{ color: active ? color.onPrimary : color.primary, fontWeight: '700' }}>{label}</Text>
+    </Pressable>
   );
 }

@@ -6,6 +6,7 @@ const KEY = 'daro.themeMode';
 
 type WebGlobal = {
   localStorage?: { getItem(k: string): string | null; setItem(k: string, v: string): void };
+  sessionStorage?: { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void };
   matchMedia?: (q: string) => { matches: boolean };
   document?: {
     documentElement?: { style: Record<string, string> };
@@ -64,12 +65,31 @@ try {
   /* 웹이 아니면 무시 */
 }
 
-/** 화면 모드 저장 후 새로고침해서 바로 적용 (기록 데이터는 건드리지 않음) */
+/** 새로고침 뒤 설정 화면으로 돌아오라는 표시 (이 탭에서만, 한 번 읽으면 지움) */
+const RETURN_KEY = 'daro.returnToSettings';
+
+/** 화면 모드를 바꾸느라 새로고침했으면 true (설정 화면에서 다시 시작) · 2026-12 웹 점검 U6 */
+export function takeReturnToSettings(): boolean {
+  try {
+    const v = g.sessionStorage?.getItem(RETURN_KEY) === '1';
+    if (v) g.sessionStorage?.removeItem(RETURN_KEY);
+    return v;
+  } catch {
+    return false;
+  }
+}
+
+/** 화면 모드 저장 후 새로고침해서 바로 적용 (기록 데이터는 건드리지 않음). 새로고침 뒤에도 설정 화면 그대로 */
 export function saveThemeMode(next: ThemeMode): void {
   try {
     g.localStorage?.setItem(KEY, next);
   } catch {
     /* 저장 못 하면 그대로 */
+  }
+  try {
+    g.sessionStorage?.setItem(RETURN_KEY, '1');
+  } catch {
+    /* 못 남기면 예전처럼 홈에서 시작 */
   }
   try {
     g.location?.reload();

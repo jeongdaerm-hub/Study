@@ -9,7 +9,7 @@ import { SEX_LABEL, SPECIES_LABEL } from '../labels.ts';
 import { ageText } from './age.ts';
 import { sortByDate } from './weight.ts';
 import { latestVaccines } from './health.ts';
-import { isDoseType, recentlyGiven } from './doses.ts';
+import { isDoseType, recentlyGiven, type DoseWhich } from './doses.ts';
 
 /** 저장된 값이 글자가 아니면(손상·옛 버전) 빈칸으로 */
 export const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
@@ -27,16 +27,23 @@ export function petLine(pet: Pet, today = new Date()): string {
 }
 
 /** 일정에 등록된 투약 (반복 중이거나 아직 안 끝난 것), 제목 기준 중복 없이 */
-export function scheduledMedicines(db: PetDb, petId: string, now = new Date()): string[] {
+export function scheduledMedicines(db: PetDb, petId: string, now = new Date(), which: DoseWhich = 'all'): string[] {
   const today = toDateKey(now);
   const out: string[] = [];
   for (const s of db.schedules) {
     if (s.petId !== petId || !isDoseType(s.type)) continue;
+    if (which !== 'all' && (which === 'supplement') !== (s.type === 'supplement')) continue;
     const active = s.repeat !== 'none' || (!s.done && toDateKey(new Date(s.dateTime)) >= today);
     const title = text(s.title);
     if (active && title && !out.includes(title)) out.push(title);
   }
   return out;
+}
+
+/** 대소문자 무시하고 중복 없이, 적어 둔 '먹는 약'과 같은 이름은 빼고 */
+function uniqueExcept(list: string[], written: string): string[] {
+  const w = written.toLowerCase();
+  return list.filter((m, i, all) => all.findIndex((x) => x.toLowerCase() === m.toLowerCase()) === i && m.toLowerCase() !== w);
 }
 
 export interface EmergencyCard {
@@ -46,7 +53,10 @@ export interface EmergencyCard {
   allergies: string;
   conditions: string;
   medicines: string;
+  /** 투약 일정 + 최근 7일 준 약 (영양제 빼고) */
   scheduledMeds: string[];
+  /** 영양제 일정 + 최근 7일 준 영양제: 약과 따로 보여 줌 (수의사가 약·영양제를 구분하게 · 2026-12 웹 점검 U10) */
+  supplements: string[];
   vetName: string;
   vetPhone: string;
   /** 주치 병원을 안 적었을 때: 가장 최근 진료 병원 */
@@ -73,10 +83,9 @@ export function buildEmergencyCard(db: PetDb, pet: Pet, now = new Date()): Emerg
     allergies: text(pet.allergies),
     conditions: text(pet.conditions),
     medicines: text(pet.medicines),
-    // 일정에 등록된 투약 + 최근 7일 실제로 준 약 (적어 둔 '먹는 약'과 겹치면 뺌)
-    scheduledMeds: [...scheduledMedicines(db, pet.id, now), ...recentlyGiven(db.logs, pet.id, now)].filter(
-      (m, i, all) => all.findIndex((x) => x.toLowerCase() === m.toLowerCase()) === i && m.toLowerCase() !== text(pet.medicines).toLowerCase(),
-    ),
+    // 일정에 등록된 투약 + 최근 7일 실제로 준 약 (적어 둔 '먹는 약'과 겹치면 뺌). 영양제는 따로
+    scheduledMeds: uniqueExcept([...scheduledMedicines(db, pet.id, now, 'medicine'), ...recentlyGiven(db.logs, pet.id, now, 7, 'medicine')], text(pet.medicines)),
+    supplements: uniqueExcept([...scheduledMedicines(db, pet.id, now, 'supplement'), ...recentlyGiven(db.logs, pet.id, now, 7, 'supplement')], text(pet.medicines)),
     vetName: text(pet.vetName),
     vetPhone: text(pet.vetPhone),
     lastVisit: last ? { date: last.date, hospital: text(last.hospital), reason: text(last.reason) } : undefined,
@@ -86,7 +95,7 @@ export function buildEmergencyCard(db: PetDb, pet: Pet, now = new Date()): Emerg
   if (!card.vetName) card.recentHospital = visits.map((v) => text(v.hospital)).find(Boolean);
   if (!card.allergies) card.missing.push('알러지');
   if (!card.conditions) card.missing.push('지병·주의할 점');
-  if (!card.medicines && !card.scheduledMeds.length) card.missing.push('먹는 약');
+  if (!card.medicines && !card.scheduledMeds.length && !card.supplements.length) card.missing.push('먹는 약');
   if (!card.vetPhone) card.missing.push('주치 병원 전화');
   return card;
 }
@@ -99,6 +108,7 @@ export function emergencyText(c: EmergencyCard): string {
   lines.push(`지병·주의: ${c.conditions || '적어 둔 내용 없음'}`);
   const meds = [c.medicines, ...c.scheduledMeds].filter(Boolean).join(', ');
   lines.push(`먹는 약: ${meds || '적어 둔 내용 없음'}`);
+  if (c.supplements.length) lines.push(`영양제: ${c.supplements.join(', ')}`);
   const vet = [c.vetName || (c.recentHospital ? `${c.recentHospital}(최근 진료)` : ''), c.vetPhone].filter(Boolean).join(' ');
   lines.push(`주치 병원: ${vet || '적어 둔 내용 없음'}`);
   if (c.lastVisit) lines.push(`최근 진료: ${c.lastVisit.date} ${c.lastVisit.hospital} ${c.lastVisit.reason}`.trim());

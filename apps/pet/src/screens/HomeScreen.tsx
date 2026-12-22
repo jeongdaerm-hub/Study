@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { formatDateTime, PrimaryButton, toDateKey, SyncNowChip } from '@daro/app-core';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
 import { overallLevel, statusItems, statusTarget, todayTasks } from '../logic/dashboard.ts';
 import { daySummary, recommendedWaterMl } from '../logic/logs.ts';
 import { weightTrend } from '../logic/weight.ts';
+import { todayAutoDoses } from '../logic/autoDose.ts';
+import { petDisplayName } from '../logic/validate.ts';
 import { ageText } from '../logic/age.ts';
 import { LOG_EMOJI, LOG_LABEL, logEmoji, SCHEDULE_EMOJI, SEX_LABEL, SPECIES_LABEL } from '../labels.ts';
 import type { LogKind } from '../types.ts';
@@ -63,6 +65,14 @@ export function HomeScreen({
     if (pet) void oneTap.record(pet.id, quickRequest.kind);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quickRequest]);
+  // 반려동물을 바꾸면 '기록했어요' 줄을 닫음 (다른 아이 화면에 남지 않게 · 2026-12 웹 점검 B5)
+  const shownPet = useRef(pet?.id);
+  useEffect(() => {
+    if (shownPet.current === pet?.id) return;
+    shownPet.current = pet?.id;
+    oneTap.hide();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pet?.id]);
   const now = new Date();
   const today = toDateKey(now);
 
@@ -105,6 +115,7 @@ export function HomeScreen({
   }
 
   const { items, level, tasks, sum, weight } = data;
+  const autoDoses = todayAutoDoses(db.logs, pet.id, today);
   const walks = pet.species === 'dog' ? walkDay(db.logs, pet.id, today) : null;
   const handover = handoverOf(pet);
   const care = handover ? homeLine(handover, db.logs, pet.id, today) : undefined;
@@ -187,7 +198,12 @@ export function HomeScreen({
       {oneTap.done && (
         <View style={[doneStyle, { marginTop: 8 }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
           <Text style={{ flex: 1, color: color.text, fontSize: 13 }} numberOfLines={2}>
-            {oneTap.done.again ? `방금 기록했어요 (${quickText(oneTap.done.log)})` : `기록했어요 · ${quickText(oneTap.done.log)}`}
+            {(() => {
+              // 어느 아이 기록인지 이름도 함께 (같은 이름이 둘이면 번호로 구분된 이름)
+              const who = db.pets.find((p) => p.id === oneTap.done!.log.petId);
+              const name = who ? `${petDisplayName(db.pets, who)} ` : '';
+              return oneTap.done!.again ? `방금 기록했어요 (${name}${quickText(oneTap.done!.log)})` : `기록했어요 · ${name}${quickText(oneTap.done!.log)}`;
+            })()}
           </Text>
           {!oneTap.done.again && (
             <Pressable onPress={() => void oneTap.undo()} style={undoStyle} accessibilityRole="button" accessibilityLabel="방금 기록 되돌리기">
@@ -211,7 +227,7 @@ export function HomeScreen({
       {/* 오늘 할 일 */}
       <SectionTitle title="오늘 할 일" action={{ label: '전체 일정 ›', onPress: () => goTo('schedule') }} />
       <Card>
-        {tasks.length === 0 ? (
+        {tasks.length === 0 && autoDoses.length === 0 ? (
           <Text style={s.sub}>오늘 예정된 일정이 없어요 🎉</Text>
         ) : (
           tasks.map((t) => {
@@ -248,6 +264,25 @@ export function HomeScreen({
             );
           })
         )}
+        {/* 오늘 자동으로 적힌 영양제: 못 준 날은 여기서 한 번에 지움 (예전: 생활일지 → 기록 → 삭제 → 확인 4번 · 2026-12 웹 점검 U3) */}
+        {autoDoses.map((l) => (
+          <View key={l.id} style={s.rowItem}>
+            <Check on />
+            <View style={{ flex: 1 }}>
+              <Text style={s.title}>🌿 {l.medicine || '영양제'}</Text>
+              <Text style={s.sub}>오늘 {l.time} 줬어요 · ⏰ 자동 기록</Text>
+            </View>
+            <Pressable
+              onPress={() => void quickDelete('logs', l.id, '영양제 기록', `오늘 ${l.time} '${l.medicine || '영양제'}' 자동 기록을 지울까요? 못 준 날만 지워 주세요.`)}
+              hitSlop={8}
+              style={skipStyle}
+              accessibilityRole="button"
+              accessibilityLabel={`${l.medicine || '영양제'} 못 줬어요, 자동 기록 지우기`}
+            >
+              <Text style={{ color: color.sub, fontSize: 13, fontWeight: '600' }}>못 줬어요</Text>
+            </Pressable>
+          </View>
+        ))}
       </Card>
 
       {/* 상태 */}
@@ -344,9 +379,9 @@ function SettingsButton({ onPress }: { onPress?: () => void }) {
 function Stat({ label, value, sub, onPress }: { label: string; value: string; sub?: string; onPress?: () => void }) {
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={{ alignItems: 'center', flex: 1 }} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${label} ${value}`}>
-      <Text style={{ fontSize: 12, color: color.sub }}>{label}</Text>
+      <Text style={{ fontSize: 13, color: color.sub }}>{label}</Text>
       <Text style={{ fontSize: 16, fontWeight: '800', color: color.text, marginTop: 2 }}>{value}</Text>
-      {!!sub && <Text style={{ fontSize: 12, color: color.sub }}>{sub}</Text>}
+      {!!sub && <Text style={{ fontSize: 13, color: color.sub }}>{sub}</Text>}
     </Pressable>
   );
 }

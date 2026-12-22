@@ -82,12 +82,17 @@ export function doseSummary(logs: DailyLog[], petId: string, from: string, to: s
   return { given: list.filter((l) => l.dose !== 'skipped').length, skipped: list.filter((l) => l.dose === 'skipped').length, list };
 }
 
-/** 최근 N일 동안 실제로 준 약 이름 (응급 카드용, 중복 없이) */
-export function recentlyGiven(logs: DailyLog[], petId: string, now: Date, days = 7): string[] {
+/** 약/영양제 나눠 보기: 'all' = 둘 다 (예전과 같음) */
+export type DoseWhich = 'all' | 'medicine' | 'supplement';
+const isWhich = (supplement: boolean, which: DoseWhich) => which === 'all' || (which === 'supplement') === supplement;
+
+/** 최근 N일 동안 실제로 준 약 이름 (응급 카드용, 중복 없이). which 로 약·영양제만 고를 수 있음 */
+export function recentlyGiven(logs: DailyLog[], petId: string, now: Date, days = 7, which: DoseWhich = 'all'): string[] {
   const from = toDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1)));
   const out: string[] = [];
   for (const l of doseSummary(logs, petId, from, toDateKey(now)).list) {
     const n = (l.medicine ?? '').trim();
+    if (!isWhich(!!l.supplement, which)) continue;
     if (l.dose !== 'skipped' && n && !out.some((x) => name(x) === name(n))) out.push(n);
   }
   return out;
