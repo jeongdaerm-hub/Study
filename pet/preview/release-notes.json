@@ -1,1 +1,1 @@
-{"build": "5577167-202612220358", "notes": "Merge pull request #58 from jeongdaerm-hub/claude/pet-timeline-filter", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/50967753127"}
+{"build": "fc8511b-202612220414", "notes": "체형·하루 칼로리, AI 주간 리포트, AI 질문창 (PR #52)", "tests": ["체중 탭 → 체형·하루 칼로리", "홈 → AI 주간 리포트", "홈 → AI 에게 물어보기"], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/50970073718"}

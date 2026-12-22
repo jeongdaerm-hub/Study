@@ -1,0 +1,1 @@
+{"commit": "fc8511b1dfbc063d724f94b41d0034f77e88ee37", "tree": "d708fb65dcda65b1ca9da39e40d67ac4efc4d5ef", "branch": "claude/pet-ai-preview", "notes": "체형·하루 칼로리, AI 주간 리포트, AI 질문창 (PR #52)", "tests": ["체중 탭 → 체형·하루 칼로리", "홈 → AI 주간 리포트", "홈 → AI 에게 물어보기"]}
