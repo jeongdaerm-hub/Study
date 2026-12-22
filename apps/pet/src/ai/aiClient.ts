@@ -58,14 +58,26 @@ export function useAi() {
     };
   }, [server?.url]);
 
-  const call = async <T,>(route: AiRoute, body: Record<string, unknown>, signal?: AbortSignal): Promise<T> => {
+  /** progress: 사진 보내는 중 진행률(0~1)과 다 보낸 뒤 분석을 기다리는 단계 알림 (사진 체형에서 씀) */
+  const call = async <T,>(
+    route: AiRoute,
+    body: Record<string, unknown>,
+    signal?: AbortSignal,
+    progress?: { onUpload?: (fraction: number) => void; onUploaded?: () => void },
+  ): Promise<T> => {
     if (!server || !family) throw new AiFailure(ERRORS.network);
     const token = await family.accessToken().catch(() => null);
     if (!token) throw new AiFailure(ERRORS.unauthorized);
     const res = await postJson<{ ok: boolean; result?: T; error?: string }>(
       `${server.url}/functions/v1/ai/${route}`,
       { installId: await getInstallId(), ...body },
-      { signal, timeoutMs: 100_000, headers: { Authorization: `Bearer ${token}`, apikey: server.anonKey } },
+      {
+        signal,
+        timeoutMs: 100_000,
+        headers: { Authorization: `Bearer ${token}`, apikey: server.anonKey },
+        onUploadProgress: progress?.onUpload,
+        onUploaded: progress?.onUploaded,
+      },
     );
     if (res.failure === 'cancelled') throw new AiFailure('cancelled');
     if (!res.ok || !res.data?.ok || res.data.result === undefined) {
