@@ -115,7 +115,7 @@ export interface WeightEntry {
 }
 
 /* ───────── 생활일지 ───────── */
-export type LogKind = 'meal' | 'water' | 'poop' | 'vomit' | 'note' | 'medicine' | 'mood' | 'sound';
+export type LogKind = 'meal' | 'water' | 'poop' | 'pee' | 'vomit' | 'note' | 'medicine' | 'mood' | 'sound';
 
 /** sound: 폰 안에서 구분한 소리 종류 (녹음 파일은 저장·전송 안 함) */
 export type SoundType = 'meow' | 'purr' | 'hiss' | 'growl' | 'bark' | 'whimper' | 'howl';
@@ -146,6 +146,8 @@ export type FaceScores = Record<FaceUnit, FaceScore>;
 export type DoseStatus = 'given' | 'skipped';
 export type PoopStatus = 'normal' | 'hard' | 'soft' | 'diarrhea' | 'blood' | 'none';
 export type VomitType = 'food' | 'foam' | 'hairball' | 'blood' | 'other';
+/** 소변: 정상 / 조금만 / 힘주는데 안 나옴(막힘 신호) / 피 섞임 / 화장실 밖 */
+export type PeeStatus = 'normal' | 'small' | 'strain' | 'blood' | 'outside';
 
 export interface DailyLog {
   id: string;
@@ -159,6 +161,8 @@ export interface DailyLog {
   /** meal: 사료/간식 이름 */
   food?: string;
   poop?: PoopStatus;
+  /** pee: 소변 상태 (예전 앱은 소변 기록을 읽지 않고 건너뜀) */
+  pee?: PeeStatus;
   vomit?: VomitType;
   memo: string;
   photos: string[];

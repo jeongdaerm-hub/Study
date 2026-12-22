@@ -29,7 +29,7 @@ export interface FamilySource {
  *  - 2026-12-17: 투약(medicine) 기록
  *  - 2026-12-22: 기분·행동(mood), 소리(sound) 기록
  */
-export const REFETCH_TAG = '2026-12-22-mood-sound-logs';
+export const REFETCH_TAG = '2026-12-22-pee-logs';
 
 interface FamilyApi {
   status: SyncStatus;

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Chip, ChipRow, Label, newId, SelectChips, useDialog, DateTimeField } from '@daro/app-core';
-import type { DailyLog, DoseStatus, FaceScore, FaceScores, FaceUnit, LogKind, MoodSign, PoopStatus, VomitType } from '../types.ts';
-import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, MOOD_SIGN_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import type { DailyLog, DoseStatus, FaceScore, FaceScores, FaceUnit, LogKind, MoodSign, PeeStatus, PoopStatus, VomitType } from '../types.ts';
+import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, MOOD_SIGN_LABEL, PEE_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
 import { completeFace, FACE_GUIDE, FACE_HINT, FACE_LABEL, FACE_SCORE_LABEL, FACE_UNITS, isFaceScores, MOOD_DISCLAIMER, POSITIVE_SIGNS, signsFor } from '../logic/mood.ts';
 import { color } from '../theme.ts';
 import { soundDetail } from '../logic/sound.ts';
@@ -52,6 +52,7 @@ export function LogEditor({
   const [amount, setAmount] = useState(initial?.amount ? String(initial.amount) : '');
   const [food, setFood] = useState(initial?.food ?? '');
   const [poop, setPoop] = useState<PoopStatus>(initial?.poop ?? 'normal');
+  const [pee, setPee] = useState<PeeStatus>(initial?.pee ?? 'normal');
   const [vomit, setVomit] = useState<VomitType>(initial?.vomit ?? 'food');
   const [medicine, setMedicine] = useState(initial?.medicine ?? '');
   const [dose, setDose] = useState<DoseStatus>(initial?.dose ?? 'given');
@@ -92,6 +93,7 @@ export function LogEditor({
       amount: kind === 'meal' || kind === 'water' ? (amt ?? undefined) : undefined,
       food: kind === 'meal' ? cleanText(food, LIMITS.short) : undefined,
       poop: kind === 'poop' ? poop : undefined,
+      pee: kind === 'pee' ? pee : undefined,
       vomit: kind === 'vomit' ? vomit : undefined,
       medicine: kind === 'medicine' ? cleanText(medicine, LIMITS.short) : undefined,
       dose: kind === 'medicine' ? dose : undefined,
@@ -143,6 +145,14 @@ export function LogEditor({
         <>
           <Label>배변 상태</Label>
           <SelectChips value={poop} onChange={setPoop} options={(Object.keys(POOP_LABEL) as PoopStatus[]).map((k) => ({ value: k, label: POOP_LABEL[k] }))} />
+        </>
+      )}
+      {kind === 'pee' && (
+        <>
+          <Label>소변 상태</Label>
+          <SelectChips value={pee} onChange={setPee} options={(Object.keys(PEE_LABEL) as PeeStatus[]).map((k) => ({ value: k, label: PEE_LABEL[k] }))} />
+          {pee === 'strain' && <Text style={[s.hint, { color: color.danger }]}>⚠️ 화장실에서 힘주는데 안 나오면 막혔을 수 있어요. 수컷 고양이는 특히 응급이라 바로 병원에 가 보세요.</Text>}
+          {pee === 'blood' && <Text style={[s.hint, { color: color.danger }]}>⚠️ 피 섞인 소변은 병원 진료를 권장해요.</Text>}
         </>
       )}
       {kind === 'vomit' && (

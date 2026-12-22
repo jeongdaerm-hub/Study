@@ -3,6 +3,7 @@ import type { PetDb, Schedule } from '../types.ts';
 import { abnormalItems, latestVaccines, vaccineStatus } from './health.ts';
 import { poopSignal, vomitSignal, type Level } from './logs.ts';
 import { weightTrend } from './weight.ts';
+import { peeSignal } from './pee.ts';
 import { findUnusual, usualLine } from './unusual.ts';
 import { moodSignals } from './mood.ts';
 import { soundSignals } from './sound.ts';
@@ -34,6 +35,13 @@ export function statusItems(db: PetDb, petId: string, now = new Date()): StatusI
 
   const vomit = vomitSignal(db.logs, petId, now);
   items.push({ key: 'vomit', level: vomit.level, icon: '🤮', text: vomit.message });
+
+  // 소변: 소변을 적는 아이만 (안 적는 집 화면은 예전 그대로)
+  const pet = db.pets.find((p) => p.id === petId);
+  if (pet) {
+    const pee = peeSignal(db.logs, pet, now);
+    if (pee.used || pee.level !== 'ok') items.push({ key: 'pee', level: pee.level, icon: '🚽', text: pee.message });
+  }
 
   const w = weightTrend(db.weights.filter((x) => x.petId === petId));
   items.push({ key: 'weight', level: w.level, icon: '⚖️', text: w.message });

@@ -203,7 +203,8 @@ export const isLog = (x: unknown): x is DailyLog =>
   isDateKey(x.date) &&
   typeof x.time === 'string' &&
   TIME_RE.test(x.time) &&
-  oneOf(x, 'kind', ['meal', 'water', 'poop', 'vomit', 'note', 'medicine', 'mood', 'sound']) &&
+  oneOf(x, 'kind', ['meal', 'water', 'poop', 'pee', 'vomit', 'note', 'medicine', 'mood', 'sound']) &&
+  (x.pee === undefined || oneOf(x, 'pee', ['normal', 'small', 'strain', 'blood', 'outside'])) &&
   (x.sounds === undefined || isSounds(x.sounds)) &&
   (x.listenMin === undefined || (typeof x.listenMin === 'number' && Number.isFinite(x.listenMin) && x.listenMin >= 0 && x.listenMin <= 600)) &&
   (x.signs === undefined || (Array.isArray(x.signs) && x.signs.length <= MOOD_SIGNS.length && x.signs.every((v) => (MOOD_SIGNS as unknown[]).includes(v)))) &&

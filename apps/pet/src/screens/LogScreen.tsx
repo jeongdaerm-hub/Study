@@ -5,7 +5,8 @@ import { useAppData, useCurrentPet } from '../state/AppData.tsx';
 import { daySummary, poopSignal, vomitSignal } from '../logic/logs.ts';
 import { moodDetail } from '../logic/mood.ts';
 import { soundDetail } from '../logic/sound.ts';
-import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, PEE_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import { peeCount, peeSignal } from '../logic/pee.ts';
 import type { DailyLog } from '../types.ts';
 import { Card, EmptyState, LevelBadge, Screen, s } from '../components/common.tsx';
 import { PetSwitcher } from '../components/PetSwitcher.tsx';
@@ -24,13 +25,14 @@ function detail(l: DailyLog): string {
   if (l.kind === 'meal') return [l.food, l.amount ? `${l.amount}g` : ''].filter(Boolean).join(' · ');
   if (l.kind === 'water') return l.amount ? `${l.amount}ml` : '';
   if (l.kind === 'poop' && l.poop) return POOP_LABEL[l.poop];
+  if (l.kind === 'pee' && l.pee) return PEE_LABEL[l.pee];
   if (l.kind === 'vomit' && l.vomit) return VOMIT_LABEL[l.vomit];
   if (l.kind === 'mood') return moodDetail(l);
   if (l.kind === 'sound') return soundDetail(l);
   if (l.kind === 'medicine') return [l.supplement ? '🌿 영양제' : '', l.medicine, l.dose ? DOSE_LABEL[l.dose] : ''].filter(Boolean).join(' · ');
   return '';
 }
-const isAbnormal = (l: DailyLog) => (l.kind === 'poop' && l.poop !== 'normal') || l.kind === 'vomit';
+const isAbnormal = (l: DailyLog) => (l.kind === 'poop' && l.poop !== 'normal') || (l.kind === 'pee' && !!l.pee && l.pee !== 'normal') || l.kind === 'vomit';
 
 export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
   const { db, upsert } = useAppData();
@@ -53,6 +55,9 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
   const sum = daySummary(db.logs, pet.id, date);
   const poop = poopSignal(db.logs, pet.id, d);
   const vomit = vomitSignal(db.logs, pet.id, d);
+  // 소변 신호는 '지금' 기준 (막힘은 시간 단위라 지난 날짜를 볼 때도 오늘 기준으로)
+  const pee = peeSignal(db.logs, pet);
+  const pees = peeCount(db.logs, pet.id, date);
   const move = (n: number) => {
     const next = toDateKey(addDays(d, n));
     if (next <= today) setDate(next);
@@ -82,11 +87,12 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
           <Mini icon="🍚" label="식사" value={`${sum.mealCount}회`} sub={sum.mealG ? `${sum.mealG}g` : ''} />
           <Mini icon="💧" label="음수" value={`${sum.waterMl}ml`} />
           <Mini icon="💩" label="배변" value={`${sum.poopCount}회`} />
+          <Mini icon="🚽" label="소변" value={`${pees}회`} />
           <Mini icon="🤮" label="구토" value={`${sum.vomitCount}회`} />
         </View>
-        {(poop.level !== 'ok' || vomit.level !== 'ok') && (
+        {(poop.level !== 'ok' || vomit.level !== 'ok' || pee.level !== 'ok') && (
           <View style={{ marginTop: 12, gap: 6 }}>
-            {[poop, vomit].filter((x) => x.level !== 'ok').map((x) => (
+            {[pee, poop, vomit].filter((x) => x.level !== 'ok').map((x) => (
               <View key={x.message} style={s.row}>
                 <LevelBadge level={x.level} />
                 <Text style={{ flex: 1, color: color.text, fontSize: 13 }}>{x.message}</Text>
