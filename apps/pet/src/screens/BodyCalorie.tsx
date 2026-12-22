@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import { Label, PrimaryButton, pickImagesForUpload, toDateKey, useDialog, type PickedImage } from '@daro/app-core';
 import { AI_OFF_TEXT, AiFailure, aiPrivacy, useAi } from '../ai/aiClient.ts';
@@ -18,6 +18,7 @@ import {
   type BcsScore,
 } from '../logic/bodyCondition.ts';
 import { parseNumber } from '../logic/validate.ts';
+import { aiProgressText, type AiPhase } from '../logic/aiProgress.ts';
 import { Card, Field, ViewModal, s } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { color } from '../theme.ts';
@@ -45,16 +46,28 @@ export function BodyCalorieScreen({ pet, onClose }: { pet: Pet; onClose: () => v
   const ai = useAi();
   const [photos, setPhotos] = useState<PickedImage[]>([]);
   const [aiBusy, setAiBusy] = useState(false);
+  const [phase, setPhase] = useState<AiPhase | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  // 분석 중에는 1초마다 경과 시간을 다시 그림 (멈춘 것처럼 안 보이게)
+  useEffect(() => {
+    if (phase?.step !== 'analyze') return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [phase?.step]);
   const [aiResult, setAiResult] = useState<PhotoBcs | null>(null);
   const ctl = useRef<AbortController | null>(null);
   const species = pet.species === 'cat' || pet.species === 'dog' ? pet.species : null;
 
   const pick = async (source: 'library' | 'camera') => {
+    if (aiBusy) return;
+    setPhase({ step: 'prepare' });
     try {
       const got = await pickImagesForUpload(source, 2 - photos.length);
       if (got.length) setPhotos((p) => [...p, ...got].slice(0, 2));
     } catch (e) {
       await notify('사진', e instanceof Error ? e.message : '사진을 불러오지 못했어요.');
+    } finally {
+      setPhase(null);
     }
   };
   const analyze = async () => {
@@ -63,14 +76,30 @@ export function BodyCalorieScreen({ pet, onClose }: { pet: Pet; onClose: () => v
     setAiResult(null);
     ctl.current = new AbortController();
     try {
-      const r = await ai.call<PhotoBcs>('bcs', { species, images: photos.map((p) => ({ mediaType: p.mediaType, data: p.base64 })) }, ctl.current.signal);
+      setPhase({ step: 'upload', fraction: 0 });
+      const r = await ai.call<PhotoBcs>(
+        'bcs',
+        { species, images: photos.map((p) => ({ mediaType: p.mediaType, data: p.base64 })) },
+        ctl.current.signal,
+        {
+          onUpload: (fraction) => setPhase((ph) => (ph?.step === 'analyze' ? ph : { step: 'upload', fraction })),
+          onUploaded: () => {
+            const t = Date.now();
+            setNow(t);
+            setPhase({ step: 'analyze', startedAt: t });
+          },
+        },
+      );
       setAiResult(r);
     } catch (e) {
       if (!(e instanceof AiFailure && e.message === 'cancelled')) await notify('사진 체형', e instanceof Error ? e.message : '분석하지 못했어요.');
     } finally {
       setAiBusy(false);
+      setPhase(null);
     }
   };
+  const cancelAnalyze = () => ctl.current?.abort();
+  const progress = phase ? aiProgressText(phase, now) : null;
   const [kcalText, setKcalText] = useState(pet.foodKcalPerKg ? String(pet.foodKcalPerKg) : '');
 
   const kg = latestKg(db.weights, pet.id);
@@ -214,8 +243,31 @@ export function BodyCalorieScreen({ pet, onClose }: { pet: Pet; onClose: () => v
                 )}
               </View>
               <View style={{ marginTop: 8 }}>
-                <PrimaryButton label={aiBusy ? '보는 중…' : '🤖 체형 추정하기'} onPress={analyze} disabled={aiBusy || !photos.length} />
+                <PrimaryButton label={aiBusy ? '보는 중…' : '🤖 체형 추정하기'} onPress={analyze} disabled={aiBusy || !photos.length || phase?.step === 'prepare'} />
               </View>
+              {progress && (
+                <View
+                  style={{ marginTop: 10, padding: 12, borderRadius: 10, backgroundColor: color.primarySoft, gap: 6 }}
+                  accessibilityLiveRegion="polite"
+                  accessibilityLabel={`${progress.title}. ${progress.hint}`}
+                >
+                  <View style={[s.row, { gap: 8, alignItems: 'center' }]}>
+                    <ActivityIndicator color={color.primary} />
+                    <Text style={{ flex: 1, fontWeight: '700', color: color.text }}>{progress.title}</Text>
+                    {aiBusy && (
+                      <Pressable onPress={cancelAnalyze} hitSlop={8} accessibilityRole="button" accessibilityLabel="체형 추정 취소">
+                        <Text style={{ color: color.primary, fontWeight: '700' }}>취소</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                  {progress.percent !== undefined && (
+                    <View style={{ height: 6, borderRadius: 3, backgroundColor: color.divider, overflow: 'hidden' }}>
+                      <View style={{ width: `${progress.percent}%`, height: 6, backgroundColor: color.primary }} />
+                    </View>
+                  )}
+                  <Text style={s.hint}>{progress.hint}</Text>
+                </View>
+              )}
             </>
           )}
           {aiResult && (
