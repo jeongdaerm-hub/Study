@@ -1,5 +1,5 @@
 {
- "current": "r32",
+ "current": "r33",
  "releases": [
   {
    "n": 1,
@@ -26,7 +26,7 @@
    "tree": "35b24c70a7e953ec1e8623b18f00ac882b6fb843",
    "notes": "초대 코드 하나로 여러 명 참여(7일), 인원 제한 없음, 코드 중지·멤버 내보내기",
    "at": "2026-12-07T12:54:47Z",
-   "archived": true
+   "archived": false
   },
   {
    "n": 4,
@@ -334,6 +334,16 @@
    "tests": [],
    "at": "2026-12-22T05:15:14Z",
    "archived": true
+  },
+  {
+   "n": 33,
+   "build": "18e44d9-202612220623",
+   "commit": "18e44d9d6ea1fe2881cb86e9bf14cb186a3f7bbd",
+   "tree": "3e4e4db0c90258bb29c64053a6af46cc030e51e5",
+   "notes": "Merge pull request #65 from jeongdaerm-hub/ops/release-guard-and-weekly-backup",
+   "tests": [],
+   "at": "2026-12-22T06:27:51Z",
+   "archived": true
   }
  ],
  "events": [
@@ -496,6 +506,11 @@
    "type": "release",
    "to": "r32",
    "at": "2026-12-22T05:15:14Z"
+  },
+  {
+   "type": "release",
+   "to": "r33",
+   "at": "2026-12-22T06:27:51Z"
   }
  ]
 }
