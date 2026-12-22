@@ -53,7 +53,7 @@ export interface CloudScan {
 
 const PRIVACY_DEFAULT = '사진은 분석에만 쓰이고 서버에 저장되지 않아요.';
 /** Google Gemini 무료 등급: Google 이 입력을 서비스 개선에 쓸 수 있음 → 사용자에게 알림 */
-const PRIVACY_GEMINI = '사진은 분석에만 쓰이고 우리 서버에 저장되지 않아요. 무료 AI(Google Gemini)로 분석해서 Google 이 서비스 개선에 사진 내용을 쓸 수 있어요.';
+const PRIVACY_GEMINI = '사진은 분석에만 쓰이고 우리 서버에 저장되지 않아요. 무료 AI(Google Gemini)로 분석해서 Google 이 서비스 개선에 사진 내용을 쓰고 사람이 검토할 수도 있어요.';
 
 function apiEngine(endpoint: string, auth?: { anonKey: string; token: () => Promise<string | null> }, privacy = PRIVACY_DEFAULT): ScanEngine {
   return {

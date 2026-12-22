@@ -29,7 +29,7 @@ export class AiFailure extends Error {}
 /** Gemini 무료 등급이면 Google 이 입력을 서비스 개선에 쓸 수 있어서 따로 안내 */
 export const aiPrivacy = (engine: string) =>
   engine === 'gemini'
-    ? '기록 요약(이름 빼고)과 고른 사진만 AI 로 보내고 저장하지 않아요. 무료 AI(Google Gemini)라 Google 이 서비스 개선에 쓸 수 있어요.'
+    ? '기록 요약(이름 빼고)과 고른 사진만 AI 로 보내고 저장하지 않아요. 무료 AI(Google Gemini)라 Google 이 서비스 개선에 쓰고 사람이 검토할 수도 있어요.'
     : '기록 요약(이름 빼고)과 고른 사진만 AI 로 보내고 저장하지 않아요.';
 
 export function useAi() {
