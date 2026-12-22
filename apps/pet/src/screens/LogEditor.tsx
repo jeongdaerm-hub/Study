@@ -15,6 +15,7 @@ import { PhotoField } from '../components/PhotoField.tsx';
 import { cleanText, LIMITS, parseNumber, validateAmount, validateNotFuture, validateWalkMin } from '../logic/validate.ts';
 import { dateFromKey } from '../components/OptionalDate.tsx';
 import { toDateKey } from '@daro/app-core';
+import { recentFoods } from '../logic/delight.ts';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -70,6 +71,7 @@ export function LogEditor({
   const toggleSign = (v: MoodSign) => setSigns((cur) => (cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]));
   const setFaceUnit = (u: FaceUnit, v: FaceScore) => setFace((cur) => ({ ...cur, [u]: v }));
   const useFace = kind === 'mood' && species === 'cat' && faceOn;
+  const foods = recentFoods(db.logs, petId);
 
   const save = async () => {
     const amt = amount.trim() ? parseNumber(amount) : null;
@@ -147,6 +149,22 @@ export function LogEditor({
       {kind === 'meal' && (
         <>
           <Field label="사료·간식" value={food} onChangeText={setFood} placeholder="예) 연어 사료" maxLength={LIMITS.short} />
+          {/* 최근에 먹인 사료를 칩으로 (U4: 매번 다시 타이핑하지 않게). 양이 비어 있으면 그때 양도 같이 채움 */}
+          {!initial && foods.length > 0 && (
+            <ChipRow>
+              {foods.map((f) => (
+                <Chip
+                  key={f.food}
+                  label={f.amount ? `${f.food} ${f.amount}g` : f.food}
+                  selected={food.trim() === f.food}
+                  onPress={() => {
+                    setFood(f.food);
+                    if (!amount.trim() && f.amount) setAmount(String(f.amount));
+                  }}
+                />
+              ))}
+            </ChipRow>
+          )}
           <Field label="양 (g, 선택)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="예) 90" maxLength={7} />
         </>
       )}
