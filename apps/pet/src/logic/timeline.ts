@@ -174,7 +174,7 @@ export const dayLabel = (k: string) => {
 export type TimelineFilter = 'key' | LogKind;
 
 /** 칩 순서: 많이 찾는 배변·구토를 앞에 */
-export const FILTER_ORDER: TimelineFilter[] = ['key', 'poop', 'vomit', 'pee', 'walk', 'meal', 'water', 'medicine', 'mood', 'sound', 'note'];
+export const FILTER_ORDER: TimelineFilter[] = ['key', 'poop', 'vomit', 'pee', 'walk', 'meal', 'water', 'medicine', 'mood', 'sound', 'breath', 'note'];
 
 /** 이 아이에게 보여 줄 칩: 산책은 강아지만 (다른 종도 산책 기록이 있으면 보임) */
 export function filterOrderFor(species: Species | undefined, hasWalk = false): TimelineFilter[] {

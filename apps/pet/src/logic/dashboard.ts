@@ -8,6 +8,7 @@ import { findUnusual, usualLine } from './unusual.ts';
 import { moodSignals } from './mood.ts';
 import { soundSignals } from './sound.ts';
 import { walkSignal } from './speciesView.ts';
+import { breathSignal } from './breath.ts';
 
 export interface StatusItem {
   key: string;
@@ -45,6 +46,9 @@ export function statusItems(db: PetDb, petId: string, now = new Date()): StatusI
     // 산책: 강아지이고 산책을 적는 아이만 (참고 줄, 경고 없음)
     const walk = walkSignal(db.logs, pet.id, pet.species, now);
     if (walk) items.push({ key: 'walk', level: walk.level, icon: '🦮', text: walk.message });
+    // 자는 동안 숨: 숨을 세는 아이만 (안 세는 집 화면은 예전 그대로)
+    const breath = breathSignal(db.logs, pet, now);
+    if (breath.used) items.push({ key: 'breath', level: breath.level, icon: '😴', text: breath.message });
   }
 
   const w = weightTrend(db.weights.filter((x) => x.petId === petId));

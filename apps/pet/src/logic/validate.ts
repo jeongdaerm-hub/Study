@@ -18,6 +18,8 @@ import type {
 import { toDateKey } from '@daro/app-core/logic.ts';
 import { CONCERN_SIGNS, isFaceScores, POSITIVE_SIGNS } from './mood.ts';
 import { isSounds } from './sound.ts';
+import { BREATH_PER_MIN_RANGE, BREATH_SECONDS } from './breath.ts';
+import { isPoopScore } from './poopScore.ts';
 
 const MOOD_SIGNS = [...POSITIVE_SIGNS, ...CONCERN_SIGNS];
 
@@ -213,7 +215,15 @@ export const isLog = (x: unknown): x is DailyLog =>
   isDateKey(x.date) &&
   typeof x.time === 'string' &&
   TIME_RE.test(x.time) &&
-  oneOf(x, 'kind', ['meal', 'water', 'poop', 'pee', 'vomit', 'note', 'medicine', 'mood', 'sound', 'walk']) &&
+  oneOf(x, 'kind', ['meal', 'water', 'poop', 'pee', 'vomit', 'note', 'medicine', 'mood', 'sound', 'walk', 'breath']) &&
+  (x.poopScore === undefined || isPoopScore(x.poopScore)) &&
+  (x.poopScoreUnsure === undefined || typeof x.poopScoreUnsure === 'boolean') &&
+  (x.breathPerMin === undefined || (typeof x.breathPerMin === 'number' && Number.isFinite(x.breathPerMin) && x.breathPerMin >= BREATH_PER_MIN_RANGE.min && x.breathPerMin <= BREATH_PER_MIN_RANGE.max)) &&
+  (x.breathSec === undefined || (BREATH_SECONDS as readonly unknown[]).includes(x.breathSec)) &&
+  (x.breathCount === undefined || (typeof x.breathCount === 'number' && Number.isInteger(x.breathCount) && x.breathCount >= 0 && x.breathCount <= 200)) &&
+  (x.breathHard === undefined || typeof x.breathHard === 'boolean') &&
+  // 숨 기록은 숫자나 '숨쉬기 힘들어 보임' 중 하나는 있어야 함
+  (x.kind !== 'breath' || x.breathPerMin !== undefined || x.breathHard === true) &&
   (x.walkMin === undefined || (typeof x.walkMin === 'number' && Number.isFinite(x.walkMin) && x.walkMin > 0 && x.walkMin <= LIMITS.walkMin)) &&
   (x.pee === undefined || oneOf(x, 'pee', ['normal', 'small', 'strain', 'blood', 'outside'])) &&
   (x.sounds === undefined || isSounds(x.sounds)) &&

@@ -15,6 +15,8 @@ import { findUnusual } from './unusual.ts';
 import { recentConcerns } from './mood.ts';
 import { alertSoundCount } from './sound.ts';
 import { moodSignLabel } from '../labels.ts';
+import { breathSummary } from './breath.ts';
+import { poopScoreLabel, poopScoreSummary } from './poopScore.ts';
 
 export interface BriefEvent {
   date: string;
@@ -37,6 +39,10 @@ export interface VetBrief {
   water: { days: number; perDayMl?: number };
   poopCount: number;
   poopIssues: BriefEvent[];
+  /** 대변 점수 (1~7, 2~3 정상). 점수 안 고른 기록은 상태 기본값으로. 배변 기록이 없으면 없음 */
+  poopScore?: { count: number; avg: number; highest: number };
+  /** 자는 동안 숨 (센 기록이 있을 때만) */
+  breath?: ReturnType<typeof breathSummary>;
   /** 소변 본 횟수 (힘주기만 한 기록 제외)와 정상이 아닌 소변 */
   peeCount: number;
   peeIssues: BriefEvent[];
@@ -96,7 +102,7 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
       waterDays.set(l.date, (waterDays.get(l.date) ?? 0) + (l.amount ?? 0));
     } else if (l.kind === 'poop') {
       if (l.poop !== 'none') poopCount++;
-      if (l.poop && l.poop !== 'normal') poopIssues.push({ date: l.date, time: l.time, what: POOP_LABEL[l.poop] ?? '이상', memo });
+      if (l.poop && l.poop !== 'normal') poopIssues.push({ date: l.date, time: l.time, what: [POOP_LABEL[l.poop] ?? '이상', poopScoreLabel(l)].filter(Boolean).join(' '), memo });
     } else if (l.kind === 'pee') {
       if (l.pee !== 'strain') peeCount++;
       if (l.pee && l.pee !== 'normal') peeIssues.push({ date: l.date, time: l.time, what: peeLabel(l.pee, pet.species) ?? '이상', memo });
@@ -150,6 +156,11 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
     water: { days: waterList.length, perDayMl: avg(waterList) },
     poopCount,
     poopIssues: poopIssues.sort(byTime),
+    poopScore: poopScoreSummary(db.logs, pet.id, from, to),
+    breath: (() => {
+      const b = breathSummary(db.logs, pet, from, to, now);
+      return b.count || b.hard.length ? b : undefined;
+    })(),
     peeCount,
     peeIssues: peeIssues.sort(byTime),
     walks: (() => {
@@ -199,6 +210,17 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
 const ev = (e: BriefEvent) => `${e.date.slice(5)} ${e.time} ${e.what}${e.memo ? ` - ${e.memo}` : ''}`;
 
 /** 복사해서 병원·가족에게 보낼 글 */
+/** '대변 점수(1~7, 2~3 정상) 평균 2.6 · 가장 높음 5 (12회)' */
+export function poopScoreLine(p: NonNullable<VetBrief['poopScore']>): string {
+  return `대변 점수(1~7, 2~3 정상) 평균 ${p.avg} · 가장 높음 ${p.highest} (${p.count}회)`;
+}
+
+/** '6번 · 중앙값 분당 22회 · 가장 높음 28회 · 30회 넘음 0번 · 평소 21회' */
+export function breathLine(b: NonNullable<VetBrief['breath']>): string {
+  if (!b.count) return '센 기록 없음';
+  return [`${b.count}번`, `중앙값 분당 ${b.median}회`, `가장 높음 ${b.highest}회`, `${b.max}회 넘음 ${b.over}번`, b.baseline ? `평소 ${b.baseline}회` : ''].filter(Boolean).join(' · ');
+}
+
 /** '기록한 5일 평균 하루 1.8번 32분' */
 export function walkLine(w: VetBrief['walks']): string {
   return `기록한 ${w.days}일 평균 하루 ${w.perDayCount}번${w.perDayMin ? ` ${w.perDayMin}분` : ''}`;
@@ -224,12 +246,17 @@ export function vetBriefText(b: VetBrief): string {
   L.push(b.water.days ? `음수: 기록한 ${b.water.days}일 평균 하루 ${b.water.perDayMl}ml` : '음수: 기록 없음');
   L.push(`배변: ${b.poopCount}회, 이상 ${b.poopIssues.length}회`);
   b.poopIssues.forEach((e) => L.push(`  · ${ev(e)}`));
+  if (b.poopScore) L.push(`  · ${poopScoreLine(b.poopScore)}`);
   // 소변은 적어 둔 기록이 있을 때만 (안 적는 집 요약은 예전 그대로)
   if (b.peeCount || b.peeIssues.length) {
     L.push(`소변: ${b.peeCount}회, 이상 ${b.peeIssues.length}회`);
     b.peeIssues.forEach((e) => L.push(`  · ${ev(e)}`));
   }
   if (b.walks.days) L.push(`산책: ${walkLine(b.walks)}`);
+  if (b.breath) {
+    L.push(`자는 동안 숨: ${breathLine(b.breath)}`);
+    b.breath.hard.forEach((h) => L.push(`  · ${h.date.slice(5)} ${h.time} 숨쉬기 힘들어 보임`));
+  }
   L.push(`구토: ${b.vomits.length}회`);
   b.vomits.forEach((e) => L.push(`  · ${ev(e)}`));
   if (b.unusual.length) {

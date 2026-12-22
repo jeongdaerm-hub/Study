@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { PrimaryButton, SelectChips, useDialog } from '@daro/app-core';
 import type { Pet } from '../types.ts';
 import { useAppData } from '../state/AppData.tsx';
-import { buildVetBrief, vetBriefText, walkLine, type BriefEvent } from '../logic/vetBrief.ts';
+import { breathLine, buildVetBrief, poopScoreLine, vetBriefText, walkLine, type BriefEvent } from '../logic/vetBrief.ts';
 import { Card, ViewModal, s } from '../components/common.tsx';
 import { copyText } from '../components/copyText.ts';
 import { color } from '../theme.ts';
@@ -60,6 +60,7 @@ export function VetBriefScreen({ pet, onClose }: { pet: Pet; onClose: () => void
         </Row>
         <Row label="배변" value={`${b.poopCount}회 · 이상 ${b.poopIssues.length}회`} warn={b.poopIssues.length > 0}>
           <Events list={b.poopIssues} />
+          {b.poopScore && <Text style={s.sub}>{poopScoreLine(b.poopScore)}</Text>}
         </Row>
         {(b.peeCount > 0 || b.peeIssues.length > 0) && (
           <Row label="소변" value={`${b.peeCount}회 · 이상 ${b.peeIssues.length}회`} warn={b.peeIssues.length > 0}>
@@ -69,6 +70,15 @@ export function VetBriefScreen({ pet, onClose }: { pet: Pet; onClose: () => void
         {b.walks.days > 0 && <Row label="산책" value={walkLine(b.walks).replace(/^기록한 \d+일 /, '')}>
           <Text style={s.sub}>기록한 {b.walks.days}일 기준</Text>
         </Row>}
+        {b.breath && (
+          <Row label="자는 동안 숨" value={breathLine(b.breath)} warn={b.breath.over > 0 || b.breath.hard.length > 0}>
+            {b.breath.hard.map((h) => (
+              <Text key={h.date + h.time} style={s.sub}>
+                {h.date.slice(5)} {h.time} 숨쉬기 힘들어 보임
+              </Text>
+            ))}
+          </Row>
+        )}
         <Row label="구토" value={`${b.vomits.length}회`} warn={b.vomits.length > 0}>
           <Events list={b.vomits} />
         </Row>
