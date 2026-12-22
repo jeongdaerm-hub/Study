@@ -1,5 +1,5 @@
 {
- "current": "r26",
+ "current": "r27",
  "releases": [
   {
    "n": 1,
@@ -270,6 +270,16 @@
    "tests": [],
    "at": "2026-12-22T01:34:05Z",
    "archived": true
+  },
+  {
+   "n": 27,
+   "build": "f4a42b8-202612220135",
+   "commit": "f4a42b839196efd5c95d55ceb71d044cf8bd44cc",
+   "tree": "cfbda707a4c6a2ddd3ec1009e12ba69c0e4d4b7c",
+   "notes": "Merge remote-tracking branch 'origin/main' into claude/pet-pee-log",
+   "tests": [],
+   "at": "2026-12-22T03:07:44Z",
+   "archived": true
   }
  ],
  "events": [
@@ -402,6 +412,11 @@
    "type": "release",
    "to": "r26",
    "at": "2026-12-22T01:34:05Z"
+  },
+  {
+   "type": "release",
+   "to": "r27",
+   "at": "2026-12-22T03:07:44Z"
   }
  ]
 }
