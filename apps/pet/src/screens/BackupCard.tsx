@@ -156,7 +156,7 @@ export function BackupCard() {
         accessibilityRole="button"
         accessibilityState={{ busy: running === 'records', disabled: saving }}
       >
-        <Text style={{ color: running === 'records' ? '#fff' : color.primary, fontWeight: '700' }}>
+        <Text style={{ color: running === 'records' ? color.onPrimary : color.primary, fontWeight: '700' }}>
           {running === 'records' ? '기록만 내보내는 중…' : '기록만 내보내기 (사진 빼고, 가벼움)'}
         </Text>
       </Pressable>

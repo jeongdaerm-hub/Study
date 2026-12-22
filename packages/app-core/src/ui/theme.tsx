@@ -5,6 +5,8 @@ export interface Theme {
   primary: string;
   primarySoft: string;
   primaryText: string;
+  /** 주황(primary) 바탕 위 글자색: 밝게는 흰색, 어둡게는 진한 갈색 (대비 4.5:1 이상) */
+  onPrimary: string;
   text: string;
   sub: string;
   line: string;
@@ -30,9 +32,11 @@ export interface Theme {
 }
 
 export const defaultTheme: Theme = {
-  primary: '#FF8A00',
+  // 흰 바탕 주황 글씨·주황 버튼 흰 글씨 모두 대비 4.5:1 이상 (#FF8A00 은 2.4:1 이라 눈이 피로했음)
+  primary: '#B85500',
   primarySoft: '#FFF4E5',
   primaryText: '#7A4100',
+  onPrimary: '#FFFFFF',
   text: '#222222',
   sub: '#666666',
   line: '#E6E6EA',
@@ -56,6 +60,8 @@ export const darkTheme: Theme = {
   primary: '#FF9F2E',
   primarySoft: '#3A2914',
   primaryText: '#FFC680',
+  // 밝은 주황 버튼 위 흰 글씨는 2:1 이라 진한 글씨로 (9:1)
+  onPrimary: '#1B1206',
   text: '#ECECEF',
   sub: '#A6A6AF',
   line: '#38383F',

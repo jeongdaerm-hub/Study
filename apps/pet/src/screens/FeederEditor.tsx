@@ -112,7 +112,7 @@ function SlotCard({
                 accessibilityLabel={`${w}요일`}
                 style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? color.primary : color.soft }}
               >
-                <Text style={{ color: on ? '#fff' : d === 0 ? color.danger : color.sub, fontWeight: '700', fontSize: 13 }}>{w}</Text>
+                <Text style={{ color: on ? color.onPrimary : d === 0 ? color.danger : color.sub, fontWeight: '700', fontSize: 13 }}>{w}</Text>
               </Pressable>
             );
           })}

@@ -116,7 +116,7 @@ export function DialogHost() {
             onPress={() => close(true)}
             accessibilityRole="button"
           >
-            <Text style={{ color: '#fff', fontWeight: '700' }}>{opts.confirmText ?? '확인'}</Text>
+            <Text style={{ color: t.onPrimary, fontWeight: '700' }}>{opts.confirmText ?? '확인'}</Text>
           </Pressable>
         </View>
       </View>
