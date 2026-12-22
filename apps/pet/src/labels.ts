@@ -93,3 +93,10 @@ export const moodSignLabel = (v: MoodSign, species?: MaybeSpecies): string => (s
 export function vomitTypesFor(species: MaybeSpecies, current?: VomitType): VomitType[] {
   return (Object.keys(VOMIT_LABEL) as VomitType[]).filter((v) => v !== 'hairball' || species !== 'dog' || current === 'hairball');
 }
+
+/** 발자국 자리 아이콘: 강아지는 🐶, 고양이·기타는 예전 그대로 🐾 */
+export const pawFor = (species?: MaybeSpecies): string => (species === 'dog' ? '🐶' : '🐾');
+/** 기록 종류 아이콘 (기분·행동만 종에 따라 발자국 자리가 바뀜) */
+export const logEmoji = (k: LogKind, species?: MaybeSpecies): string => (k === 'mood' ? pawFor(species) : LOG_EMOJI[k]);
+/** 탭 화면 제목: '초코의 생활일지' (이름이 없으면 제목만) */
+export const petTitle = (name: string | undefined, title: string): string => (name?.trim() ? `${name.trim()}의 ${title}` : title);

@@ -10,7 +10,7 @@
  */
 import { addDays, toDateKey } from '@daro/app-core/logic.ts';
 import type { DailyLog, LogKind, Pet, PetDb, Species } from '../types.ts';
-import { LOG_EMOJI, LOG_LABEL } from '../labels.ts';
+import { LOG_EMOJI, LOG_LABEL, logEmoji } from '../labels.ts';
 import { isAbnormalLog, logDetail } from './logDetail.ts';
 import { costCategory } from './costBook.ts';
 import { isParasitePrevention } from './health.ts';
@@ -182,10 +182,10 @@ export function filterOrderFor(species: Species | undefined, hasWalk = false): T
 }
 export const DEFAULT_FILTERS: TimelineFilter[] = ['key'];
 
-export function filterLabel(f: TimelineFilter): string {
+export function filterLabel(f: TimelineFilter, species?: Species): string {
   if (f === 'key') return '⭐ 중요한 날';
   if (f === 'medicine') return `${LOG_EMOJI.medicine} 투약·영양제`;
-  return `${LOG_EMOJI[f]} ${LOG_LABEL[f]}`;
+  return `${logEmoji(f, species)} ${LOG_LABEL[f]}`;
 }
 
 /**
@@ -217,7 +217,7 @@ export function logMoments(petId: string, logs: DailyLog[], kinds: LogKind[], to
         key: `log-${l.id}`,
         date: l.date,
         kind: 'log' as const,
-        icon: LOG_EMOJI[l.kind] ?? '📝',
+        icon: (LOG_EMOJI[l.kind] && logEmoji(l.kind, species)) ?? '📝',
         title: `${LOG_LABEL[l.kind] ?? '기록'}${d ? ` · ${d}` : ''}`,
         sub: memo || undefined,
         photos: photos.length ? photos : undefined,

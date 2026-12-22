@@ -163,3 +163,20 @@ test('샘플 데이터: 강아지는 초코(산책 기록 포함), 실제 이름
   assert.ok(s.logs.some((l) => l.petId === dogId && l.kind === 'walk'));
   assert.ok(s.logs.every(isLog));
 });
+
+test('발자국 자리 아이콘·탭 제목: 강아지는 🐶, 고양이는 예전 🐾, 제목은 이름의', async () => {
+  const { pawFor, logEmoji, petTitle, LOG_EMOJI } = await import('../src/labels.ts');
+  assert.equal(pawFor('cat'), '🐾');
+  assert.equal(pawFor('other'), '🐾');
+  assert.equal(pawFor(undefined), '🐾');
+  assert.equal(pawFor('dog'), '🐶');
+  assert.equal(logEmoji('mood', 'dog'), '🐶');
+  assert.equal(logEmoji('mood', 'cat'), LOG_EMOJI.mood);
+  assert.equal(logEmoji('meal', 'dog'), LOG_EMOJI.meal);
+  assert.equal(petTitle('초코', '생활일지'), '초코의 생활일지');
+  assert.equal(petTitle('다로', '건강수첩'), '다로의 건강수첩');
+  assert.equal(petTitle('  ', '체중관리'), '체중관리');
+  const logs = [0, 1].map((n) => log('d', n, 'mood', { signs: ['hiding'] }));
+  assert.equal(moodSignals(logs, 'd', NOW, 'dog')[0].icon, '🐶');
+  assert.equal(moodSignals(logs, 'd', NOW, 'cat')[0].icon, '🐾');
+});

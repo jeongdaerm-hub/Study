@@ -1,6 +1,6 @@
 import { formatBefore, scheduleReminder } from '@daro/app-core';
 import type { Pet, Schedule } from './types.ts';
-import { SCHEDULE_LABEL } from './labels.ts';
+import { SCHEDULE_LABEL, pawFor } from './labels.ts';
 
 export const PET_CHANNEL = 'schedule';
 
@@ -10,7 +10,7 @@ export function schedulePetReminder(s: Schedule, pets: Pet[]): Promise<string | 
   return scheduleReminder({
     ...s,
     channelId: PET_CHANNEL,
-    title: `🐾 ${pet?.name ?? ''} ${SCHEDULE_LABEL[s.type]}`,
+    title: `${pawFor(pet?.species)} ${pet?.name ?? ''} ${SCHEDULE_LABEL[s.type]}`,
     body: s.remindBefore > 0 ? `${s.title} — ${formatBefore(s.remindBefore)} 전이에요` : `${s.title} 시간이에요`,
     // 알림에는 식별자만 포함 (잠금화면 노출 최소화)
     data: { scheduleId: s.id },

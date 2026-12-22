@@ -20,6 +20,7 @@ import { parseNumber } from '../logic/validate.ts';
 import { Card, Field, ViewModal, s } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { color } from '../theme.ts';
+import { pawFor } from '../labels.ts';
 
 const SCORES: BcsScore[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const photoBtn = { borderWidth: 1, borderColor: color.primary, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 };
@@ -99,7 +100,7 @@ export function BodyCalorieScreen({ pet, onClose }: { pet: Pet; onClose: () => v
       onClose();
     }} footer={<PrimaryButton label={saving ? '저장 중…' : '저장'} onPress={guard(save)} disabled={saving || !dirty} />}>
       <Card>
-        <Text style={s.title}>🐾 {pet.name} 체형 점수 (1~9)</Text>
+        <Text style={s.title}>{pawFor(pet.species)} {pet.name} 체형 점수 (1~9)</Text>
         <Text style={[s.sub, { marginTop: 4, lineHeight: 19 }]}>옆구리를 손바닥으로 쓸어 보고, 위와 옆에서 보며 가장 가까운 걸 골라 주세요. 5가 이상적이에요.</Text>
         <View style={{ marginTop: 8 }}>
           <SelectChips

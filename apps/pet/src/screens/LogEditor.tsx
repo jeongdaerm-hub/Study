@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Chip, ChipRow, Label, newId, SelectChips, useDialog, DateTimeField } from '@daro/app-core';
 import type { DailyLog, DoseStatus, FaceScore, FaceScores, FaceUnit, LogKind, MoodSign, PeeStatus, PoopStatus, VomitType } from '../types.ts';
-import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, moodSignLabel, PEE_LABEL, peeLabel, POOP_LABEL, VOMIT_LABEL, vomitTypesFor } from '../labels.ts';
+import { DOSE_LABEL, logEmoji, LOG_LABEL, moodSignLabel, PEE_LABEL, peeLabel, POOP_LABEL, VOMIT_LABEL, vomitTypesFor } from '../labels.ts';
 import { logKindsFor } from '../logic/speciesView.ts';
 import { isMaleDog } from '../logic/pee.ts';
 import { completeFace, FACE_GUIDE, FACE_HINT, FACE_LABEL, FACE_SCORE_LABEL, FACE_UNITS, isFaceScores, MOOD_DISCLAIMER, POSITIVE_SIGNS, signsFor } from '../logic/mood.ts';
@@ -139,7 +139,7 @@ export function LogEditor({
         onChange={setKind}
         // 소리 기록은 '소리 듣기'로만 생김 (직접 입력 없음, 고칠 때는 메모·사진만). 산책은 강아지만
         options={logKindsFor(species, initial?.kind)
-          .map((k) => ({ value: k, label: `${LOG_EMOJI[k]} ${LOG_LABEL[k]}` }))}
+          .map((k) => ({ value: k, label: `${logEmoji(k, species)} ${LOG_LABEL[k]}` }))}
       />
       <Label>날짜·시간</Label>
       <DateTimeField value={when} onChange={setWhen} maximumDate={new Date()} />

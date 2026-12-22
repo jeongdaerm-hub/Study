@@ -75,7 +75,7 @@ export function TimelineScreen({ pet, onClose, initialFilters }: { pet: Pet; onC
         <Text style={[s.title, { marginBottom: 8 }]}>골라 보기</Text>
         <ChipRow>
           {chips.map((f) => (
-            <Chip key={f} label={filterLabel(f)} selected={filters.includes(f)} onPress={() => pick(f)} />
+            <Chip key={f} label={filterLabel(f, pet.species)} selected={filters.includes(f)} onPress={() => pick(f)} />
           ))}
         </ChipRow>
         <Text style={[s.hint, { marginTop: 8 }]}>

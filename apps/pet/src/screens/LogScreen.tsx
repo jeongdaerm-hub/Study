@@ -5,7 +5,7 @@ import { useAppData, useCurrentPet } from '../state/AppData.tsx';
 import { daySummary, poopSignal, vomitSignal } from '../logic/logs.ts';
 import { logDetail, isAbnormalLog } from '../logic/logDetail.ts';
 import { walkDay } from '../logic/speciesView.ts';
-import { LOG_EMOJI, LOG_LABEL } from '../labels.ts';
+import { LOG_LABEL, logEmoji, petTitle } from '../labels.ts';
 import { peeCount, peeSignal } from '../logic/pee.ts';
 import type { DailyLog } from '../types.ts';
 import { Card, EmptyState, LevelBadge, Screen, s } from '../components/common.tsx';
@@ -61,7 +61,7 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
   return (
     <Screen footer={<Fab label="기록하기" onPress={() => setEditing('new')} />}>
       <PetSwitcher onAdd={onAddPet} />
-      <Text style={[s.title, { fontSize: 22, marginBottom: 8 }]}>생활일지</Text>
+      <Text style={[s.title, { fontSize: 22, marginBottom: 8 }]}>{petTitle(pet.name, '생활일지')}</Text>
 
       <FeederSummary plans={plans} onEdit={setFeeder} onAdd={() => setFeeder('new')} />
 
@@ -136,7 +136,7 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
               accessibilityLabel={`${l.time} ${LOG_LABEL[l.kind]} 수정`}
             >
               <Text style={{ width: 44, color: color.sub }}>{l.time}</Text>
-              <Text style={{ fontSize: 20 }}>{LOG_EMOJI[l.kind]}</Text>
+              <Text style={{ fontSize: 20 }}>{logEmoji(l.kind, pet.species)}</Text>
               <View style={{ flex: 1 }}>
                 <Text style={[s.title, { fontSize: 15 }, isAbnormal(l) && { color: color.danger }]}>
                   {LOG_LABEL[l.kind]}

@@ -6,7 +6,7 @@ import { overallLevel, statusItems, statusTarget, todayTasks } from '../logic/da
 import { daySummary, recommendedWaterMl } from '../logic/logs.ts';
 import { weightTrend } from '../logic/weight.ts';
 import { ageText } from '../logic/age.ts';
-import { LOG_EMOJI, LOG_LABEL, SCHEDULE_EMOJI, SEX_LABEL, SPECIES_LABEL } from '../labels.ts';
+import { LOG_EMOJI, LOG_LABEL, logEmoji, SCHEDULE_EMOJI, SEX_LABEL, SPECIES_LABEL } from '../labels.ts';
 import type { LogKind } from '../types.ts';
 import { Card, EmptyState, LevelBadge, levelColor, Screen, SectionTitle, s } from '../components/common.tsx';
 import { PetAvatar, PetSwitcher } from '../components/PetSwitcher.tsx';
@@ -177,7 +177,7 @@ export function HomeScreen({
               accessibilityLabel={oneTapKind ? `${LOG_LABEL[k]} 바로 기록` : `${LOG_LABEL[k]} 기록`}
               accessibilityHint={oneTapKind ? '누르면 지금 시각으로 바로 저장, 길게 누르면 자세히 적기' : '기록 창을 열어요'}
             >
-              <Text style={{ fontSize: 24 }}>{LOG_EMOJI[k]}</Text>
+              <Text style={{ fontSize: 24 }}>{logEmoji(k, pet.species)}</Text>
               <Text style={{ color: color.text, fontWeight: '600', marginTop: 4 }}>{LOG_LABEL[k]}</Text>
             </Pressable>
           );
@@ -199,7 +199,7 @@ export function HomeScreen({
       {/* 마음 신호: 기분·행동·표정 체크 + 소리 듣기 (폰 안에서만 계산, 참고 정보) */}
       <View style={[s.row, { gap: 8, marginTop: 8 }]}>
         <Pressable onPress={() => setQuick('mood')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="오늘 기분과 행동 체크하기">
-          <Text style={{ fontSize: 18 }}>{LOG_EMOJI.mood}</Text>
+          <Text style={{ fontSize: 18 }}>{logEmoji('mood', pet.species)}</Text>
           <Text style={{ color: color.text, fontWeight: '600' }}>기분·행동 체크</Text>
         </Pressable>
         <Pressable onPress={() => setSheet('sound')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="소리 듣기">

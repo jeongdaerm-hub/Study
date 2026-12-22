@@ -10,7 +10,7 @@
 import { addDays, toDateKey } from '@daro/app-core/logic.ts';
 import type { DailyLog, FaceScores, FaceUnit, MoodSign, Species } from '../types.ts';
 import type { Level } from './logs.ts';
-import { moodSignLabel } from '../labels.ts';
+import { moodSignLabel, pawFor } from '../labels.ts';
 
 export const MOOD_RECENT_DAYS = 3;
 export const MOOD_BASE_DAYS = 14;
@@ -127,7 +127,7 @@ export function moodSignals(logs: DailyLog[], petId: string, now = new Date(), s
     const text = usual
       ? `${quote(s)} 체크가 2주 넘게 이어지고 있어요 (최근 3일 중 ${hit}일)`
       : `최근 3일 중 ${hit}일 ${quote(s)}${hasBase ? `, 평소(2주)엔 체크한 ${base.length}일 중 ${baseHit}일` : ''}`;
-    out.push({ key: `mood-${s}`, level: 'watch', icon: '🐾', text, concern: true });
+    out.push({ key: `mood-${s}`, level: 'watch', icon: pawFor(species), text, concern: true });
   }
 
   // 오늘 하루에 살펴볼 행동이 여러 개 (위에서 이미 알린 것 말고도)
@@ -137,7 +137,7 @@ export function moodSignals(logs: DailyLog[], petId: string, now = new Date(), s
     out.push({
       key: 'mood-today',
       level: 'watch',
-      icon: '🐾',
+      icon: pawFor(species),
       text: `오늘 살펴볼 행동 ${todayConcern.length}개: ${todayConcern.map((s) => moodSignLabel(s, species)).join(', ')}`,
       concern: true,
     });
@@ -152,7 +152,7 @@ export function moodSignals(logs: DailyLog[], petId: string, now = new Date(), s
       out.push({
         key: `mood-less-${s}`,
         level: 'watch',
-        icon: '🐾',
+        icon: pawFor(species),
         text: `최근 3일 ${quote(s)} 체크가 없어요 (평소엔 체크한 ${base.length}일 중 ${baseHit}일)`,
         concern: true,
       });

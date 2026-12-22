@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Fab, formatDateTime, REPEAT_LABEL, sortByUpcoming, toDateKey } from '@daro/app-core';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
-import { SCHEDULE_EMOJI, SCHEDULE_LABEL } from '../labels.ts';
+import { SCHEDULE_EMOJI, SCHEDULE_LABEL, petTitle } from '../labels.ts';
 import type { Schedule } from '../types.ts';
 import { Card, EmptyState, Screen, Segmented, s } from '../components/common.tsx';
 import { PetSwitcher } from '../components/PetSwitcher.tsx';
@@ -39,7 +39,7 @@ export function ScheduleScreen({ onAddPet }: { onAddPet: () => void }) {
   return (
     <Screen footer={<Fab label="일정 추가" onPress={() => setEditing('new')} />}>
       <PetSwitcher onAdd={onAddPet} />
-      <Text style={[s.title, { fontSize: 22, marginBottom: 8 }]}>일정·알림</Text>
+      <Text style={[s.title, { fontSize: 22, marginBottom: 8 }]}>{petTitle(pet.name, '일정·알림')}</Text>
       <Segmented
         value={filter}
         onChange={setFilter}
