@@ -6,6 +6,7 @@ import { color } from '../theme.ts';
 import type { Pet } from '../types.ts';
 import { petDisplayName } from '../logic/validate.ts';
 import { PhotoImage } from './PhotoImage.tsx';
+import { sortPets } from '../logic/petOrder.ts';
 
 export function PetAvatar({ pet, size = 44 }: { pet: Pet; size?: number }) {
   if (pet.photo) return <PhotoImage uri={pet.photo} style={{ width: size, height: size, borderRadius: size / 2 }} />;
@@ -21,7 +22,7 @@ export function PetSwitcher({ onAdd }: { onAdd: () => void }) {
   const { db, currentPetId, setCurrentPetId } = useAppData();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.row}>
-      {db.pets.map((p) => {
+      {sortPets(db.pets).map((p) => {
         const on = p.id === currentPetId;
         // 이름이 같은 아이가 둘 이상이면 '다로 1', '다로 2'로 구분
         const label = petDisplayName(db.pets, p);

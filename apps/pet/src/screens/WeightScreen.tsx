@@ -1,3 +1,4 @@
+import { pawFor, petTitle } from '../labels.ts';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { DateTimeField, Fab, newId, toDateKey, useDialog, Label } from '@daro/app-core';
@@ -29,7 +30,7 @@ export function WeightScreen({ onAddPet }: { onAddPet: () => void }) {
   return (
     <Screen footer={<Fab label="체중 기록" onPress={() => setEditing('new')} />}>
       <PetSwitcher onAdd={onAddPet} />
-      <Text style={[s.title, { fontSize: 22, marginBottom: 8 }]}>체중관리</Text>
+      <Text style={[s.title, { fontSize: 22, marginBottom: 8 }]}>{petTitle(pet.name, '체중관리')}</Text>
 
       <Card>
         <View style={[s.row, { justifyContent: 'space-between' }]}>
@@ -60,7 +61,7 @@ export function WeightScreen({ onAddPet }: { onAddPet: () => void }) {
             <Card>
               <View style={[s.row, { justifyContent: 'space-between' }]}>
                 <View style={{ flex: 1 }}>
-                  <Text style={s.title}>🐾 체형·하루 칼로리</Text>
+                  <Text style={s.title}>{pawFor(pet.species)} 체형·하루 칼로리</Text>
                   <Text style={[s.sub, { marginTop: 2 }]}>{line}</Text>
                 </View>
                 <Text style={{ color: color.primary, fontWeight: '700' }}>열기 ›</Text>

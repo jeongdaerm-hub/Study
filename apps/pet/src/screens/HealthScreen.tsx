@@ -1,3 +1,4 @@
+import { petTitle } from '../labels.ts';
 import React, { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { Fab } from '@daro/app-core';
@@ -45,7 +46,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
   return (
     <Screen footer={<Fab label={addLabel} onPress={() => setEditing({ tab } as Editing)} />}>
       <PetSwitcher onAdd={onAddPet} />
-      <Text style={[s.title, { fontSize: 22, marginBottom: 8 }]}>건강수첩</Text>
+      <Text style={[s.title, { fontSize: 22, marginBottom: 8 }]}>{petTitle(pet.name, '건강수첩')}</Text>
       <Pressable
         onPress={() => setScan(true)}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: color.primarySoft, borderRadius: 14, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: color.primary }}

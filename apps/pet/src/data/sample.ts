@@ -1,7 +1,7 @@
 import { addDays, newId, toDateKey } from '@daro/app-core/logic.ts';
 import type { DailyLog, PetDb, Schedule } from '../types.ts';
 
-/** 둘러보기용 샘플 데이터 (다로 + 나비) */
+/** 둘러보기용 샘플 데이터 (강아지 초코 + 고양이 나비). 실제 반려동물 이름과 헷갈리지 않게 '다로'는 안 씀 */
 export function buildSample(now: Date): PetDb {
   const d = (n: number) => toDateKey(addDays(now, -n));
   const at = (daysFromNow: number, h: number, m = 0) => {
@@ -20,6 +20,9 @@ export function buildSample(now: Date): PetDb {
     L(daro, n, '18:30', 'meal', { amount: 90, food: '연어 사료' });
     L(daro, n, '09:00', 'water', { amount: n === 0 ? 150 : 280 });
     L(daro, n, '10:00', 'poop', { poop: n === 1 ? 'soft' : 'normal' });
+    // 강아지 샘플: 아침·저녁 산책 (오늘은 아침만)
+    L(daro, n, '07:30', 'walk', { walkMin: 30 });
+    if (n > 0) L(daro, n, '19:30', 'walk', { walkMin: 40 });
     L(nabi, n, '07:30', 'meal', { amount: 35, food: '습식 캔' });
     L(nabi, n, '12:00', 'water', { amount: 120 });
     L(nabi, n, '09:30', 'pee', { pee: 'normal' });
@@ -34,12 +37,12 @@ export function buildSample(now: Date): PetDb {
 
   return {
     pets: [
-      { id: daro, name: '다로', species: 'dog', breed: '푸들', sex: 'M', neutered: true, birthDate: toDateKey(addDays(now, -365 * 3 - 70)), createdAt: Date.now() },
+      { id: daro, name: '초코', species: 'dog', breed: '푸들', sex: 'M', neutered: true, birthDate: toDateKey(addDays(now, -365 * 3 - 70)), createdAt: Date.now() },
       { id: nabi, name: '나비', species: 'cat', breed: '코리안 숏헤어', sex: 'F', neutered: true, birthDate: toDateKey(addDays(now, -365 - 40)), createdAt: Date.now() + 1 },
     ],
     visits: [
-      { id: newId(), petId: daro, date: d(20), hospital: '다로동물병원', reason: '정기 건강검진', diagnosis: '경미한 신장 수치 상승', treatment: '수액, 처방식 권장', cost: 180000, photos: [] },
-      { id: newId(), petId: daro, date: d(95), hospital: '다로동물병원', reason: '귀 가려움', diagnosis: '외이염', treatment: '귀 세정제, 연고 7일', cost: 45000, photos: [] },
+      { id: newId(), petId: daro, date: d(20), hospital: '행복동물병원', reason: '정기 건강검진', diagnosis: '경미한 신장 수치 상승', treatment: '수액, 처방식 권장', cost: 180000, photos: [] },
+      { id: newId(), petId: daro, date: d(95), hospital: '행복동물병원', reason: '귀 가려움', diagnosis: '외이염', treatment: '귀 세정제, 연고 7일', cost: 45000, photos: [] },
     ],
     labs: [
       {
@@ -53,8 +56,8 @@ export function buildSample(now: Date): PetDb {
       },
     ],
     vaccines: [
-      { id: newId(), petId: daro, name: '종합백신(DHPPL)', date: d(355), nextDate: toDateKey(addDays(now, 10)), hospital: '다로동물병원' },
-      { id: newId(), petId: daro, name: '광견병', date: d(200), nextDate: toDateKey(addDays(now, 165)), hospital: '다로동물병원' },
+      { id: newId(), petId: daro, name: '종합백신(DHPPL)', date: d(355), nextDate: toDateKey(addDays(now, 10)), hospital: '행복동물병원' },
+      { id: newId(), petId: daro, name: '광견병', date: d(200), nextDate: toDateKey(addDays(now, 165)), hospital: '행복동물병원' },
       { id: newId(), petId: nabi, name: '종합백신(FVRCP)', date: d(60), nextDate: toDateKey(addDays(now, 305)), hospital: '나비고양이병원' },
     ],
     weights: [

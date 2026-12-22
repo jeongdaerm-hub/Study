@@ -1,11 +1,14 @@
 import type { DoseStatus, FaceUnit, LogKind, MoodSign, SoundType, PeeStatus, PoopStatus, ScheduleType, Sex, Species, VomitType } from './types.ts';
 
+/** 종을 모를 때(예전 기록 등)는 지금까지 쓰던 말 그대로 */
+type MaybeSpecies = Species | undefined;
+
 export const SPECIES_LABEL: Record<Species, string> = { dog: '강아지', cat: '고양이', other: '기타' };
 export const SPECIES_EMOJI: Record<Species, string> = { dog: '🐶', cat: '🐱', other: '🐾' };
 export const SEX_LABEL: Record<Sex, string> = { M: '남아', F: '여아', U: '모름' };
 
-export const LOG_LABEL: Record<LogKind, string> = { meal: '식사', water: '음수', poop: '배변', pee: '소변', vomit: '구토', note: '메모', medicine: '투약', mood: '기분·행동', sound: '소리' };
-export const LOG_EMOJI: Record<LogKind, string> = { meal: '🍚', water: '💧', poop: '💩', pee: '🚽', vomit: '🤮', note: '📝', medicine: '💊', mood: '🐾', sound: '🎙️' };
+export const LOG_LABEL: Record<LogKind, string> = { meal: '식사', water: '음수', poop: '배변', pee: '소변', vomit: '구토', note: '메모', medicine: '투약', mood: '기분·행동', sound: '소리', walk: '산책' };
+export const LOG_EMOJI: Record<LogKind, string> = { meal: '🍚', water: '💧', poop: '💩', pee: '🚽', vomit: '🤮', note: '📝', medicine: '💊', mood: '🐾', sound: '🎙️', walk: '🦮' };
 
 export const POOP_LABEL: Record<PoopStatus, string> = {
   normal: '정상',
@@ -78,3 +81,22 @@ export const SOUND_LABEL: Record<SoundType, string> = {
   whimper: '낑낑',
   howl: '하울링',
 };
+
+/* ───────── 종에 따라 바뀌는 말 (강아지는 산책·실내 배변·짖음 기준, 고양이·기타는 지금까지 그대로) ───────── */
+const PEE_LABEL_DOG: Partial<Record<PeeStatus, string>> = { outside: '정해진 곳 밖 (실수)' };
+const MOOD_SIGN_LABEL_DOG: Partial<Record<MoodSign, string>> = { litter: '배변 실수', vocal: '평소보다 많이 짖거나 낑낑' };
+
+export const peeLabel = (v: PeeStatus, species?: MaybeSpecies): string => (species === 'dog' && PEE_LABEL_DOG[v]) || PEE_LABEL[v];
+export const moodSignLabel = (v: MoodSign, species?: MaybeSpecies): string => (species === 'dog' && MOOD_SIGN_LABEL_DOG[v]) || MOOD_SIGN_LABEL[v];
+
+/** 고를 수 있는 구토 종류: 헤어볼은 고양이·기타만 (강아지 예전 기록에 헤어볼이 있으면 고칠 때는 그대로 보임) */
+export function vomitTypesFor(species: MaybeSpecies, current?: VomitType): VomitType[] {
+  return (Object.keys(VOMIT_LABEL) as VomitType[]).filter((v) => v !== 'hairball' || species !== 'dog' || current === 'hairball');
+}
+
+/** 발자국 자리 아이콘: 강아지는 🐶, 고양이·기타는 예전 그대로 🐾 */
+export const pawFor = (species?: MaybeSpecies): string => (species === 'dog' ? '🐶' : '🐾');
+/** 기록 종류 아이콘 (기분·행동만 종에 따라 발자국 자리가 바뀜) */
+export const logEmoji = (k: LogKind, species?: MaybeSpecies): string => (k === 'mood' ? pawFor(species) : LOG_EMOJI[k]);
+/** 탭 화면 제목: '초코의 생활일지' (이름이 없으면 제목만) */
+export const petTitle = (name: string | undefined, title: string): string => (name?.trim() ? `${name.trim()}의 ${title}` : title);

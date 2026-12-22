@@ -10,7 +10,7 @@
 import { addDays, toDateKey } from '@daro/app-core/logic.ts';
 import type { DailyLog, FaceScores, FaceUnit, MoodSign, Species } from '../types.ts';
 import type { Level } from './logs.ts';
-import { MOOD_SIGN_LABEL } from '../labels.ts';
+import { moodSignLabel, pawFor } from '../labels.ts';
 
 export const MOOD_RECENT_DAYS = 3;
 export const MOOD_BASE_DAYS = 14;
@@ -94,7 +94,7 @@ export interface MoodSignal {
   concern: boolean;
 }
 
-const quote = (s: MoodSign) => `'${MOOD_SIGN_LABEL[s]}'`;
+const quoteFor = (species?: Species) => (s: MoodSign) => `'${moodSignLabel(s, species)}'`;
 
 /** 날짜별로 체크한 행동 모음 (기분·행동 기록만) */
 function daySigns(logs: DailyLog[], petId: string): Map<string, Set<MoodSign>> {
@@ -108,7 +108,9 @@ function daySigns(logs: DailyLog[], petId: string): Map<string, Set<MoodSign>> {
   return m;
 }
 
-export function moodSignals(logs: DailyLog[], petId: string, now = new Date()): MoodSignal[] {
+/** species: 강아지면 '배변 실수'·'많이 짖거나 낑낑' 같은 강아지 말로 (없으면 예전 말 그대로) */
+export function moodSignals(logs: DailyLog[], petId: string, now = new Date(), species?: Species): MoodSignal[] {
+  const quote = quoteFor(species);
   const days = daySigns(logs, petId);
   const recentKeys = Array.from({ length: MOOD_RECENT_DAYS }, (_, i) => toDateKey(addDays(now, -i)));
   const baseKeys = Array.from({ length: MOOD_BASE_DAYS }, (_, i) => toDateKey(addDays(now, -(MOOD_RECENT_DAYS + i))));
@@ -125,7 +127,7 @@ export function moodSignals(logs: DailyLog[], petId: string, now = new Date()): 
     const text = usual
       ? `${quote(s)} 체크가 2주 넘게 이어지고 있어요 (최근 3일 중 ${hit}일)`
       : `최근 3일 중 ${hit}일 ${quote(s)}${hasBase ? `, 평소(2주)엔 체크한 ${base.length}일 중 ${baseHit}일` : ''}`;
-    out.push({ key: `mood-${s}`, level: 'watch', icon: '🐾', text, concern: true });
+    out.push({ key: `mood-${s}`, level: 'watch', icon: pawFor(species), text, concern: true });
   }
 
   // 오늘 하루에 살펴볼 행동이 여러 개 (위에서 이미 알린 것 말고도)
@@ -135,8 +137,8 @@ export function moodSignals(logs: DailyLog[], petId: string, now = new Date()): 
     out.push({
       key: 'mood-today',
       level: 'watch',
-      icon: '🐾',
-      text: `오늘 살펴볼 행동 ${todayConcern.length}개: ${todayConcern.map((s) => MOOD_SIGN_LABEL[s]).join(', ')}`,
+      icon: pawFor(species),
+      text: `오늘 살펴볼 행동 ${todayConcern.length}개: ${todayConcern.map((s) => moodSignLabel(s, species)).join(', ')}`,
       concern: true,
     });
   }
@@ -150,7 +152,7 @@ export function moodSignals(logs: DailyLog[], petId: string, now = new Date()): 
       out.push({
         key: `mood-less-${s}`,
         level: 'watch',
-        icon: '🐾',
+        icon: pawFor(species),
         text: `최근 3일 ${quote(s)} 체크가 없어요 (평소엔 체크한 ${base.length}일 중 ${baseHit}일)`,
         concern: true,
       });
@@ -177,8 +179,8 @@ export function moodSignals(logs: DailyLog[], petId: string, now = new Date()): 
 }
 
 /** 생활일지 한 줄 요약 */
-export function moodDetail(l: DailyLog): string {
-  const parts = (l.signs ?? []).map((s) => MOOD_SIGN_LABEL[s]);
+export function moodDetail(l: DailyLog, species?: Species): string {
+  const parts = (l.signs ?? []).map((s) => moodSignLabel(s, species));
   if (l.face && isFaceScores(l.face)) {
     const { count } = faceTotal(l.face);
     parts.push(count ? `표정 체크 ${count}곳 신호` : '표정 체크 편안');

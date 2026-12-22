@@ -6,7 +6,7 @@
  */
 import { addDays, toDateKey } from '@daro/app-core/logic.ts';
 import type { PetDb, Pet } from '../types.ts';
-import { PEE_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import { peeLabel, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
 import { abnormalItems, labFlag } from './health.ts';
 import { sortByDate, weightTrend } from './weight.ts';
 import { petLine, scheduledMedicines, text } from './emergency.ts';
@@ -14,7 +14,7 @@ import { doseSummary, recentlyGiven } from './doses.ts';
 import { findUnusual } from './unusual.ts';
 import { recentConcerns } from './mood.ts';
 import { alertSoundCount } from './sound.ts';
-import { MOOD_SIGN_LABEL } from '../labels.ts';
+import { moodSignLabel } from '../labels.ts';
 
 export interface BriefEvent {
   date: string;
@@ -40,6 +40,8 @@ export interface VetBrief {
   /** 소변 본 횟수 (힘주기만 한 기록 제외)와 정상이 아닌 소변 */
   peeCount: number;
   peeIssues: BriefEvent[];
+  /** 산책 (강아지): 기록한 날 수 · 하루 평균 횟수 · 하루 평균 분 (분을 적은 날만) */
+  walks: { days: number; perDayCount?: number; perDayMin?: number };
   vomits: BriefEvent[];
   notes: BriefEvent[];
   allergies: string;
@@ -74,6 +76,7 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
   const vomits: BriefEvent[] = [];
   const peeIssues: BriefEvent[] = [];
   let peeCount = 0;
+  const walkDays = new Map<string, { n: number; min: number }>();
   const notes: BriefEvent[] = [];
   let poopCount = 0;
   for (const l of logs) {
@@ -94,7 +97,12 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
       if (l.poop && l.poop !== 'normal') poopIssues.push({ date: l.date, time: l.time, what: POOP_LABEL[l.poop] ?? '이상', memo });
     } else if (l.kind === 'pee') {
       if (l.pee !== 'strain') peeCount++;
-      if (l.pee && l.pee !== 'normal') peeIssues.push({ date: l.date, time: l.time, what: PEE_LABEL[l.pee] ?? '이상', memo });
+      if (l.pee && l.pee !== 'normal') peeIssues.push({ date: l.date, time: l.time, what: peeLabel(l.pee, pet.species) ?? '이상', memo });
+    } else if (l.kind === 'walk') {
+      const d = walkDays.get(l.date) ?? { n: 0, min: 0 };
+      d.n += 1;
+      d.min += l.walkMin ?? 0;
+      walkDays.set(l.date, d);
     } else if (l.kind === 'vomit') {
       vomits.push({ date: l.date, time: l.time, what: l.vomit ? VOMIT_LABEL[l.vomit] ?? '구토' : '구토', memo });
     } else if ((l.kind === 'note' || l.kind === 'mood') && memo) {
@@ -142,6 +150,15 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
     poopIssues: poopIssues.sort(byTime),
     peeCount,
     peeIssues: peeIssues.sort(byTime),
+    walks: (() => {
+      const list = [...walkDays.values()];
+      const minDays = list.filter((d) => d.min > 0);
+      return {
+        days: list.length,
+        perDayCount: list.length ? Math.round((list.reduce((a, d) => a + d.n, 0) / list.length) * 10) / 10 : undefined,
+        perDayMin: avg(minDays.map((d) => d.min)),
+      };
+    })(),
     vomits: vomits.sort(byTime),
     notes: notes.sort(byTime).slice(0, 10),
     allergies: text(pet.allergies),
@@ -149,7 +166,7 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
     medicines: uniq([text(pet.medicines), ...scheduledMedicines(db, pet.id, now), ...recentlyGiven(db.logs, pet.id, now, days)]),
     unusual: findUnusual(db.logs, db.weights, pet.id, now).items.map((u) => u.text),
     behaviors: [
-      ...recentConcerns(db.logs, pet.id, now, days).map((c) => `${MOOD_SIGN_LABEL[c.sign]} ${c.days}일`),
+      ...recentConcerns(db.logs, pet.id, now, days).map((c) => `${moodSignLabel(c.sign, pet.species)} ${c.days}일`),
       ...(() => {
         const n = alertSoundCount(db.logs, pet.id, from, to);
         return n ? [`소리 듣기에서 하악·으르렁 ${n}번`] : [];
@@ -177,6 +194,11 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
 const ev = (e: BriefEvent) => `${e.date.slice(5)} ${e.time} ${e.what}${e.memo ? ` - ${e.memo}` : ''}`;
 
 /** 복사해서 병원·가족에게 보낼 글 */
+/** '기록한 5일 평균 하루 1.8번 32분' */
+export function walkLine(w: VetBrief['walks']): string {
+  return `기록한 ${w.days}일 평균 하루 ${w.perDayCount}번${w.perDayMin ? ` ${w.perDayMin}분` : ''}`;
+}
+
 export function vetBriefText(b: VetBrief): string {
   const L: string[] = [`🏥 ${b.name} 진료용 요약 (${b.from} ~ ${b.to}, ${b.days}일)`, b.line, ''];
   const w = b.weight;
@@ -202,6 +224,7 @@ export function vetBriefText(b: VetBrief): string {
     L.push(`소변: ${b.peeCount}회, 이상 ${b.peeIssues.length}회`);
     b.peeIssues.forEach((e) => L.push(`  · ${ev(e)}`));
   }
+  if (b.walks.days) L.push(`산책: ${walkLine(b.walks)}`);
   L.push(`구토: ${b.vomits.length}회`);
   b.vomits.forEach((e) => L.push(`  · ${ev(e)}`));
   if (b.unusual.length) {

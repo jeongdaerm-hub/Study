@@ -31,6 +31,8 @@ export const LIMITS = {
   cost: 100_000_000,
   labItems: 40,
   labValue: 1_000_000,
+  /** 산책 한 번 (분) */
+  walkMin: 600,
 } as const;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -56,6 +58,13 @@ export const round = (n: number, digits = 2) => Math.round(n * 10 ** digits) / 1
 export function validateWeight(kg: number | null): string | null {
   if (kg === null) return '체중을 숫자로 입력해 주세요.';
   if (kg <= 0 || kg > LIMITS.weightKg) return `체중은 0 ~ ${LIMITS.weightKg}kg 사이로 입력해 주세요.`;
+  return null;
+}
+
+/** 산책 시간 (분, 선택): 비우면 null */
+export function validateWalkMin(n: number | null): string | null {
+  if (n === null) return null;
+  if (n <= 0 || n > LIMITS.walkMin) return `산책 시간은 1 ~ ${LIMITS.walkMin}분 사이로 입력해 주세요.`;
   return null;
 }
 
@@ -178,7 +187,8 @@ export const isPet = (x: unknown): x is Pet =>
   oneOf(x, 'sex', ['M', 'F', 'U']) &&
   typeof x.neutered === 'boolean' &&
   str(x, 'birthDate') &&
-  num(x, 'createdAt');
+  num(x, 'createdAt') &&
+  (x.order === undefined || (num(x, 'order') && (x.order as number) >= 0 && (x.order as number) <= 1000));
 
 export const isVisit = (x: unknown): x is VisitRecord =>
   isObj(x) && base(x) && isDateKey(x.date) && str(x, 'hospital') && str(x, 'reason') && strArr(x, 'photos');
@@ -203,7 +213,8 @@ export const isLog = (x: unknown): x is DailyLog =>
   isDateKey(x.date) &&
   typeof x.time === 'string' &&
   TIME_RE.test(x.time) &&
-  oneOf(x, 'kind', ['meal', 'water', 'poop', 'pee', 'vomit', 'note', 'medicine', 'mood', 'sound']) &&
+  oneOf(x, 'kind', ['meal', 'water', 'poop', 'pee', 'vomit', 'note', 'medicine', 'mood', 'sound', 'walk']) &&
+  (x.walkMin === undefined || (typeof x.walkMin === 'number' && Number.isFinite(x.walkMin) && x.walkMin > 0 && x.walkMin <= LIMITS.walkMin)) &&
   (x.pee === undefined || oneOf(x, 'pee', ['normal', 'small', 'strain', 'blood', 'outside'])) &&
   (x.sounds === undefined || isSounds(x.sounds)) &&
   (x.listenMin === undefined || (typeof x.listenMin === 'number' && Number.isFinite(x.listenMin) && x.listenMin >= 0 && x.listenMin <= 600)) &&

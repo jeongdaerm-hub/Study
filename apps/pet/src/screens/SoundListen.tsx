@@ -102,6 +102,7 @@ export function SoundListenScreen({ pet, onClose }: { pet: Pet; onClose: () => v
     >
       <Card>
         <Text style={s.title}>{pet.name}의 소리를 세어 볼게요</Text>
+        <Text style={s.sub}>세는 소리: {base.map((t) => SOUND_LABEL[t]).join(' · ')}</Text>
         <Text style={s.hint}>{SOUND_PRIVACY}</Text>
         <Text style={s.hint}>{SOUND_DISCLAIMER}</Text>
         <Text style={s.hint}>화면을 켜 둔 채로 들어요. 다른 앱으로 가거나 화면이 꺼지면 그동안은 못 들어요.</Text>

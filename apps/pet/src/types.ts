@@ -33,6 +33,8 @@ export interface Pet {
   bodyCondition?: { score: number; date: string; by: 'self' | 'photo' };
   /** 먹는 사료 열량 (kcal/kg, 봉지 뒷면). 하루 몇 g 인지 계산용 */
   foodKcalPerKg?: number;
+  /** 보여 줄 순서 (1 = 맨 앞). 없으면 등록 순서. 가족 공유로 같이 맞춰짐 */
+  order?: number;
 }
 
 /* ───────── 돌봄 인수인계 ───────── */
@@ -119,7 +121,8 @@ export interface WeightEntry {
 }
 
 /* ───────── 생활일지 ───────── */
-export type LogKind = 'meal' | 'water' | 'poop' | 'pee' | 'vomit' | 'note' | 'medicine' | 'mood' | 'sound';
+/** walk: 산책 (강아지). 예전 앱은 산책 기록을 읽지 않고 건너뜀 (지우지 않음 → 업데이트 뒤 가족 기록 다시 받기로 들어옴) */
+export type LogKind = 'meal' | 'water' | 'poop' | 'pee' | 'vomit' | 'note' | 'medicine' | 'mood' | 'sound' | 'walk';
 
 /** sound: 폰 안에서 구분한 소리 종류 (녹음 파일은 저장·전송 안 함) */
 export type SoundType = 'meow' | 'purr' | 'hiss' | 'growl' | 'bark' | 'whimper' | 'howl';
@@ -194,6 +197,8 @@ export interface DailyLog {
   sounds?: Partial<Record<SoundType, number>>;
   /** sound: 실제로 들은 시간 (분, 소수) */
   listenMin?: number;
+  /** walk: 산책한 시간 (분, 선택) */
+  walkMin?: number;
 }
 
 /* ───────── 자동 급식기 ───────── */

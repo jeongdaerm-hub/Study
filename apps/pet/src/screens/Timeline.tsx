@@ -6,7 +6,7 @@ import {
   buildTimeline,
   dayLabel,
   DEFAULT_FILTERS,
-  FILTER_ORDER,
+  filterOrderFor,
   filteredTimeline,
   filterLabel,
   groupByYear,
@@ -43,6 +43,7 @@ export function TimelineScreen({ pet, onClose, initialFilters }: { pet: Pet; onC
   const all = useMemo(() => buildTimeline(pet, db), [pet, db]);
   const memories = useMemo(() => onThisDay(all), [all]);
   const shown = useMemo(() => filteredTimeline(pet, db, filters, new Date(), all), [pet, db, filters, all]);
+  const chips = useMemo(() => filterOrderFor(pet.species, db.logs.some((l) => l.petId === pet.id && l.kind === 'walk')), [pet, db.logs]);
   const logKinds = filters.filter((f): f is LogKind => f !== 'key');
   const onlyKey = filters.length === 1 && filters[0] === 'key';
   const years = groupByYear(shown.slice(0, limit));
@@ -73,8 +74,8 @@ export function TimelineScreen({ pet, onClose, initialFilters }: { pet: Pet; onC
       <Card>
         <Text style={[s.title, { marginBottom: 8 }]}>골라 보기</Text>
         <ChipRow>
-          {FILTER_ORDER.map((f) => (
-            <Chip key={f} label={filterLabel(f)} selected={filters.includes(f)} onPress={() => pick(f)} />
+          {chips.map((f) => (
+            <Chip key={f} label={filterLabel(f, pet.species)} selected={filters.includes(f)} onPress={() => pick(f)} />
           ))}
         </ChipRow>
         <Text style={[s.hint, { marginTop: 8 }]}>

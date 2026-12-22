@@ -6,7 +6,7 @@ import { overallLevel, statusItems, statusTarget, todayTasks } from '../logic/da
 import { daySummary, recommendedWaterMl } from '../logic/logs.ts';
 import { weightTrend } from '../logic/weight.ts';
 import { ageText } from '../logic/age.ts';
-import { LOG_EMOJI, LOG_LABEL, SCHEDULE_EMOJI, SEX_LABEL, SPECIES_LABEL } from '../labels.ts';
+import { LOG_EMOJI, LOG_LABEL, logEmoji, SCHEDULE_EMOJI, SEX_LABEL, SPECIES_LABEL } from '../labels.ts';
 import type { LogKind } from '../types.ts';
 import { Card, EmptyState, LevelBadge, levelColor, Screen, SectionTitle, s } from '../components/common.tsx';
 import { PetAvatar, PetSwitcher } from '../components/PetSwitcher.tsx';
@@ -27,8 +27,8 @@ import { Check } from '../components/Check.tsx';
 import { doseText, isDoseType } from '../logic/doses.ts';
 import { isOneTapKind, quickText, type OneTapKind } from '../logic/quickLog.ts';
 import { useOneTap } from '../components/useOneTap.ts';
+import { quickKinds, walkDay } from '../logic/speciesView.ts';
 
-const QUICK: LogKind[] = ['meal', 'water', 'poop', 'pee', 'vomit'];
 
 /** 홈 화면 위젯·바로가기에서 온 원탭 기록 요청 (n = 같은 종류를 또 눌러도 새 요청으로) */
 export interface QuickRequest {
@@ -95,7 +95,7 @@ export function HomeScreen({
           <View style={{ alignSelf: 'stretch', marginTop: 16, gap: 8 }}>
             <PrimaryButton label="반려동물 등록하기" onPress={() => setPetForm('new')} />
             <Pressable onPress={loadSample} style={{ padding: 12, alignItems: 'center' }} accessibilityRole="button">
-              <Text style={{ color: color.primary, fontWeight: '700' }}>샘플 데이터로 둘러보기 (다로 · 나비)</Text>
+              <Text style={{ color: color.primary, fontWeight: '700' }}>샘플 데이터로 둘러보기 (강아지 초코 · 고양이 나비)</Text>
             </Pressable>
           </View>
         </Card>
@@ -105,6 +105,7 @@ export function HomeScreen({
   }
 
   const { items, level, tasks, sum, weight } = data;
+  const walks = pet.species === 'dog' ? walkDay(db.logs, pet.id, today) : null;
   const handover = handoverOf(pet);
   const care = handover ? homeLine(handover, db.logs, pet.id, today) : undefined;
   const water = recommendedWaterMl(weight.latest?.kg);
@@ -138,6 +139,8 @@ export function HomeScreen({
           <Stat label="체중" value={weight.latest ? `${weight.latest.kg}kg` : '-'} sub={weight.diff !== undefined ? `${weight.diff > 0 ? '▲' : weight.diff < 0 ? '▼' : ''}${Math.abs(weight.diff)}kg` : ''} onPress={() => goTo('weight')} />
           <Stat label="오늘 식사" value={`${sum.mealCount}회`} sub={sum.mealG ? `${sum.mealG}g` : ''} onPress={() => goTo('log')} />
           <Stat label="오늘 음수" value={`${sum.waterMl}ml`} sub={water ? `참고 ${water}ml` : ''} onPress={() => goTo('log')} />
+          {/* 강아지: 오늘 산책 (고양이·기타는 예전 그대로 4칸) */}
+          {walks && <Stat label="오늘 산책" value={`${walks.count}번`} sub={walks.min ? `${walks.min}분` : ''} onPress={() => goTo('log')} />}
           <Stat label="배변/구토" value={`${sum.poopCount}/${sum.vomitCount}`} sub="회" onPress={() => goTo('log')} />
         </View>
         <Pressable onPress={() => setSheet('timeline')} style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: color.divider }} accessibilityRole="button" accessibilityLabel={`${pet.name}의 타임라인 보기`}>
@@ -161,7 +164,7 @@ export function HomeScreen({
           원탭이 없는 구토는 누르면 입력 창. */}
       <SectionTitle title="빠른 기록" action={{ label: '생활일지 ›', onPress: () => goTo('log') }} />
       <View style={[s.row, { gap: 8 }]}>
-        {QUICK.map((k) => {
+        {quickKinds(pet.species).map((k) => {
           const oneTapKind = isOneTapKind(k) ? k : null;
           return (
             <Pressable
@@ -174,7 +177,7 @@ export function HomeScreen({
               accessibilityLabel={oneTapKind ? `${LOG_LABEL[k]} 바로 기록` : `${LOG_LABEL[k]} 기록`}
               accessibilityHint={oneTapKind ? '누르면 지금 시각으로 바로 저장, 길게 누르면 자세히 적기' : '기록 창을 열어요'}
             >
-              <Text style={{ fontSize: 24 }}>{LOG_EMOJI[k]}</Text>
+              <Text style={{ fontSize: 24 }}>{logEmoji(k, pet.species)}</Text>
               <Text style={{ color: color.text, fontWeight: '600', marginTop: 4 }}>{LOG_LABEL[k]}</Text>
             </Pressable>
           );
@@ -196,7 +199,7 @@ export function HomeScreen({
       {/* 마음 신호: 기분·행동·표정 체크 + 소리 듣기 (폰 안에서만 계산, 참고 정보) */}
       <View style={[s.row, { gap: 8, marginTop: 8 }]}>
         <Pressable onPress={() => setQuick('mood')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="오늘 기분과 행동 체크하기">
-          <Text style={{ fontSize: 18 }}>{LOG_EMOJI.mood}</Text>
+          <Text style={{ fontSize: 18 }}>{logEmoji('mood', pet.species)}</Text>
           <Text style={{ color: color.text, fontWeight: '600' }}>기분·행동 체크</Text>
         </Pressable>
         <Pressable onPress={() => setSheet('sound')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="소리 듣기">
