@@ -119,11 +119,39 @@ export interface WeightEntry {
 }
 
 /* ───────── 생활일지 ───────── */
-export type LogKind = 'meal' | 'water' | 'poop' | 'vomit' | 'note' | 'medicine';
+export type LogKind = 'meal' | 'water' | 'poop' | 'pee' | 'vomit' | 'note' | 'medicine' | 'mood' | 'sound';
+
+/** sound: 폰 안에서 구분한 소리 종류 (녹음 파일은 저장·전송 안 함) */
+export type SoundType = 'meow' | 'purr' | 'hiss' | 'growl' | 'bark' | 'whimper' | 'howl';
+
+/** mood: 보호자가 본 기분·행동 (긍정 3개 + 살펴볼 것) */
+export type MoodSign =
+  | 'play'
+  | 'affection'
+  | 'relaxed'
+  | 'hiding'
+  | 'vocal'
+  | 'restless'
+  | 'lethargic'
+  | 'irritable'
+  | 'hunched'
+  | 'overgroom'
+  | 'undergroom'
+  | 'litter'
+  | 'panting'
+  | 'trembling';
+
+/** mood: 표정 체크 5칸 (고양이 찡그림 척도 Feline Grimace Scale 항목을 보호자용 말로) */
+export type FaceUnit = 'ears' | 'eyes' | 'muzzle' | 'whiskers' | 'head';
+/** 0 없음 · 1 조금/잘 모르겠음 · 2 뚜렷 */
+export type FaceScore = 0 | 1 | 2;
+export type FaceScores = Record<FaceUnit, FaceScore>;
 /** 투약: 줬어요 / 건너뜀 */
 export type DoseStatus = 'given' | 'skipped';
 export type PoopStatus = 'normal' | 'hard' | 'soft' | 'diarrhea' | 'blood' | 'none';
 export type VomitType = 'food' | 'foam' | 'hairball' | 'blood' | 'other';
+/** 소변: 정상 / 조금만 / 힘주는데 안 나옴(막힘 신호) / 피 섞임 / 화장실 밖 */
+export type PeeStatus = 'normal' | 'small' | 'strain' | 'blood' | 'outside';
 
 export interface DailyLog {
   id: string;
@@ -137,6 +165,8 @@ export interface DailyLog {
   /** meal: 사료/간식 이름 */
   food?: string;
   poop?: PoopStatus;
+  /** pee: 소변 상태 (예전 앱은 소변 기록을 읽지 않고 건너뜀) */
+  pee?: PeeStatus;
   vomit?: VomitType;
   memo: string;
   photos: string[];
@@ -156,6 +186,14 @@ export interface DailyLog {
   careItem?: string;
   /** medicine: 영양제 일정의 '시간 되면 자동 기록'으로 생긴 기록이면 true (못 준 날은 지우면 됨) */
   autoDose?: boolean;
+  /** mood: 오늘 본 기분·행동 */
+  signs?: MoodSign[];
+  /** mood: 표정 체크 (고양이, 선택) */
+  face?: FaceScores;
+  /** sound: 소리 종류별 들린 횟수 (이어진 소리는 한 번) */
+  sounds?: Partial<Record<SoundType, number>>;
+  /** sound: 실제로 들은 시간 (분, 소수) */
+  listenMin?: number;
 }
 
 /* ───────── 자동 급식기 ───────── */

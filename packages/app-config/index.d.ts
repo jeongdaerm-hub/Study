@@ -1,5 +1,6 @@
 /** quickWidget = 안드로이드 홈 화면 위젯 (원탭 기록, 새 APK 필요) */
-export type DaroFeature = 'notifications' | 'photos' | 'camera' | 'quickWidget';
+/** microphone: 웹 화면이 마이크를 쓸 수 있게 RECORD_AUDIO 선언 (녹음은 폰 안에서만 쓰고 밖으로 안 보냄) */
+export type DaroFeature = 'notifications' | 'photos' | 'camera' | 'quickWidget' | 'microphone';
 
 export interface DaroAppOptions {
   /** 홈 화면 앱 이름 */
@@ -14,7 +15,7 @@ export interface DaroAppOptions {
   /** `eas init` 으로 발급된 프로젝트 ID */
   easProjectId?: string;
   features?: DaroFeature[];
-  permissionText?: { photos?: string; camera?: string };
+  permissionText?: { photos?: string; camera?: string; microphone?: string };
   manifestBaseUrl?: string;
   /** 앱 전용 API 서버 주소 (https). API 키는 넣지 말 것 */
   apiUrl?: string;

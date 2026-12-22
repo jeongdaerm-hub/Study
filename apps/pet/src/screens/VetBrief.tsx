@@ -61,6 +61,11 @@ export function VetBriefScreen({ pet, onClose }: { pet: Pet; onClose: () => void
         <Row label="배변" value={`${b.poopCount}회 · 이상 ${b.poopIssues.length}회`} warn={b.poopIssues.length > 0}>
           <Events list={b.poopIssues} />
         </Row>
+        {(b.peeCount > 0 || b.peeIssues.length > 0) && (
+          <Row label="소변" value={`${b.peeCount}회 · 이상 ${b.peeIssues.length}회`} warn={b.peeIssues.length > 0}>
+            <Events list={b.peeIssues} />
+          </Row>
+        )}
         <Row label="구토" value={`${b.vomits.length}회`} warn={b.vomits.length > 0}>
           <Events list={b.vomits} />
         </Row>
@@ -71,6 +76,13 @@ export function VetBriefScreen({ pet, onClose }: { pet: Pet; onClose: () => void
                 · {u}
               </Text>
             ))}
+          </Row>
+        )}
+        {b.behaviors.length > 0 && (
+          <Row label="보호자가 본 행동" value={`${b.behaviors.length}가지`}>
+            <Text style={s.sub} selectable>
+              {b.behaviors.join(', ')}
+            </Text>
           </Row>
         )}
         {b.notes.length > 0 && (

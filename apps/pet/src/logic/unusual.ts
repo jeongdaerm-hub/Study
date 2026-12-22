@@ -15,7 +15,7 @@ export const BASE_DAYS = 14;
 export const MIN_BASE_DAYS = 7;
 export const MIN_RECENT_DAYS = 2;
 
-export type UnusualKey = 'water' | 'mealG' | 'mealCount' | 'weight';
+export type UnusualKey = 'water' | 'mealG' | 'mealCount' | 'peeCount' | 'weight';
 
 export interface Unusual {
   key: UnusualKey;
@@ -89,6 +89,20 @@ const RULES: Rule[] = [
     unit: '회',
     day: (logs) => {
       const n = manualMeals(logs).length;
+      return n > 0 ? n : undefined;
+    },
+    up: 60,
+    down: 40,
+    minDiff: 1,
+  },
+  {
+    // 소변 횟수: 늘어도(물을 많이 마심·방광염) 줄어도(막힘) 병원에 말할 거리. 힘주기만 한 기록은 셈에서 뺌
+    key: 'peeCount',
+    icon: '🚽',
+    label: '소변 횟수',
+    unit: '회',
+    day: (logs) => {
+      const n = logs.filter((l) => l.kind === 'pee' && l.pee !== 'strain').length;
       return n > 0 ? n : undefined;
     },
     up: 60,
@@ -170,7 +184,7 @@ export function findUnusual(logs: DailyLog[], weights: WeightEntry[], petId: str
   return { items, checked };
 }
 
-const LABEL: Record<UnusualKey, string> = { water: '물', mealG: '식사', mealCount: '식사', weight: '체중' };
+const LABEL: Record<UnusualKey, string> = { water: '물', mealG: '식사', mealCount: '식사', peeCount: '소변', weight: '체중' };
 
 /** 평소와 비슷할 때 한 줄 (비교할 기록이 있을 때만) */
 export function usualLine(r: UnusualResult): string | undefined {

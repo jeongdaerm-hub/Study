@@ -6,12 +6,15 @@
  */
 import { addDays, toDateKey } from '@daro/app-core/logic.ts';
 import type { PetDb, Pet } from '../types.ts';
-import { POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import { PEE_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
 import { abnormalItems, labFlag } from './health.ts';
 import { sortByDate, weightTrend } from './weight.ts';
 import { petLine, scheduledMedicines, text } from './emergency.ts';
 import { doseSummary, recentlyGiven } from './doses.ts';
 import { findUnusual } from './unusual.ts';
+import { recentConcerns } from './mood.ts';
+import { alertSoundCount } from './sound.ts';
+import { MOOD_SIGN_LABEL } from '../labels.ts';
 
 export interface BriefEvent {
   date: string;
@@ -34,6 +37,9 @@ export interface VetBrief {
   water: { days: number; perDayMl?: number };
   poopCount: number;
   poopIssues: BriefEvent[];
+  /** 소변 본 횟수 (힘주기만 한 기록 제외)와 정상이 아닌 소변 */
+  peeCount: number;
+  peeIssues: BriefEvent[];
   vomits: BriefEvent[];
   notes: BriefEvent[];
   allergies: string;
@@ -43,6 +49,8 @@ export interface VetBrief {
   doses: { given: number; skipped: number; list: BriefEvent[] };
   /** 평소(2주)와 달라진 것 (오늘 기준) */
   unusual: string[];
+  /** 기간 안 보호자가 체크한 살펴볼 행동 (예: '숨어 있어요 3일') */
+  behaviors: string[];
   lab?: { date: string; title: string; out: string[] };
   visits: { date: string; hospital: string; reason: string; diagnosis: string }[];
 }
@@ -64,6 +72,8 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
   let autoMeals = 0;
   const poopIssues: BriefEvent[] = [];
   const vomits: BriefEvent[] = [];
+  const peeIssues: BriefEvent[] = [];
+  let peeCount = 0;
   const notes: BriefEvent[] = [];
   let poopCount = 0;
   for (const l of logs) {
@@ -82,10 +92,13 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
     } else if (l.kind === 'poop') {
       if (l.poop !== 'none') poopCount++;
       if (l.poop && l.poop !== 'normal') poopIssues.push({ date: l.date, time: l.time, what: POOP_LABEL[l.poop] ?? '이상', memo });
+    } else if (l.kind === 'pee') {
+      if (l.pee !== 'strain') peeCount++;
+      if (l.pee && l.pee !== 'normal') peeIssues.push({ date: l.date, time: l.time, what: PEE_LABEL[l.pee] ?? '이상', memo });
     } else if (l.kind === 'vomit') {
       vomits.push({ date: l.date, time: l.time, what: l.vomit ? VOMIT_LABEL[l.vomit] ?? '구토' : '구토', memo });
-    } else if (l.kind === 'note' && memo) {
-      notes.push({ date: l.date, time: l.time, what: '메모', memo });
+    } else if ((l.kind === 'note' || l.kind === 'mood') && memo) {
+      notes.push({ date: l.date, time: l.time, what: l.kind === 'mood' ? '기분·행동' : '메모', memo });
     }
   }
   const mealList = [...mealDays.values()];
@@ -127,12 +140,21 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
     water: { days: waterList.length, perDayMl: avg(waterList) },
     poopCount,
     poopIssues: poopIssues.sort(byTime),
+    peeCount,
+    peeIssues: peeIssues.sort(byTime),
     vomits: vomits.sort(byTime),
     notes: notes.sort(byTime).slice(0, 10),
     allergies: text(pet.allergies),
     conditions: text(pet.conditions),
     medicines: uniq([text(pet.medicines), ...scheduledMedicines(db, pet.id, now), ...recentlyGiven(db.logs, pet.id, now, days)]),
     unusual: findUnusual(db.logs, db.weights, pet.id, now).items.map((u) => u.text),
+    behaviors: [
+      ...recentConcerns(db.logs, pet.id, now, days).map((c) => `${MOOD_SIGN_LABEL[c.sign]} ${c.days}일`),
+      ...(() => {
+        const n = alertSoundCount(db.logs, pet.id, from, to);
+        return n ? [`소리 듣기에서 하악·으르렁 ${n}번`] : [];
+      })(),
+    ],
     doses: (() => {
       const d = doseSummary(db.logs, pet.id, from, to);
       return {
@@ -175,12 +197,18 @@ export function vetBriefText(b: VetBrief): string {
   L.push(b.water.days ? `음수: 기록한 ${b.water.days}일 평균 하루 ${b.water.perDayMl}ml` : '음수: 기록 없음');
   L.push(`배변: ${b.poopCount}회, 이상 ${b.poopIssues.length}회`);
   b.poopIssues.forEach((e) => L.push(`  · ${ev(e)}`));
+  // 소변은 적어 둔 기록이 있을 때만 (안 적는 집 요약은 예전 그대로)
+  if (b.peeCount || b.peeIssues.length) {
+    L.push(`소변: ${b.peeCount}회, 이상 ${b.peeIssues.length}회`);
+    b.peeIssues.forEach((e) => L.push(`  · ${ev(e)}`));
+  }
   L.push(`구토: ${b.vomits.length}회`);
   b.vomits.forEach((e) => L.push(`  · ${ev(e)}`));
   if (b.unusual.length) {
     L.push('평소와 다름 (기록 기반 참고):');
     b.unusual.forEach((u) => L.push(`  · ${u}`));
   }
+  if (b.behaviors.length) L.push(`보호자가 본 행동: ${b.behaviors.join(', ')}`);
   if (b.notes.length) {
     L.push('메모:');
     b.notes.forEach((e) => L.push(`  · ${ev(e)}`));
