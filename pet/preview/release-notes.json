@@ -1,1 +1,1 @@
-{"build": "3b2d744-202612220032", "notes": "다로펫 마음 신호: 가족 폰 기록 다시 받기 + 표정 체크 빈칸 막기", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/50935814818"}
+{"build": "401a926-202612220038", "notes": "보안: plist 5.1.2 고정 (GHSA-rwwr-mcmf-whxp, high)", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/50936903795"}
