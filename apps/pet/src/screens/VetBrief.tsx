@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { PrimaryButton, SelectChips, useDialog } from '@daro/app-core';
 import type { Pet } from '../types.ts';
 import { useAppData } from '../state/AppData.tsx';
-import { buildVetBrief, vetBriefText, type BriefEvent } from '../logic/vetBrief.ts';
+import { buildVetBrief, vetBriefText, walkLine, type BriefEvent } from '../logic/vetBrief.ts';
 import { Card, ViewModal, s } from '../components/common.tsx';
 import { copyText } from '../components/copyText.ts';
 import { color } from '../theme.ts';
@@ -66,6 +66,9 @@ export function VetBriefScreen({ pet, onClose }: { pet: Pet; onClose: () => void
             <Events list={b.peeIssues} />
           </Row>
         )}
+        {b.walks.days > 0 && <Row label="산책" value={walkLine(b.walks).replace(/^기록한 \d+일 /, '')}>
+          <Text style={s.sub}>기록한 {b.walks.days}일 기준</Text>
+        </Row>}
         <Row label="구토" value={`${b.vomits.length}회`} warn={b.vomits.length > 0}>
           <Events list={b.vomits} />
         </Row>

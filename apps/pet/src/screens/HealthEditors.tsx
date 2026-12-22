@@ -63,7 +63,7 @@ export function VisitEditor({ petId, initial, onClose }: { petId: string; initia
     <FormModal photosLoading={photosLoading} title={initial ? '진료 기록 수정' : '진료 기록'} onClose={onClose} onSave={guard(save)} onDelete={del && guard(del)} saving={saving}>
       <Label>진료일</Label>
       <DateTimeField value={date} onChange={setDate} modes={['date']} maximumDate={new Date()} />
-      <Field label="병원" value={hospital} onChangeText={setHospital} placeholder="예) 다로동물병원" maxLength={LIMITS.short} />
+      <Field label="병원" value={hospital} onChangeText={setHospital} placeholder="예) 행복동물병원" maxLength={LIMITS.short} />
       <Field label="진료 사유 *" value={reason} onChangeText={setReason} placeholder="예) 귀 가려움" maxLength={LIMITS.short} />
       <Field label="진단" value={diagnosis} onChangeText={setDiagnosis} placeholder="예) 외이염" multiline maxLength={LIMITS.text} />
       <Field label="처치·처방" value={treatment} onChangeText={setTreatment} placeholder="예) 귀 세정, 연고 7일" multiline maxLength={LIMITS.text} />

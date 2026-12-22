@@ -4,6 +4,7 @@ import { addDays, Fab, toDateKey } from '@daro/app-core';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
 import { daySummary, poopSignal, vomitSignal } from '../logic/logs.ts';
 import { logDetail, isAbnormalLog } from '../logic/logDetail.ts';
+import { walkDay } from '../logic/speciesView.ts';
 import { LOG_EMOJI, LOG_LABEL } from '../labels.ts';
 import { peeCount, peeSignal } from '../logic/pee.ts';
 import type { DailyLog } from '../types.ts';
@@ -22,7 +23,6 @@ import type { LogKind } from '../types.ts';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 
-const detail = logDetail;
 const isAbnormal = isAbnormalLog;
 
 export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
@@ -46,6 +46,8 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
     a.l.time < b.l.time ? 1 : -1,
   );
   const sum = daySummary(db.logs, pet.id, date);
+  const detail = (l: DailyLog) => logDetail(l, pet.species);
+  const walks = walkDay(db.logs, pet.id, date);
   const poop = poopSignal(db.logs, pet.id, d);
   const vomit = vomitSignal(db.logs, pet.id, d);
   // 소변 신호는 '지금' 기준 (막힘은 시간 단위라 지난 날짜를 볼 때도 오늘 기준으로)
@@ -79,6 +81,7 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
         <View style={[s.row, { justifyContent: 'space-around' }]}>
           <Mini icon="🍚" label="식사" value={`${sum.mealCount}회`} sub={sum.mealG ? `${sum.mealG}g` : ''} onPress={() => setByKind('meal')} />
           <Mini icon="💧" label="음수" value={`${sum.waterMl}ml`} onPress={() => setByKind('water')} />
+          {pet.species === 'dog' && <Mini icon="🦮" label="산책" value={`${walks.count}번`} sub={walks.min ? `${walks.min}분` : ''} onPress={() => setByKind('walk')} />}
           <Mini icon="💩" label="배변" value={`${sum.poopCount}회`} onPress={() => setByKind('poop')} />
           <Mini icon="🚽" label="소변" value={`${pees}회`} onPress={() => setByKind('pee')} />
           <Mini icon="🤮" label="구토" value={`${sum.vomitCount}회`} onPress={() => setByKind('vomit')} />

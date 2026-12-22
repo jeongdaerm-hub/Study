@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Chip, ChipRow, Label, newId, SelectChips, useDialog, DateTimeField } from '@daro/app-core';
 import type { DailyLog, DoseStatus, FaceScore, FaceScores, FaceUnit, LogKind, MoodSign, PeeStatus, PoopStatus, VomitType } from '../types.ts';
-import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, MOOD_SIGN_LABEL, PEE_LABEL, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import { DOSE_LABEL, LOG_EMOJI, LOG_LABEL, moodSignLabel, PEE_LABEL, peeLabel, POOP_LABEL, VOMIT_LABEL, vomitTypesFor } from '../labels.ts';
+import { logKindsFor } from '../logic/speciesView.ts';
+import { isMaleDog } from '../logic/pee.ts';
 import { completeFace, FACE_GUIDE, FACE_HINT, FACE_LABEL, FACE_SCORE_LABEL, FACE_UNITS, isFaceScores, MOOD_DISCLAIMER, POSITIVE_SIGNS, signsFor } from '../logic/mood.ts';
 import { color } from '../theme.ts';
 import { soundDetail } from '../logic/sound.ts';
@@ -10,7 +12,7 @@ import { useAppData } from '../state/AppData.tsx';
 import { Field, FormModal, s } from '../components/common.tsx';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
 import { PhotoField } from '../components/PhotoField.tsx';
-import { cleanText, LIMITS, parseNumber, validateAmount, validateNotFuture } from '../logic/validate.ts';
+import { cleanText, LIMITS, parseNumber, validateAmount, validateNotFuture, validateWalkMin } from '../logic/validate.ts';
 import { dateFromKey } from '../components/OptionalDate.tsx';
 import { toDateKey } from '@daro/app-core';
 
@@ -32,7 +34,8 @@ export function LogEditor({
   const [photosLoading, setPhotosLoading] = useState(false);
   const { saving, guard } = useSaveGuard();
   const { db, upsert, remove } = useAppData();
-  const species = db.pets.find((p) => p.id === petId)?.species ?? 'other';
+  const pet = db.pets.find((p) => p.id === petId);
+  const species = pet?.species ?? 'other';
   const { notify, confirm } = useDialog();
   const now = new Date();
   const startAt = initial
@@ -50,6 +53,7 @@ export function LogEditor({
   const [when, setWhen] = useState(startAt);
   const [kind, setKind] = useState<LogKind>(initial?.kind ?? initialKind);
   const [amount, setAmount] = useState(initial?.amount ? String(initial.amount) : '');
+  const [walkMin, setWalkMin] = useState(initial?.walkMin ? String(initial.walkMin) : '');
   const [food, setFood] = useState(initial?.food ?? '');
   const [poop, setPoop] = useState<PoopStatus>(initial?.poop ?? 'normal');
   const [pee, setPee] = useState<PeeStatus>(initial?.pee ?? 'normal');
@@ -74,6 +78,12 @@ export function LogEditor({
     if (future) return notify('입력 확인', future);
     if (kind === 'meal' || kind === 'water') {
       const err = validateAmount(kind, amt);
+      if (err) return notify('입력 확인', err);
+    }
+    const walkN = kind === 'walk' && walkMin.trim() ? parseNumber(walkMin) : null;
+    if (kind === 'walk' && walkMin.trim()) {
+      if (walkN === null) return notify('입력 확인', '산책 시간은 숫자(분)로 입력해 주세요.');
+      const err = validateWalkMin(walkN);
       if (err) return notify('입력 확인', err);
     }
     if (kind === 'note' && !memo.trim() && !photos.length) return notify('입력 확인', '메모나 사진을 입력해 주세요.');
@@ -105,6 +115,7 @@ export function LogEditor({
       face: faceValue ?? undefined,
       sounds: kind === 'sound' ? initial?.sounds : undefined,
       listenMin: kind === 'sound' ? initial?.listenMin : undefined,
+      walkMin: kind === 'walk' && walkN ? Math.round(walkN) : undefined,
       memo: cleanText(memo),
       photos,
     });
@@ -126,9 +137,8 @@ export function LogEditor({
       <SelectChips
         value={kind}
         onChange={setKind}
-        options={(Object.keys(LOG_LABEL) as LogKind[])
-          // 소리 기록은 '소리 듣기'로만 생김 (직접 입력 없음, 고칠 때는 메모·사진만)
-          .filter((k) => (k === 'sound' ? initial?.kind === 'sound' : initial?.kind !== 'sound'))
+        // 소리 기록은 '소리 듣기'로만 생김 (직접 입력 없음, 고칠 때는 메모·사진만). 산책은 강아지만
+        options={logKindsFor(species, initial?.kind)
           .map((k) => ({ value: k, label: `${LOG_EMOJI[k]} ${LOG_LABEL[k]}` }))}
       />
       <Label>날짜·시간</Label>
@@ -141,6 +151,12 @@ export function LogEditor({
         </>
       )}
       {kind === 'water' && <Field label="음수량 (ml, 선택)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="예) 250" maxLength={7} />}
+      {kind === 'walk' && (
+        <>
+          <Field label="산책 시간 (분, 선택)" value={walkMin} onChangeText={setWalkMin} keyboardType="number-pad" placeholder="예) 30" maxLength={3} />
+          <Text style={s.hint}>대부분의 강아지는 하루 1~2번 이상 산책이 기본이에요. 나이·품종·건강에 따라 달라서 수의사와 맞춰 주세요.</Text>
+        </>
+      )}
       {kind === 'poop' && (
         <>
           <Label>배변 상태</Label>
@@ -150,15 +166,22 @@ export function LogEditor({
       {kind === 'pee' && (
         <>
           <Label>소변 상태</Label>
-          <SelectChips value={pee} onChange={setPee} options={(Object.keys(PEE_LABEL) as PeeStatus[]).map((k) => ({ value: k, label: PEE_LABEL[k] }))} />
-          {pee === 'strain' && <Text style={[s.hint, { color: color.danger }]}>⚠️ 화장실에서 힘주는데 안 나오면 막혔을 수 있어요. 수컷 고양이는 특히 응급이라 바로 병원에 가 보세요.</Text>}
+          <SelectChips value={pee} onChange={setPee} options={(Object.keys(PEE_LABEL) as PeeStatus[]).map((k) => ({ value: k, label: peeLabel(k, species) }))} />
+          {pee === 'strain' &&
+            (species === 'dog' ? (
+              <Text style={[s.hint, { color: color.danger }]}>
+                ⚠️ 힘주는데 소변이 안 나오면 막혔을 수 있어요. {pet && isMaleDog(pet) ? '수컷 강아지는 결석으로 막히기도 해서 특히 응급이라 바로 병원에 가 보세요.' : '바로 병원에 문의하세요.'}
+              </Text>
+            ) : (
+              <Text style={[s.hint, { color: color.danger }]}>⚠️ 화장실에서 힘주는데 안 나오면 막혔을 수 있어요. 수컷 고양이는 특히 응급이라 바로 병원에 가 보세요.</Text>
+            ))}
           {pee === 'blood' && <Text style={[s.hint, { color: color.danger }]}>⚠️ 피 섞인 소변은 병원 진료를 권장해요.</Text>}
         </>
       )}
       {kind === 'vomit' && (
         <>
           <Label>구토 종류</Label>
-          <SelectChips value={vomit} onChange={setVomit} options={(Object.keys(VOMIT_LABEL) as VomitType[]).map((k) => ({ value: k, label: VOMIT_LABEL[k] }))} />
+          <SelectChips value={vomit} onChange={setVomit} options={vomitTypesFor(species, initial?.vomit).map((k) => ({ value: k, label: VOMIT_LABEL[k] }))} />
         </>
       )}
       {kind === 'medicine' && (
@@ -176,7 +199,7 @@ export function LogEditor({
           <Label>오늘 본 기분·행동 (여러 개 골라도 돼요)</Label>
           <ChipRow>
             {signsFor(species).map((v) => (
-              <Chip key={v} label={`${POSITIVE_SIGNS.includes(v) ? '😊 ' : ''}${MOOD_SIGN_LABEL[v]}`} selected={signs.includes(v)} onPress={() => toggleSign(v)} />
+              <Chip key={v} label={`${POSITIVE_SIGNS.includes(v) ? '😊 ' : ''}${moodSignLabel(v, species)}`} selected={signs.includes(v)} onPress={() => toggleSign(v)} />
             ))}
           </ChipRow>
           {species === 'cat' && (

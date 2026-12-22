@@ -100,7 +100,7 @@ export function PetForm({ initial, onClose }: { initial?: Pet; onClose: () => vo
   return (
     <FormModal photosLoading={photosLoading} title={initial ? '반려동물 정보' : '반려동물 등록'} onClose={onClose} onSave={guard(save)} onDelete={initial ? guard(del) : undefined} saving={saving}>
       <PhotoField label="프로필 사진" photos={photos} onChange={(p) => setPhotos(p.slice(-1))} max={1} onLoadingChange={setPhotosLoading} />
-      <Field label="이름 *" value={name} onChangeText={setName} placeholder="예) 다로" maxLength={LIMITS.name} />
+      <Field label="이름 *" value={name} onChangeText={setName} placeholder="예) 초코" maxLength={LIMITS.name} />
       <Label>종류</Label>
       <SelectChips
         value={species}

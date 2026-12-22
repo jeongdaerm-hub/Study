@@ -7,6 +7,7 @@ import { peeSignal } from './pee.ts';
 import { findUnusual, usualLine } from './unusual.ts';
 import { moodSignals } from './mood.ts';
 import { soundSignals } from './sound.ts';
+import { walkSignal } from './speciesView.ts';
 
 export interface StatusItem {
   key: string;
@@ -41,6 +42,9 @@ export function statusItems(db: PetDb, petId: string, now = new Date()): StatusI
   if (pet) {
     const pee = peeSignal(db.logs, pet, now);
     if (pee.used || pee.level !== 'ok') items.push({ key: 'pee', level: pee.level, icon: '🚽', text: pee.message });
+    // 산책: 강아지이고 산책을 적는 아이만 (참고 줄, 경고 없음)
+    const walk = walkSignal(db.logs, pet.id, pet.species, now);
+    if (walk) items.push({ key: 'walk', level: walk.level, icon: '🦮', text: walk.message });
   }
 
   const w = weightTrend(db.weights.filter((x) => x.petId === petId));
@@ -57,7 +61,7 @@ export function statusItems(db: PetDb, petId: string, now = new Date()): StatusI
 
   // 마음 신호: 보호자가 체크한 기분·행동·표정 (참고 정보, 진단 아님)
   const species = db.pets.find((p) => p.id === petId)?.species ?? 'other';
-  const mood = [...moodSignals(db.logs, petId, now), ...soundSignals(db.logs, petId, species, now)];
+  const mood = [...moodSignals(db.logs, petId, now, species), ...soundSignals(db.logs, petId, species, now)];
   for (const m of mood) items.push({ key: m.key, level: m.level, icon: m.icon, text: m.text });
   // 식사·물 변화와 행동 변화가 같이 보이면 한 줄로 묶어서 먼저 보여 줌
   const bodyChange = unusual.items.filter((u) => u.key !== 'weight');

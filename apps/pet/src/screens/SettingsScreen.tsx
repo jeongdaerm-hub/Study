@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppInfoAndAdmin, FamilyPanel, SelectChips } from '@daro/app-core';
-import { useAppData } from '../state/AppData.tsx';
+import { useAppData, useCurrentPet } from '../state/AppData.tsx';
 import { Card, Screen, SectionTitle, s } from '../components/common.tsx';
 import { BackupCard } from './BackupCard.tsx';
 import { color, readThemeMode, saveThemeMode, type ThemeMode } from '../theme.ts';
@@ -15,6 +15,7 @@ import { SUMMARY_HOURS, type NotifyMode } from '../logic/reminders.ts';
  */
 export function SettingsScreen({ onBack }: { onBack?: () => void }) {
   const { db, notify, setNotify } = useAppData();
+  const current = useCurrentPet();
   return (
     <Screen>
       {onBack && (
@@ -77,7 +78,8 @@ export function SettingsScreen({ onBack }: { onBack?: () => void }) {
         </Text>
       </Card>
       <BackupCard />
-      <FamilyPanel examplePet={db.pets[0]?.name ?? '다로'} />
+      {/* 예시 이름: 지금 보고 있는 반려동물 → 첫 반려동물 → (없으면) 공용 기본값 */}
+      <FamilyPanel examplePet={current?.name ?? db.pets[0]?.name} />
       <AppInfoAndAdmin />
     </Screen>
   );

@@ -16,7 +16,10 @@ const RULES: { key: string; re: RegExp; message: string }[] = [
   { key: 'trauma', re: /(떨어졌|추락|차에\s*치|교통사고|물렸)/, message: '사고를 당했으면 겉으로 괜찮아 보여도 병원에서 확인해 주세요.' },
 ];
 
-export function detectRedFlags(question: string): RedFlag[] {
+/** 종에 따라 바뀌는 응급 안내 (강아지: 수컷은 결석으로 요도가 막힐 수 있음, Merck 수의 매뉴얼) */
+const DOG_MESSAGE: Record<string, string> = { urine: '소변을 못 보는 건 응급일 수 있어요. 특히 수컷 강아지는 결석으로 막히기도 해서 바로 병원에 연락하세요.' };
+
+export function detectRedFlags(question: string, species?: 'dog' | 'cat' | 'other'): RedFlag[] {
   const q = (question ?? '').replace(/\s+/g, ' ');
-  return RULES.filter((r) => r.re.test(q)).map(({ key, message }) => ({ key, message }));
+  return RULES.filter((r) => r.re.test(q)).map(({ key, message }) => ({ key, message: (species === 'dog' && DOG_MESSAGE[key]) || message }));
 }

@@ -9,7 +9,7 @@
  *  - 종류별로 골라 보기: '⭐ 중요한 날'(위 목록, 처음 열면 이것) + 생활일지 종류(배변·구토 등)를 날짜 상관없이 모아 봄
  */
 import { addDays, toDateKey } from '@daro/app-core/logic.ts';
-import type { DailyLog, LogKind, Pet, PetDb } from '../types.ts';
+import type { DailyLog, LogKind, Pet, PetDb, Species } from '../types.ts';
 import { LOG_EMOJI, LOG_LABEL } from '../labels.ts';
 import { isAbnormalLog, logDetail } from './logDetail.ts';
 import { costCategory } from './costBook.ts';
@@ -174,7 +174,12 @@ export const dayLabel = (k: string) => {
 export type TimelineFilter = 'key' | LogKind;
 
 /** 칩 순서: 많이 찾는 배변·구토를 앞에 */
-export const FILTER_ORDER: TimelineFilter[] = ['key', 'poop', 'vomit', 'pee', 'meal', 'water', 'medicine', 'mood', 'sound', 'note'];
+export const FILTER_ORDER: TimelineFilter[] = ['key', 'poop', 'vomit', 'pee', 'walk', 'meal', 'water', 'medicine', 'mood', 'sound', 'note'];
+
+/** 이 아이에게 보여 줄 칩: 산책은 강아지만 (다른 종도 산책 기록이 있으면 보임) */
+export function filterOrderFor(species: Species | undefined, hasWalk = false): TimelineFilter[] {
+  return FILTER_ORDER.filter((f) => f !== 'walk' || species === 'dog' || hasWalk);
+}
 export const DEFAULT_FILTERS: TimelineFilter[] = ['key'];
 
 export function filterLabel(f: TimelineFilter): string {
@@ -199,13 +204,13 @@ export function toggleFilter(current: TimelineFilter[], f: TimelineFilter): Time
 const timeOf = (l: DailyLog) => (typeof l.time === 'string' ? l.time : '');
 
 /** 생활일지 기록을 타임라인 한 줄로 (날짜 상관없이, 고른 종류만) */
-export function logMoments(petId: string, logs: DailyLog[], kinds: LogKind[], today = new Date()): Moment[] {
+export function logMoments(petId: string, logs: DailyLog[], kinds: LogKind[], today = new Date(), species?: Species): Moment[] {
   if (!kinds.length) return [];
   const todayKey = toDateKey(today);
   return logs
     .filter((l) => l.petId === petId && kinds.includes(l.kind) && isKey(l.date) && l.date <= todayKey)
     .map((l) => {
-      const d = logDetail(l);
+      const d = logDetail(l, species);
       const memo = typeof l.memo === 'string' ? l.memo.trim() : '';
       const photos = Array.isArray(l.photos) ? l.photos.filter((p) => typeof p === 'string' && p) : [];
       return {
@@ -231,7 +236,7 @@ export function filteredTimeline(
   key: Moment[] = filters.includes('key') ? buildTimeline(pet, db, today) : [],
 ): Moment[] {
   const kinds = filters.filter((f): f is LogKind => f !== 'key');
-  const all = [...(filters.includes('key') ? key : []), ...logMoments(pet.id, db.logs, kinds, today)];
+  const all = [...(filters.includes('key') ? key : []), ...logMoments(pet.id, db.logs, kinds, today, pet.species)];
   const rank = (m: Moment) => (m.kind === 'log' ? 1 : 0);
   return all.sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? 1 : -1;

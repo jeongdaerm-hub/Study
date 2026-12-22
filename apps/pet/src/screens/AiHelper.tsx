@@ -162,7 +162,7 @@ export function AiAskScreen({ pet, onClose }: { pet: Pet; onClose: () => void })
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const ctl = useRef<AbortController | null>(null);
-  const flags = detectRedFlags(q);
+  const flags = detectRedFlags(q, pet.species);
   const species = pet.species === 'cat' || pet.species === 'dog' ? pet.species : null;
   const vetPhone = (pet.vetPhone ?? '').replace(/[^0-9+]/g, '');
 

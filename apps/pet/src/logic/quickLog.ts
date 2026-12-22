@@ -6,12 +6,13 @@ import { LOG_EMOJI } from '../labels.ts';
  * 원탭 기록 (F9): 누르는 순간 '지금 시각'으로 바로 저장
  *  - 식사·음수: 지난번과 같은 사료·양으로 (없으면 양 없이)
  *  - 배변·소변: '정상'으로
+ *  - 산책(강아지): 지금 다녀왔다고 (시간은 길게 눌러 적기)
  *  - 구토·메모·투약은 내용이 중요해서 원탭 대상 아님 (예전처럼 입력 창)
  */
-export const ONE_TAP_KINDS = ['meal', 'water', 'poop', 'pee'] as const;
+export const ONE_TAP_KINDS = ['meal', 'water', 'poop', 'pee', 'walk'] as const;
 export type OneTapKind = (typeof ONE_TAP_KINDS)[number];
 
-export const ONE_TAP_LABEL: Record<OneTapKind, string> = { meal: '밥 줬음', water: '물 줬음', poop: '배변 정상', pee: '소변 봄' };
+export const ONE_TAP_LABEL: Record<OneTapKind, string> = { meal: '밥 줬음', water: '물 줬음', poop: '배변 정상', pee: '소변 봄', walk: '산책 다녀옴' };
 
 export function isOneTapKind(v: unknown): v is OneTapKind {
   return typeof v === 'string' && (ONE_TAP_KINDS as readonly string[]).includes(v);
@@ -58,6 +59,7 @@ export function makeQuickLog(logs: DailyLog[], petId: string, kind: OneTapKind, 
   const base: DailyLog = { id, petId, date: toDateKey(now), time: `${pad(now.getHours())}:${pad(now.getMinutes())}`, kind, memo: '', photos: [] };
   if (kind === 'poop') return { ...base, poop: 'normal' };
   if (kind === 'pee') return { ...base, pee: 'normal' };
+  if (kind === 'walk') return base;
   const last = lastOf(logs, petId, kind);
   const amount = last?.amount && last.amount > 0 ? last.amount : undefined;
   if (kind === 'meal') return { ...base, ...(amount ? { amount } : {}), ...(last?.food ? { food: last.food } : {}) };
@@ -88,6 +90,7 @@ export function quickText(l: DailyLog): string {
   if (l.food) parts.push(l.food);
   if (l.amount) parts.push(`${l.amount}${l.kind === 'water' ? 'ml' : 'g'}`);
   if (l.kind === 'poop' || l.kind === 'pee') parts.push('정상');
-  const what = l.kind === 'meal' ? '식사' : l.kind === 'water' ? '음수' : l.kind === 'poop' ? '배변' : l.kind === 'pee' ? '소변' : '';
+  if (l.kind === 'walk' && l.walkMin) parts.push(`${l.walkMin}분`);
+  const what = l.kind === 'meal' ? '식사' : l.kind === 'water' ? '음수' : l.kind === 'poop' ? '배변' : l.kind === 'pee' ? '소변' : l.kind === 'walk' ? '산책' : '';
   return `${LOG_EMOJI[l.kind]} ${l.time} ${what}${parts.length ? ` · ${parts.join(' ')}` : ''}`;
 }
