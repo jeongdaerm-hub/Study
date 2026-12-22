@@ -1,5 +1,5 @@
 {
- "current": "r31",
+ "current": "r32",
  "releases": [
   {
    "n": 1,
@@ -17,7 +17,7 @@
    "tree": "ef2861b9424366f33e032d06cc6962ccc29f9d0f",
    "notes": "자동 급식기 + 가족 공유(초대 코드) + 관리자 코드 교체",
    "at": "2026-12-07T12:31:55Z",
-   "archived": true
+   "archived": false
   },
   {
    "n": 3,
@@ -324,6 +324,16 @@
    "tests": [],
    "at": "2026-12-22T05:03:56Z",
    "archived": true
+  },
+  {
+   "n": 32,
+   "build": "41e35ea-202612220511",
+   "commit": "41e35ea1e48bad32dee7801bc36551ed2605a481",
+   "tree": "c188985e1e496f0355ce60bf7b503e560a637f72",
+   "notes": "Merge pull request #62 from jeongdaerm-hub/pet/species-view",
+   "tests": [],
+   "at": "2026-12-22T05:15:14Z",
+   "archived": true
   }
  ],
  "events": [
@@ -481,6 +491,11 @@
    "type": "release",
    "to": "r31",
    "at": "2026-12-22T05:03:56Z"
+  },
+  {
+   "type": "release",
+   "to": "r32",
+   "at": "2026-12-22T05:15:14Z"
   }
  ]
 }
