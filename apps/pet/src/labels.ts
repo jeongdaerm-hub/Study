@@ -7,8 +7,8 @@ export const SPECIES_LABEL: Record<Species, string> = { dog: '강아지', cat: '
 export const SPECIES_EMOJI: Record<Species, string> = { dog: '🐶', cat: '🐱', other: '🐾' };
 export const SEX_LABEL: Record<Sex, string> = { M: '남아', F: '여아', U: '모름' };
 
-export const LOG_LABEL: Record<LogKind, string> = { meal: '식사', water: '음수', poop: '배변', pee: '소변', vomit: '구토', note: '메모', medicine: '투약', mood: '기분·행동', sound: '소리', walk: '산책' };
-export const LOG_EMOJI: Record<LogKind, string> = { meal: '🍚', water: '💧', poop: '💩', pee: '🚽', vomit: '🤮', note: '📝', medicine: '💊', mood: '🐾', sound: '🎙️', walk: '🦮' };
+export const LOG_LABEL: Record<LogKind, string> = { meal: '식사', water: '음수', poop: '배변', pee: '소변', vomit: '구토', note: '메모', medicine: '투약', mood: '기분·행동', sound: '소리', walk: '산책', breath: '숨 세기' };
+export const LOG_EMOJI: Record<LogKind, string> = { meal: '🍚', water: '💧', poop: '💩', pee: '🚽', vomit: '🤮', note: '📝', medicine: '💊', mood: '🐾', sound: '🎙️', walk: '🦮', breath: '😴' };
 
 export const POOP_LABEL: Record<PoopStatus, string> = {
   normal: '정상',

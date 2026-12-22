@@ -17,6 +17,8 @@ import { LogEditor } from './LogEditor.tsx';
 import { SoundListenScreen } from './SoundListen.tsx';
 import { VetBriefScreen } from './VetBrief.tsx';
 import { EmergencyCardScreen } from './EmergencyCard.tsx';
+import { BreathScreen } from './BreathScreen.tsx';
+import { breathDue } from '../logic/breath.ts';
 import { HandoverScreen } from './Handover.tsx';
 import { AiAskScreen, AiReportScreen } from './AiHelper.tsx';
 import { TimelineScreen } from './Timeline.tsx';
@@ -58,7 +60,7 @@ export function HomeScreen({
   const pet = useCurrentPet();
   const [petForm, setPetForm] = useState<'new' | 'edit' | null>(null);
   const [quick, setQuick] = useState<LogKind | null>(null);
-  const [sheet, setSheet] = useState<'brief' | 'emergency' | 'handover' | 'timeline' | 'sound' | 'aiReport' | 'aiAsk' | null>(null);
+  const [sheet, setSheet] = useState<'brief' | 'emergency' | 'handover' | 'timeline' | 'sound' | 'aiReport' | 'aiAsk' | 'breath' | null>(null);
   const quickDelete = useQuickDelete();
   const oneTap = useOneTap();
   // 위젯·바로가기에서 온 요청: 지금 보고 있는 반려동물로 바로 기록
@@ -253,6 +255,15 @@ export function HomeScreen({
           <Text style={{ color: color.text, fontWeight: '600' }}>소리 듣기</Text>
         </Pressable>
       </View>
+      {/* 자는 동안 숨 세기 (수면 호흡수): 위 두 버튼은 그대로 두고 아래 한 줄로 */}
+      <Pressable onPress={() => setSheet('breath')} style={[sheetStyle, { flex: 0, marginTop: 8 }]} accessibilityRole="button" accessibilityLabel="자는 동안 숨 세기">
+        <Text style={{ fontSize: 18 }}>{LOG_EMOJI.breath}</Text>
+        <Text style={{ color: color.text, fontWeight: '600' }}>자는 동안 숨 세기</Text>
+        {(() => {
+          const due = breathDue(db.logs, pet);
+          return due ? <Text numberOfLines={1} style={{ color: color.sub, fontSize: 13, flexShrink: 1 }}>· {due}</Text> : null;
+        })()}
+      </Pressable>
 
       {/* 오늘 할 일 */}
       <SectionTitle title="오늘 할 일" action={{ label: '전체 일정 ›', onPress: () => goTo('schedule') }} />
@@ -326,7 +337,7 @@ export function HomeScreen({
         {items.map((i) => (
           <Pressable
             key={i.key}
-            onPress={() => goTo(statusTarget(i.key))}
+            onPress={() => (i.key === 'breath' ? setSheet('breath') : goTo(statusTarget(i.key)))}
             style={[s.row, { paddingVertical: 6 }]}
             accessibilityRole="button"
             accessibilityLabel={`${i.text}, 자세히 보기`}
@@ -375,6 +386,7 @@ export function HomeScreen({
       {sheet === 'handover' && <HandoverScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'timeline' && <TimelineScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'sound' && <SoundListenScreen pet={pet} onClose={() => setSheet(null)} />}
+      {sheet === 'breath' && <BreathScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'aiReport' && <AiReportScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'aiAsk' && <AiAskScreen pet={pet} onClose={() => setSheet(null)} />}
       {quick && <LogEditor petId={pet.id} kind={quick} date={today} onClose={() => setQuick(null)} />}

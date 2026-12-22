@@ -35,7 +35,17 @@ export interface Pet {
   foodKcalPerKg?: number;
   /** 보여 줄 순서 (1 = 맨 앞). 없으면 등록 순서. 가족 공유로 같이 맞춰짐 */
   order?: number;
+  /* ── 자는 동안 숨 세기 (모두 선택, 없으면 안 씀) ── */
+  /** 숨 세기 주기: 보호자가 고름 (지병 칸 글자로 자동 판단하지 않음: '심장사상충'도 걸려서) */
+  breathPlan?: BreathPlan;
+  /** 수의사가 정해 준 '이 숫자 넘으면 연락' 기준 (분당 회). 없으면 30 */
+  breathVetMax?: number;
+  /** 숨 세기 알림으로 만든 일정 ID */
+  breathScheduleId?: string;
 }
+
+/** 숨 세기 주기: healthy 건강함(처음 2~3주 주 2~3번) · heart 심장병 진단, 증상 없음(주 1~2번) · daily 심부전 약 먹는 중 또는 수의사가 매일 하라고 함 */
+export type BreathPlan = 'healthy' | 'heart' | 'daily';
 
 /* ───────── 돌봄 인수인계 ───────── */
 /** 맡은 사람이 매일 할 일 한 줄 */
@@ -121,8 +131,11 @@ export interface WeightEntry {
 }
 
 /* ───────── 생활일지 ───────── */
-/** walk: 산책 (강아지). 예전 앱은 산책 기록을 읽지 않고 건너뜀 (지우지 않음 → 업데이트 뒤 가족 기록 다시 받기로 들어옴) */
-export type LogKind = 'meal' | 'water' | 'poop' | 'pee' | 'vomit' | 'note' | 'medicine' | 'mood' | 'sound' | 'walk';
+/**
+ * walk: 산책 (강아지). breath: 자는 동안 숨 세기.
+ * 예전 앱은 산책·숨 기록을 읽지 않고 건너뜀 (지우지 않음 → 업데이트 뒤 가족 기록 다시 받기로 들어옴)
+ */
+export type LogKind = 'meal' | 'water' | 'poop' | 'pee' | 'vomit' | 'note' | 'medicine' | 'mood' | 'sound' | 'walk' | 'breath';
 
 /** sound: 폰 안에서 구분한 소리 종류 (녹음 파일은 저장·전송 안 함) */
 export type SoundType = 'meow' | 'purr' | 'hiss' | 'growl' | 'bark' | 'whimper' | 'howl';
@@ -168,6 +181,10 @@ export interface DailyLog {
   /** meal: 사료/간식 이름 */
   food?: string;
   poop?: PoopStatus;
+  /** poop: 대변 점수 1~7 (퓨리나 점수표, 2~3 정상). 선택. 혈변·안 봄은 없음. 예전 앱은 이 칸을 모르고 그냥 둠 */
+  poopScore?: number;
+  /** poop: 고양이 등 모래에 덮여 점수를 모르겠음 */
+  poopScoreUnsure?: boolean;
   /** pee: 소변 상태 (예전 앱은 소변 기록을 읽지 않고 건너뜀) */
   pee?: PeeStatus;
   vomit?: VomitType;
@@ -199,6 +216,14 @@ export interface DailyLog {
   listenMin?: number;
   /** walk: 산책한 시간 (분, 선택) */
   walkMin?: number;
+  /** breath: 분당 숨 횟수 (센 횟수 × 60 ÷ 센 초) */
+  breathPerMin?: number;
+  /** breath: 센 시간 (초). 숫자로 바로 적었으면 없음 */
+  breathSec?: number;
+  /** breath: 그 시간 동안 센 횟수 */
+  breathCount?: number;
+  /** breath: 숨쉬기 힘들어 보였음 (입 벌리고 숨쉼·배로 힘들게 쉼 등) → 숫자와 상관없이 바로 병원 */
+  breathHard?: boolean;
 }
 
 /* ───────── 자동 급식기 ───────── */

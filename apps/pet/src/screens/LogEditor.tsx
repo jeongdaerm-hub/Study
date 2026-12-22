@@ -16,6 +16,8 @@ import { cleanText, LIMITS, parseNumber, validateAmount, validateNotFuture, vali
 import { dateFromKey } from '../components/OptionalDate.tsx';
 import { toDateKey } from '@daro/app-core';
 import { recentFoods } from '../logic/delight.ts';
+import { cleanPoopScore, POOP_SCORE_DEFAULT, POOP_SCORE_HINT, POOP_SCORE_HINT_CAT, POOP_SCORE_RANGE, poopScoreText, scoreable } from '../logic/poopScore.ts';
+import { breathDetail } from '../logic/breath.ts';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -57,6 +59,15 @@ export function LogEditor({
   const [walkMin, setWalkMin] = useState(initial?.walkMin ? String(initial.walkMin) : '');
   const [food, setFood] = useState(initial?.food ?? '');
   const [poop, setPoop] = useState<PoopStatus>(initial?.poop ?? 'normal');
+  // 대변 점수 (선택): 새 기록은 상태의 기본값을 골라 둠, 예전 기록은 고른 적 없으면 비워 둠 ('안 매김')
+  const [poopScore, setPoopScore] = useState<number | 'unsure' | null>(
+    initial ? (initial.poopScoreUnsure ? 'unsure' : (initial.poop && cleanPoopScore(initial.poop, initial.poopScore)) ?? null) : (POOP_SCORE_DEFAULT.normal ?? null),
+  );
+  const changePoop = (p: PoopStatus) => {
+    setPoop(p);
+    // 상태를 바꾸면 그 상태의 기본 점수로 (범위 밖 점수가 남지 않게). '잘 모르겠음'은 그대로
+    setPoopScore((cur) => (cur === 'unsure' && scoreable(p) ? cur : (POOP_SCORE_DEFAULT[p] ?? null)));
+  };
   const [pee, setPee] = useState<PeeStatus>(initial?.pee ?? 'normal');
   const [vomit, setVomit] = useState<VomitType>(initial?.vomit ?? 'food');
   const [medicine, setMedicine] = useState(initial?.medicine ?? '');
@@ -105,6 +116,8 @@ export function LogEditor({
       amount: kind === 'meal' || kind === 'water' ? (amt ?? undefined) : undefined,
       food: kind === 'meal' ? cleanText(food, LIMITS.short) : undefined,
       poop: kind === 'poop' ? poop : undefined,
+      poopScore: kind === 'poop' && typeof poopScore === 'number' ? cleanPoopScore(poop, poopScore) : undefined,
+      poopScoreUnsure: kind === 'poop' && poopScore === 'unsure' && scoreable(poop) ? true : undefined,
       pee: kind === 'pee' ? pee : undefined,
       vomit: kind === 'vomit' ? vomit : undefined,
       medicine: kind === 'medicine' ? cleanText(medicine, LIMITS.short) : undefined,
@@ -118,6 +131,11 @@ export function LogEditor({
       sounds: kind === 'sound' ? initial?.sounds : undefined,
       listenMin: kind === 'sound' ? initial?.listenMin : undefined,
       walkMin: kind === 'walk' && walkN ? Math.round(walkN) : undefined,
+      // 숨 세기 기록은 '숨 세기' 화면에서 센 값 그대로 (여기서는 메모·사진만 고침)
+      breathPerMin: kind === 'breath' ? initial?.breathPerMin : undefined,
+      breathSec: kind === 'breath' ? initial?.breathSec : undefined,
+      breathCount: kind === 'breath' ? initial?.breathCount : undefined,
+      breathHard: kind === 'breath' ? initial?.breathHard : undefined,
       memo: cleanText(memo),
       photos,
     });
@@ -178,7 +196,23 @@ export function LogEditor({
       {kind === 'poop' && (
         <>
           <Label>배변 상태</Label>
-          <SelectChips value={poop} onChange={setPoop} options={(Object.keys(POOP_LABEL) as PoopStatus[]).map((k) => ({ value: k, label: POOP_LABEL[k] }))} />
+          <SelectChips value={poop} onChange={changePoop} options={(Object.keys(POOP_LABEL) as PoopStatus[]).map((k) => ({ value: k, label: POOP_LABEL[k] }))} />
+          {scoreable(poop) && (
+            <>
+              <Label>대변 점수 (1~7, 선택)</Label>
+              <SelectChips
+                value={poopScore ?? 'none'}
+                onChange={(v) => setPoopScore(v === 'none' ? null : v)}
+                options={[
+                  ...(POOP_SCORE_RANGE[poop] ?? []).map((n) => ({ value: n as number | 'unsure' | 'none', label: `${n}점` })),
+                  ...(species === 'cat' ? [{ value: 'unsure' as const, label: '잘 모르겠음' }] : []),
+                  { value: 'none' as const, label: '안 매김' },
+                ]}
+              />
+              {typeof poopScore === 'number' && <Text style={s.hint}>{poopScore}점: {poopScoreText(poopScore, species)}</Text>}
+              <Text style={s.hint}>{species === 'cat' ? POOP_SCORE_HINT_CAT : POOP_SCORE_HINT}</Text>
+            </>
+          )}
         </>
       )}
       {kind === 'pee' && (
@@ -212,6 +246,7 @@ export function LogEditor({
         </>
       )}
       {kind === 'sound' && initial && <Text style={[s.hint, { marginTop: 8 }]}>{soundDetail(initial)}</Text>}
+      {kind === 'breath' && initial && <Text style={[s.hint, { marginTop: 8 }]}>{breathDetail(initial)} · 숫자는 '자는 동안 숨 세기'에서 다시 세 주세요</Text>}
       {kind === 'mood' && (
         <>
           <Label>오늘 본 기분·행동 (여러 개 골라도 돼요)</Label>

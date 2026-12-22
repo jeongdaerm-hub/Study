@@ -14,11 +14,14 @@ export function quickKinds(species: Species | undefined): LogKind[] {
   return species === 'dog' ? ['meal', 'water', 'walk', 'poop', 'pee', 'vomit'] : ['meal', 'water', 'poop', 'pee', 'vomit'];
 }
 
-/** 기록 창 '종류' 칩: 산책은 강아지만 (다른 종이라도 이미 있는 산책 기록을 고칠 때는 보임). 소리는 '소리 듣기'로만 생김 */
+/** 기록 창 '종류' 칩: 산책은 강아지만 (다른 종이라도 이미 있는 산책 기록을 고칠 때는 보임). 소리는 '소리 듣기', 숨은 '숨 세기'로만 생김 */
 export function logKindsFor(species: Species | undefined, editingKind?: LogKind): LogKind[] {
   return (Object.keys(LOG_LABEL) as LogKind[]).filter((k) => {
     if (k === 'sound') return editingKind === 'sound';
     if (editingKind === 'sound') return false;
+    // 숨 세기는 '자는 동안 숨 세기' 화면으로만 생김 (고칠 때는 메모·사진만)
+    if (k === 'breath') return editingKind === 'breath';
+    if (editingKind === 'breath') return false;
     if (k === 'walk') return species === 'dog' || editingKind === 'walk';
     return true;
   });
