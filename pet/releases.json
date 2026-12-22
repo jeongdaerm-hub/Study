@@ -1,5 +1,5 @@
 {
- "current": "r25",
+ "current": "r26",
  "releases": [
   {
    "n": 1,
@@ -260,6 +260,16 @@
    "tests": [],
    "at": "2026-12-21T06:34:03Z",
    "archived": true
+  },
+  {
+   "n": 26,
+   "build": "79e023e-202612220056",
+   "commit": "79e023e1aa4ae6cb10e853e38521faa338ffbf45",
+   "tree": "c6cbb417416b78169e99603d19878e0b97ffd8e6",
+   "notes": "Merge pull request #57 from jeongdaerm-hub/claude/pet-mind-fixes",
+   "tests": [],
+   "at": "2026-12-22T01:34:05Z",
+   "archived": true
   }
  ],
  "events": [
@@ -387,6 +397,11 @@
    "type": "release",
    "to": "r25",
    "at": "2026-12-21T06:34:03Z"
+  },
+  {
+   "type": "release",
+   "to": "r26",
+   "at": "2026-12-22T01:34:05Z"
   }
  ]
 }
