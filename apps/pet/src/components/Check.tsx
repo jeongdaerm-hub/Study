@@ -17,7 +17,7 @@ export function Check({ on }: { on: boolean }) {
         justifyContent: 'center',
       }}
     >
-      {on && <Text style={{ color: '#fff', fontWeight: '800' }}>✓</Text>}
+      {on && <Text style={{ color: color.onPrimary, fontWeight: '800' }}>✓</Text>}
     </View>
   );
 }

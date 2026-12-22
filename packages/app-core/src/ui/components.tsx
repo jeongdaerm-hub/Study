@@ -43,7 +43,7 @@ export function PrimaryButton({ label, onPress, disabled }: { label: string; onP
   const t = useTheme();
   return (
     <Pressable onPress={onPress} disabled={disabled} style={[s.primary, { backgroundColor: t.primary }, disabled && { opacity: 0.5 }]}>
-      <Text style={s.primaryText}>{label}</Text>
+      <Text style={[s.primaryText, { color: t.onPrimary }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -52,7 +52,7 @@ export function Fab({ label, onPress }: { label: string; onPress: () => void }) 
   const t = useTheme();
   return (
     <Pressable onPress={onPress} style={[s.fab, { backgroundColor: t.primary }]} accessibilityLabel={label}>
-      <Text style={s.fabText}>＋ {label}</Text>
+      <Text style={[s.fabText, { color: t.onPrimary }]}>＋ {label}</Text>
     </Pressable>
   );
 }

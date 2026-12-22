@@ -39,7 +39,8 @@ const mode = readThemeMode();
 /** 지금 화면이 어두운 모드인지 (앱을 열 때 정해짐) */
 export const isDark = mode === 'dark' || (mode === 'system' && systemPrefersDark());
 
-const brandLight = { primary: '#FF8A00', primarySoft: '#FFF4E5', primaryText: '#7A4100' };
+// 주황은 대비 4.5:1 이상이 되도록 진하게 (2026-12 디자인 점검 D1)
+const brandLight = { primary: '#B85500', primarySoft: '#FFF4E5', primaryText: '#7A4100' };
 
 /** 다로펫 브랜드 테마 (ThemeProvider + 화면 정적 스타일 공용) */
 export const color: Theme = isDark ? { ...darkTheme } : { ...defaultTheme, ...brandLight };

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { formatDateTime, PrimaryButton, toDateKey, SyncNowChip } from '@daro/app-core';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
-import { overallLevel, statusItems, todayTasks } from '../logic/dashboard.ts';
+import { overallLevel, statusItems, statusTarget, todayTasks } from '../logic/dashboard.ts';
 import { daySummary, recommendedWaterMl } from '../logic/logs.ts';
 import { weightTrend } from '../logic/weight.ts';
 import { ageText } from '../logic/age.ts';
@@ -25,7 +25,7 @@ import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuic
 import { useDoseActions } from '../components/useDoseActions.ts';
 import { Check } from '../components/Check.tsx';
 import { doseText, isDoseType } from '../logic/doses.ts';
-import { ONE_TAP_KINDS, ONE_TAP_LABEL, quickText, type OneTapKind } from '../logic/quickLog.ts';
+import { isOneTapKind, quickText, type OneTapKind } from '../logic/quickLog.ts';
 import { useOneTap } from '../components/useOneTap.ts';
 
 const QUICK: LogKind[] = ['meal', 'water', 'poop', 'pee', 'vomit'];
@@ -134,10 +134,11 @@ export function HomeScreen({
           <Text style={{ color: color.sub }}>수정 ›</Text>
         </Pressable>
         <View style={[s.row, { marginTop: 14, justifyContent: 'space-between' }]}>
-          <Stat label="체중" value={weight.latest ? `${weight.latest.kg}kg` : '-'} sub={weight.diff !== undefined ? `${weight.diff > 0 ? '▲' : weight.diff < 0 ? '▼' : ''}${Math.abs(weight.diff)}kg` : ''} />
-          <Stat label="오늘 식사" value={`${sum.mealCount}회`} sub={sum.mealG ? `${sum.mealG}g` : ''} />
-          <Stat label="오늘 음수" value={`${sum.waterMl}ml`} sub={water ? `참고 ${water}ml` : ''} />
-          <Stat label="배변/구토" value={`${sum.poopCount}/${sum.vomitCount}`} sub="회" />
+          {/* 숫자를 누르면 그 기록 화면으로 바로 (예전엔 눌러도 반응 없음) */}
+          <Stat label="체중" value={weight.latest ? `${weight.latest.kg}kg` : '-'} sub={weight.diff !== undefined ? `${weight.diff > 0 ? '▲' : weight.diff < 0 ? '▼' : ''}${Math.abs(weight.diff)}kg` : ''} onPress={() => goTo('weight')} />
+          <Stat label="오늘 식사" value={`${sum.mealCount}회`} sub={sum.mealG ? `${sum.mealG}g` : ''} onPress={() => goTo('log')} />
+          <Stat label="오늘 음수" value={`${sum.waterMl}ml`} sub={water ? `참고 ${water}ml` : ''} onPress={() => goTo('log')} />
+          <Stat label="배변/구토" value={`${sum.poopCount}/${sum.vomitCount}`} sub="회" onPress={() => goTo('log')} />
         </View>
         <Pressable onPress={() => setSheet('timeline')} style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: color.divider }} accessibilityRole="button" accessibilityLabel={`${pet.name}의 타임라인 보기`}>
           {memory && <Text style={{ color: color.text, fontWeight: '700', marginBottom: 2 }}>📅 {memory}</Text>}
@@ -145,61 +146,64 @@ export function HomeScreen({
         </Pressable>
       </Card>
 
-      {/* 병원 갈 때 · 응급할 때 */}
-      <View style={[s.row, { gap: 8, marginBottom: 12 }]}>
-        <Pressable onPress={() => setSheet('brief')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="병원 갈 때 요약 보기">
-          <Text style={{ fontSize: 20 }}>🏥</Text>
-          <Text style={{ color: color.text, fontWeight: '700' }}>병원 갈 때 요약</Text>
-        </Pressable>
-        <Pressable onPress={() => setSheet('emergency')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="응급 카드 보기">
-          <Text style={{ fontSize: 20 }}>🚑</Text>
-          <Text style={{ color: color.text, fontWeight: '700' }}>응급 카드</Text>
-        </Pressable>
-      </View>
-
-      {/* AI 도우미: 한 주 리포트 · 기록 보고 답하기 */}
-      <View style={[s.row, { gap: 8, marginBottom: 12 }]}>
-        <Pressable onPress={() => setSheet('aiReport')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="AI 주간 리포트 보기">
-          <Text style={{ fontSize: 20 }}>🤖</Text>
-          <Text style={{ color: color.text, fontWeight: '700' }}>AI 주간 리포트</Text>
-        </Pressable>
-        <Pressable onPress={() => setSheet('aiAsk')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="AI 에게 물어보기">
-          <Text style={{ fontSize: 20 }}>💬</Text>
-          <Text style={{ color: color.text, fontWeight: '700' }}>AI 에게 물어보기</Text>
-        </Pressable>
-      </View>
-
-      {/* 돌봄 인수인계: 진행 중·예정이면 한 줄, 아니면 작은 버튼 */}
-      {care ? (
+      {/* 돌봄 인수인계 진행 중·예정이면 맡은 사람이 바로 보게 프로필 아래 한 줄 */}
+      {care && (
         <Pressable onPress={() => setSheet('handover')} accessibilityRole="button" accessibilityLabel="돌봄 인수인계 보기">
           <Card style={{ borderLeftWidth: 4, borderLeftColor: color.primary, paddingVertical: 12 }}>
             <Text style={{ color: color.text, fontWeight: '700' }}>🧳 {care}</Text>
             <Text style={s.hint}>눌러서 체크리스트 보기 ›</Text>
           </Card>
         </Pressable>
-      ) : (
-        <Pressable onPress={() => setSheet('handover')} style={[sheetStyle, { marginBottom: 12 }]} accessibilityRole="button" accessibilityLabel="돌봄 인수인계 만들기">
-          <Text style={{ fontSize: 20 }}>🧳</Text>
-          <Text style={{ color: color.text, fontWeight: '700' }}>돌봄 인수인계 (여행·맡길 때)</Text>
-        </Pressable>
       )}
 
-      {/* 상태 */}
-      <SectionTitle title={`${pet.name} 상태`} />
-      <Card style={{ borderLeftWidth: 4, borderLeftColor: levelColor(level) }}>
-        <View style={[s.row, { justifyContent: 'space-between', marginBottom: 6 }]}>
-          <Text style={s.title}>종합</Text>
-          <LevelBadge level={level} />
+      {/* 빠른 기록: 매일 쓰는 것이라 프로필 바로 아래 (예전엔 홈 맨 아래라 폰 첫 화면에 안 보였음)
+          버튼 한 줄로 합침: 누르면 지금 시각으로 바로 기록(원탭), 길게 누르면 양·메모까지 적는 입력 창.
+          원탭이 없는 구토는 누르면 입력 창. */}
+      <SectionTitle title="빠른 기록" action={{ label: '생활일지 ›', onPress: () => goTo('log') }} />
+      <View style={[s.row, { gap: 8 }]}>
+        {QUICK.map((k) => {
+          const oneTapKind = isOneTapKind(k) ? k : null;
+          return (
+            <Pressable
+              key={k}
+              onPress={() => (oneTapKind ? void oneTap.record(pet.id, oneTapKind) : setQuick(k))}
+              onLongPress={() => setQuick(k)}
+              delayLongPress={400}
+              style={[quickStyle, noSelect]}
+              accessibilityRole="button"
+              accessibilityLabel={oneTapKind ? `${LOG_LABEL[k]} 바로 기록` : `${LOG_LABEL[k]} 기록`}
+              accessibilityHint={oneTapKind ? '누르면 지금 시각으로 바로 저장, 길게 누르면 자세히 적기' : '기록 창을 열어요'}
+            >
+              <Text style={{ fontSize: 24 }}>{LOG_EMOJI[k]}</Text>
+              <Text style={{ color: color.text, fontWeight: '600', marginTop: 4 }}>{LOG_LABEL[k]}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={[s.hint, { marginTop: 6 }]}>누르면 지금 시각으로 바로 기록 · 길게 누르면 양·메모까지 적기</Text>
+      {oneTap.done && (
+        <View style={[doneStyle, { marginTop: 8 }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          <Text style={{ flex: 1, color: color.text, fontSize: 13 }} numberOfLines={2}>
+            {oneTap.done.again ? `방금 기록했어요 (${quickText(oneTap.done.log)})` : `기록했어요 · ${quickText(oneTap.done.log)}`}
+          </Text>
+          {!oneTap.done.again && (
+            <Pressable onPress={() => void oneTap.undo()} style={undoStyle} accessibilityRole="button" accessibilityLabel="방금 기록 되돌리기">
+              <Text style={{ color: color.primary, fontWeight: '700', fontSize: 13 }}>되돌리기</Text>
+            </Pressable>
+          )}
         </View>
-        {items.map((i) => (
-          <View key={i.key} style={[s.row, { paddingVertical: 6 }]}>
-            <Text style={{ fontSize: 16 }}>{i.icon}</Text>
-            <Text style={{ flex: 1, color: color.text, lineHeight: 20 }}>{i.text}</Text>
-            {i.level !== 'ok' && <LevelBadge level={i.level} />}
-          </View>
-        ))}
-        <Text style={s.hint}>※ 기록 기반 참고 정보예요. 이상이 의심되면 수의사와 상담하세요.</Text>
-      </Card>
+      )}
+      {/* 마음 신호: 기분·행동·표정 체크 + 소리 듣기 (폰 안에서만 계산, 참고 정보) */}
+      <View style={[s.row, { gap: 8, marginTop: 8 }]}>
+        <Pressable onPress={() => setQuick('mood')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="오늘 기분과 행동 체크하기">
+          <Text style={{ fontSize: 18 }}>{LOG_EMOJI.mood}</Text>
+          <Text style={{ color: color.text, fontWeight: '600' }}>기분·행동 체크</Text>
+        </Pressable>
+        <Pressable onPress={() => setSheet('sound')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="소리 듣기">
+          <Text style={{ fontSize: 18 }}>{LOG_EMOJI.sound}</Text>
+          <Text style={{ color: color.text, fontWeight: '600' }}>소리 듣기</Text>
+        </Pressable>
+      </View>
 
       {/* 오늘 할 일 */}
       <SectionTitle title="오늘 할 일" action={{ label: '전체 일정 ›', onPress: () => goTo('schedule') }} />
@@ -243,54 +247,57 @@ export function HomeScreen({
         )}
       </Card>
 
-      {/* 빠른 기록 */}
-      <SectionTitle title="빠른 기록" action={{ label: '생활일지 ›', onPress: () => goTo('log') }} />
-      {/* 원탭 기록: 누르면 지금 시각으로 바로 저장 (아래 큰 버튼은 예전처럼 입력 창) */}
-      <View style={[s.row, { gap: 6, marginBottom: 8 }]}>
-        {ONE_TAP_KINDS.map((k) => (
-          <Pressable
-            key={k}
-            onPress={() => void oneTap.record(pet.id, k)}
-            style={oneTapStyle}
-            accessibilityRole="button"
-            accessibilityLabel={`${ONE_TAP_LABEL[k]} 바로 기록`}
-            accessibilityHint="지금 시각으로 바로 저장해요"
-          >
-            <Text style={{ color: color.primary, fontWeight: '700', fontSize: 13 }} numberOfLines={1}>
-              {LOG_EMOJI[k]} {ONE_TAP_LABEL[k]}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      {oneTap.done && (
-        <View style={doneStyle} accessibilityRole="alert" accessibilityLiveRegion="polite">
-          <Text style={{ flex: 1, color: color.text, fontSize: 13 }} numberOfLines={2}>
-            {oneTap.done.again ? `방금 기록했어요 (${quickText(oneTap.done.log)})` : `기록했어요 · ${quickText(oneTap.done.log)}`}
-          </Text>
-          {!oneTap.done.again && (
-            <Pressable onPress={() => void oneTap.undo()} style={undoStyle} accessibilityRole="button" accessibilityLabel="방금 기록 되돌리기">
-              <Text style={{ color: color.primary, fontWeight: '700', fontSize: 13 }}>되돌리기</Text>
-            </Pressable>
-          )}
+      {/* 상태 */}
+      <SectionTitle title={`${pet.name} 상태`} />
+      <Card style={{ borderLeftWidth: 4, borderLeftColor: levelColor(level) }}>
+        <View style={[s.row, { justifyContent: 'space-between', marginBottom: 6 }]}>
+          <Text style={s.title}>종합</Text>
+          <LevelBadge level={level} />
         </View>
-      )}
-      <View style={[s.row, { gap: 8 }]}>
-        {QUICK.map((k) => (
-          <Pressable key={k} onPress={() => setQuick(k)} style={quickStyle} accessibilityRole="button" accessibilityLabel={`${LOG_LABEL[k]} 기록`}>
-            <Text style={{ fontSize: 24 }}>{LOG_EMOJI[k]}</Text>
-            <Text style={{ color: color.text, fontWeight: '600', marginTop: 4 }}>{LOG_LABEL[k]}</Text>
+        {/* 줄을 누르면 관련 화면으로 (검사→건강수첩, 접종→일정, 체중→체중, 생활→생활일지) */}
+        {items.map((i) => (
+          <Pressable
+            key={i.key}
+            onPress={() => goTo(statusTarget(i.key))}
+            style={[s.row, { paddingVertical: 6 }]}
+            accessibilityRole="button"
+            accessibilityLabel={`${i.text}, 자세히 보기`}
+          >
+            <Text style={{ fontSize: 16 }}>{i.icon}</Text>
+            <Text style={{ flex: 1, color: color.text, lineHeight: 20 }}>{i.text}</Text>
+            {i.level !== 'ok' ? <LevelBadge level={i.level} /> : <Text style={{ color: color.sub }}>›</Text>}
           </Pressable>
         ))}
-      </View>
-      {/* 마음 신호: 기분·행동·표정 체크 + 소리 듣기 (폰 안에서만 계산, 참고 정보) */}
-      <View style={[s.row, { gap: 8, marginTop: 8 }]}>
-        <Pressable onPress={() => setQuick('mood')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="오늘 기분과 행동 체크하기">
-          <Text style={{ fontSize: 18 }}>{LOG_EMOJI.mood}</Text>
-          <Text style={{ color: color.text, fontWeight: '600' }}>기분·행동 체크</Text>
+        <Text style={s.hint}>※ 기록 기반 참고 정보예요. 이상이 의심되면 수의사와 상담하세요.</Text>
+      </Card>
+
+      {/* AI 도우미: 한 주 리포트 · 기록 보고 답하기 (#52, 상태 아래로) */}
+      <SectionTitle title="AI 도우미" />
+      <View style={[s.row, { gap: 8, marginBottom: 12 }]}>
+        <Pressable onPress={() => setSheet('aiReport')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="AI 주간 리포트 보기">
+          <Text style={{ fontSize: 20 }}>🤖</Text>
+          <Text style={{ color: color.text, fontWeight: '700' }}>AI 주간 리포트</Text>
         </Pressable>
-        <Pressable onPress={() => setSheet('sound')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="소리 듣기">
-          <Text style={{ fontSize: 18 }}>{LOG_EMOJI.sound}</Text>
-          <Text style={{ color: color.text, fontWeight: '600' }}>소리 듣기</Text>
+        <Pressable onPress={() => setSheet('aiAsk')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="AI 에게 물어보기">
+          <Text style={{ fontSize: 20 }}>💬</Text>
+          <Text style={{ color: color.text, fontWeight: '700' }}>AI 에게 물어보기</Text>
+        </Pressable>
+      </View>
+
+      {/* 가끔 쓰는 것은 아래 한 줄로 모음: 병원 갈 때 · 응급할 때 · 맡길 때 */}
+      <SectionTitle title="필요할 때" />
+      <View style={[s.row, { gap: 8, marginBottom: 12 }]}>
+        <Pressable onPress={() => setSheet('brief')} style={shortcutStyle} accessibilityRole="button" accessibilityLabel="병원 갈 때 요약 보기">
+          <Text style={{ fontSize: 22 }}>🏥</Text>
+          <Text style={shortcutText}>병원 요약</Text>
+        </Pressable>
+        <Pressable onPress={() => setSheet('emergency')} style={shortcutStyle} accessibilityRole="button" accessibilityLabel="응급 카드 보기">
+          <Text style={{ fontSize: 22 }}>🚑</Text>
+          <Text style={shortcutText}>응급 카드</Text>
+        </Pressable>
+        <Pressable onPress={() => setSheet('handover')} style={shortcutStyle} accessibilityRole="button" accessibilityLabel={care ? '돌봄 인수인계 보기' : '돌봄 인수인계 만들기'}>
+          <Text style={{ fontSize: 22 }}>🧳</Text>
+          <Text style={shortcutText}>돌봄 인수인계</Text>
         </Pressable>
       </View>
 
@@ -309,10 +316,11 @@ export function HomeScreen({
 
 const sheetStyle = { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: color.card, borderRadius: 14, paddingVertical: 12 };
 const skipStyle = { borderWidth: 1, borderColor: color.line, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 };
-const oneTapStyle = { flex: 1, alignItems: 'center' as const, borderWidth: 1, borderColor: color.primary, backgroundColor: color.primarySoft, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 4 };
 const doneStyle = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, backgroundColor: color.card, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 8 };
 const undoStyle = { paddingHorizontal: 10, paddingVertical: 6 };
 const quickStyle = { flex: 1, backgroundColor: color.card, borderRadius: 14, paddingVertical: 14, alignItems: 'center' as const };
+const shortcutStyle = { flex: 1, alignItems: 'center' as const, gap: 4, backgroundColor: color.card, borderRadius: 14, paddingVertical: 12 };
+const shortcutText = { color: color.text, fontWeight: '700' as const, fontSize: 13 };
 
 /** 홈 오른쪽 위 설정 버튼 (아래 탭에서 옮겨 옴) */
 function SettingsButton({ onPress }: { onPress?: () => void }) {
@@ -330,13 +338,13 @@ function SettingsButton({ onPress }: { onPress?: () => void }) {
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Stat({ label, value, sub, onPress }: { label: string; value: string; sub?: string; onPress?: () => void }) {
   return (
-    <View style={{ alignItems: 'center', flex: 1 }}>
+    <Pressable onPress={onPress} disabled={!onPress} style={{ alignItems: 'center', flex: 1 }} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${label} ${value}`}>
       <Text style={{ fontSize: 12, color: color.sub }}>{label}</Text>
       <Text style={{ fontSize: 16, fontWeight: '800', color: color.text, marginTop: 2 }}>{value}</Text>
       {!!sub && <Text style={{ fontSize: 12, color: color.sub }}>{sub}</Text>}
-    </View>
+    </Pressable>
   );
 }
 

@@ -75,7 +75,8 @@ export function statusItems(db: PetDb, petId: string, now = new Date()): StatusI
   const overdue = vaccines.filter((v) => vaccineStatus(v, now) === 'overdue');
   const soon = vaccines.filter((v) => vaccineStatus(v, now) === 'soon');
   if (overdue.length) items.push({ key: 'vac', level: 'vet', icon: '💉', text: `접종 기한 지남: ${overdue.map((v) => v.name).join(', ')}` });
-  else if (soon.length) items.push({ key: 'vac', level: 'watch', icon: '💉', text: `2주 내 접종: ${soon.map((v) => v.name).join(', ')}` });
+  // 곧 맞을 접종은 '할 일'이지 건강 이상이 아니라서 관찰 배지·종합 단계에 넣지 않음 (경고 피로 줄이기, 2026-12 디자인 점검 D3)
+  else if (soon.length) items.push({ key: 'vac', level: 'ok', icon: '💉', text: `2주 내 접종: ${soon.map((v) => v.name).join(', ')}` });
 
   const lab = db.labs.filter((l) => l.petId === petId).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
   if (lab) {
@@ -91,4 +92,12 @@ export function overallLevel(items: StatusItem[]): Level {
   if (items.some((i) => i.level === 'vet')) return 'vet';
   if (items.some((i) => i.level === 'watch')) return 'watch';
   return 'ok';
+}
+
+/** 상태 줄을 눌렀을 때 갈 탭 (검사→건강수첩, 접종→일정, 체중→체중, 나머지 생활 기록→생활일지) */
+export function statusTarget(key: string): 'health' | 'schedule' | 'weight' | 'log' {
+  if (key === 'lab') return 'health';
+  if (key === 'vac') return 'schedule';
+  if (key === 'weight') return 'weight';
+  return 'log';
 }

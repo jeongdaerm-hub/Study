@@ -36,7 +36,7 @@ export function UpdateBanner({ status, title, notes, onUpdate, onLater, actionLa
           style={[styles.btn, { backgroundColor: t.primary }, busy && styles.disabled]}
           accessibilityLabel={actionLabel}
         >
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.updateText}>{actionLabel}</Text>}
+          {busy ? <ActivityIndicator color={t.onPrimary} /> : <Text style={[styles.updateText, { color: t.onPrimary }]}>{actionLabel}</Text>}
         </Pressable>
       </View>
       {status === 'error' && <Text style={[styles.error, { color: t.danger }]}>업데이트에 실패했어요. 다시 시도해 주세요.</Text>}
