@@ -1,5 +1,5 @@
 {
- "current": "r34",
+ "current": "r35",
  "releases": [
   {
    "n": 1,
@@ -45,7 +45,7 @@
    "notes": "fix(admin): 최신본 반영하기 버튼이 GitHub 승인 페이지를 확실히 열도록",
    "tests": [],
    "at": "2026-12-09T04:59:31Z",
-   "archived": true
+   "archived": false
   },
   {
    "n": 6,
@@ -354,6 +354,16 @@
    "tests": [],
    "at": "2026-12-22T11:44:38Z",
    "archived": true
+  },
+  {
+   "n": 35,
+   "build": "1b32680-202612221522",
+   "commit": "1b32680f397e1de887b9769ae905c5c9c54e8f3e",
+   "tree": "b94e7da0c724a71e977d0fc5f81d8337844be461",
+   "notes": "Merge pull request #98 from jeongdaerm-hub/claude/breath-timer-first-tap",
+   "tests": [],
+   "at": "2026-12-22T15:25:27Z",
+   "archived": true
   }
  ],
  "events": [
@@ -526,6 +536,11 @@
    "type": "release",
    "to": "r34",
    "at": "2026-12-22T11:44:38Z"
+  },
+  {
+   "type": "release",
+   "to": "r35",
+   "at": "2026-12-22T15:25:27Z"
   }
  ]
 }
