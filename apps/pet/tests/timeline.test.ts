@@ -84,3 +84,78 @@ test('연도 묶기·날짜 표시', () => {
   assert.deepEqual(g.map((y) => y.year), ['2026', '2025', '2024']);
   assert.equal(dayLabel('2026-12-17'), '12/17(목)');
 });
+
+/* ---------- 종류별로 골라 보기 ---------- */
+import { DEFAULT_FILTERS, filteredTimeline, filterLabel, kindStats, kindStatsLine, logMoments, toggleFilter } from '../src/logic/timeline.ts';
+
+const klog = (id: string, date: string, time: string, extra: Partial<DailyLog>, petId = 'A'): DailyLog => ({ id, petId, date, time, kind: 'note', memo: '', photos: [], ...extra });
+const kdb: Db = {
+  ...empty,
+  vaccines: [vac('v1', '종합백신', '2026-12-10')],
+  logs: [
+    klog('p1', '2026-12-16', '08:00', { kind: 'poop', poop: 'normal' }),
+    klog('p2', '2026-12-16', '20:00', { kind: 'poop', poop: 'diarrhea', memo: '물처럼' }),
+    klog('v1', '2026-12-15', '09:00', { kind: 'vomit', vomit: 'hairball', photos: ['v.jpg'] }),
+    klog('v2', '2026-11-01', '09:00', { kind: 'vomit', vomit: 'food' }),
+    klog('m1', '2026-12-16', '07:00', { kind: 'meal', food: '사료', amount: 30 }),
+    klog('vB', '2026-12-16', '07:00', { kind: 'vomit', vomit: 'food' }, 'B'),
+    klog('vF', '2026-12-20', '07:00', { kind: 'vomit', vomit: 'food' }),
+  ],
+};
+
+test('골라 보기: 처음은 중요한 날만 (원래 타임라인 그대로, 생활일지 기록은 안 섞임)', () => {
+  assert.deepEqual(DEFAULT_FILTERS, ['key']);
+  const keyOnly = filteredTimeline(pet(), kdb, DEFAULT_FILTERS, TODAY);
+  assert.deepEqual(keyOnly.map((m) => m.title), buildTimeline(pet(), kdb, TODAY).map((m) => m.title));
+  assert.ok(!keyOnly.some((m) => m.kind === 'log'));
+});
+
+test('골라 보기: 구토만 고르면 구토 기록만, 다른 아이·미래 날짜는 빼고, 최근 것 먼저', () => {
+  const m = filteredTimeline(pet(), kdb, ['vomit'], TODAY);
+  assert.deepEqual(m.map((x) => x.key), ['log-v1', 'log-v2']);
+  assert.equal(m[0].title, '구토 · 헤어볼');
+  assert.equal(m[0].alert, true);
+  assert.deepEqual(m[0].photos, ['v.jpg']);
+  assert.equal(m[0].time, '09:00');
+});
+
+test('골라 보기: 배변만 고르면 같은 날 늦은 시간 먼저, 설사는 빨간 표시, 메모도 보임', () => {
+  const m = filteredTimeline(pet(), kdb, ['poop'], TODAY);
+  assert.deepEqual(m.map((x) => x.title), ['배변 · 설사', '배변 · 정상']);
+  assert.equal(m[0].alert, true);
+  assert.equal(m[0].sub, '물처럼');
+  assert.equal(m[1].alert, false);
+});
+
+test('골라 보기: 여러 개 + 중요한 날 같이 (같은 날이면 중요한 날 먼저)', () => {
+  const m = filteredTimeline(pet(), kdb, ['key', 'poop', 'vomit'], TODAY);
+  assert.ok(m.some((x) => x.title === '첫 종합백신'));
+  assert.ok(m.some((x) => x.title === '배변 · 설사'));
+  assert.ok(m.some((x) => x.title === '구토 · 사료/음식'));
+  assert.ok(!m.some((x) => x.title.startsWith('식사')));
+  const dates = m.map((x) => x.date);
+  assert.deepEqual(dates, [...dates].sort().reverse());
+  assert.deepEqual(logMoments('A', kdb.logs, [], TODAY), []);
+});
+
+test('칩 누르기: 처음에서 누르면 그것만, 그다음은 켜고 끄기, 다 끄면 처음으로', () => {
+  let f = toggleFilter(['key'], 'vomit');
+  assert.deepEqual(f, ['vomit']);
+  f = toggleFilter(f, 'poop');
+  assert.deepEqual(f, ['poop', 'vomit']);
+  f = toggleFilter(f, 'key');
+  assert.deepEqual(f, ['key', 'poop', 'vomit']);
+  f = toggleFilter(toggleFilter(toggleFilter(f, 'key'), 'poop'), 'vomit');
+  assert.deepEqual(f, ['key']);
+  assert.deepEqual(toggleFilter(['key'], 'key'), ['key']);
+  assert.equal(filterLabel('key'), '⭐ 중요한 날');
+  assert.equal(filterLabel('vomit'), '🤮 구토');
+  assert.equal(filterLabel('poop'), '💩 배변');
+});
+
+test('종류별 횟수: 7일·30일·전체·마지막 날 (미래·다른 아이 빼고)', () => {
+  const st = kindStats('A', kdb.logs, 'vomit', TODAY);
+  assert.deepEqual({ w: st.week, m: st.month, t: st.total, last: st.last }, { w: 1, m: 1, t: 2, last: '2026-12-15' });
+  assert.equal(kindStatsLine(st), `최근 7일 1번 · 30일 1번 · 전체 2번 · 마지막 ${dayLabel('2026-12-15')}`);
+  assert.equal(kindStatsLine(kindStats('A', kdb.logs, 'pee', TODAY)), '아직 기록이 없어요');
+});

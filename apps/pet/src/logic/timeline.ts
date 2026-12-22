@@ -6,15 +6,18 @@
  *  - 사진은 생활일지 사진 (날짜별로 묶음, 누르면 크게). 영수증·검사지 사진은 넣지 않음
  *  - '1년 전 오늘': 지난해들의 같은 월·일 사건
  *  - 읽기만 함 (DB 변경 없음)
+ *  - 종류별로 골라 보기: '⭐ 중요한 날'(위 목록, 처음 열면 이것) + 생활일지 종류(배변·구토 등)를 날짜 상관없이 모아 봄
  */
-import { toDateKey } from '@daro/app-core/logic.ts';
-import type { Pet, PetDb } from '../types.ts';
+import { addDays, toDateKey } from '@daro/app-core/logic.ts';
+import type { DailyLog, LogKind, Pet, PetDb } from '../types.ts';
+import { LOG_EMOJI, LOG_LABEL } from '../labels.ts';
+import { isAbnormalLog, logDetail } from './logDetail.ts';
 import { costCategory } from './costBook.ts';
 import { isParasitePrevention } from './health.ts';
 import { stageChanges } from './lifeStage.ts';
 import { text } from './emergency.ts';
 
-export type MomentKind = 'birth' | 'birthday' | 'stage' | 'joined' | 'vaccine' | 'visit' | 'weight' | 'photo';
+export type MomentKind = 'birth' | 'birthday' | 'stage' | 'joined' | 'vaccine' | 'visit' | 'weight' | 'photo' | 'log';
 
 export interface Moment {
   key: string;
@@ -25,6 +28,9 @@ export interface Moment {
   sub?: string;
   /** 그날 사진 전부 (화면에는 MAX_PHOTOS_PER_DAY장까지 작게, 누르면 전부 크게) */
   photos?: string[];
+  /** 생활일지 기록일 때: 시간('09:30')과 이상 여부(빨간 글씨) */
+  time?: string;
+  alert?: boolean;
 }
 
 export interface TimelineYear {
@@ -115,7 +121,7 @@ export function buildTimeline(pet: Pet, db: Pick<PetDb, 'vaccines' | 'visits' | 
     add({ key: `photo-${date}`, date, kind: 'photo', icon: '📷', title: photos.length > 1 ? `사진 ${photos.length}장` : '사진', photos });
   }
 
-  const rank: Record<MomentKind, number> = { birth: 0, birthday: 1, stage: 2, joined: 3, vaccine: 4, visit: 5, weight: 6, photo: 7 };
+  const rank: Record<MomentKind, number> = { birth: 0, birthday: 1, stage: 2, joined: 3, vaccine: 4, visit: 5, weight: 6, photo: 7, log: 8 };
   return out.sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : rank[a.kind] - rank[b.kind]));
 }
 
@@ -161,3 +167,107 @@ export const dayLabel = (k: string) => {
   const d = new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, Number(k.slice(8, 10)));
   return `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`;
 };
+
+/* ---------- 종류별로 골라 보기 ---------- */
+
+/** 'key' = 중요한 날(원래 타임라인), 나머지는 생활일지 종류 */
+export type TimelineFilter = 'key' | LogKind;
+
+/** 칩 순서: 많이 찾는 배변·구토를 앞에 */
+export const FILTER_ORDER: TimelineFilter[] = ['key', 'poop', 'vomit', 'pee', 'meal', 'water', 'medicine', 'mood', 'sound', 'note'];
+export const DEFAULT_FILTERS: TimelineFilter[] = ['key'];
+
+export function filterLabel(f: TimelineFilter): string {
+  if (f === 'key') return '⭐ 중요한 날';
+  if (f === 'medicine') return `${LOG_EMOJI.medicine} 투약·영양제`;
+  return `${LOG_EMOJI[f]} ${LOG_LABEL[f]}`;
+}
+
+/**
+ * 칩 누르기: 처음(중요한 날만)에서 다른 칩을 누르면 그 종류만,
+ * 그다음부터는 켜고 끄기(여러 개 같이 보기). 다 끄면 처음으로.
+ */
+export function toggleFilter(current: TimelineFilter[], f: TimelineFilter): TimelineFilter[] {
+  const isDefault = current.length === 1 && current[0] === 'key';
+  if (isDefault) return f === 'key' ? current : [f];
+  const next = current.includes(f) ? current.filter((x) => x !== f) : [...current, f];
+  if (!next.length) return [...DEFAULT_FILTERS];
+  return FILTER_ORDER.filter((x) => next.includes(x));
+}
+
+
+const timeOf = (l: DailyLog) => (typeof l.time === 'string' ? l.time : '');
+
+/** 생활일지 기록을 타임라인 한 줄로 (날짜 상관없이, 고른 종류만) */
+export function logMoments(petId: string, logs: DailyLog[], kinds: LogKind[], today = new Date()): Moment[] {
+  if (!kinds.length) return [];
+  const todayKey = toDateKey(today);
+  return logs
+    .filter((l) => l.petId === petId && kinds.includes(l.kind) && isKey(l.date) && l.date <= todayKey)
+    .map((l) => {
+      const d = logDetail(l);
+      const memo = typeof l.memo === 'string' ? l.memo.trim() : '';
+      const photos = Array.isArray(l.photos) ? l.photos.filter((p) => typeof p === 'string' && p) : [];
+      return {
+        key: `log-${l.id}`,
+        date: l.date,
+        kind: 'log' as const,
+        icon: LOG_EMOJI[l.kind] ?? '📝',
+        title: `${LOG_LABEL[l.kind] ?? '기록'}${d ? ` · ${d}` : ''}`,
+        sub: memo || undefined,
+        photos: photos.length ? photos : undefined,
+        time: timeOf(l),
+        alert: isAbnormalLog(l),
+      };
+    });
+}
+
+/** 고른 칩대로 모은 타임라인 (최근 것 먼저, 같은 날은 중요한 날 먼저, 기록은 늦은 시간 먼저) */
+export function filteredTimeline(
+  pet: Pet,
+  db: Pick<PetDb, 'vaccines' | 'visits' | 'weights' | 'logs'>,
+  filters: TimelineFilter[],
+  today = new Date(),
+  key: Moment[] = filters.includes('key') ? buildTimeline(pet, db, today) : [],
+): Moment[] {
+  const kinds = filters.filter((f): f is LogKind => f !== 'key');
+  const all = [...(filters.includes('key') ? key : []), ...logMoments(pet.id, db.logs, kinds, today)];
+  const rank = (m: Moment) => (m.kind === 'log' ? 1 : 0);
+  return all.sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    if (a.kind === 'log' && b.kind === 'log' && a.time !== b.time) return (a.time ?? '') < (b.time ?? '') ? 1 : -1;
+    return 0;
+  });
+}
+
+export interface KindStats {
+  kind: LogKind;
+  week: number;
+  month: number;
+  total: number;
+  /** 마지막 기록 날짜 */
+  last?: string;
+}
+
+/** 종류별 횟수: 최근 7일(오늘 포함) · 30일 · 전체, 마지막 날 */
+export function kindStats(petId: string, logs: DailyLog[], kind: LogKind, today = new Date()): KindStats {
+  const todayKey = toDateKey(today);
+  const weekFrom = toDateKey(addDays(today, -6));
+  const monthFrom = toDateKey(addDays(today, -29));
+  const st: KindStats = { kind, week: 0, month: 0, total: 0 };
+  for (const l of logs) {
+    if (l.petId !== petId || l.kind !== kind || !isKey(l.date) || l.date > todayKey) continue;
+    st.total++;
+    if (l.date >= monthFrom) st.month++;
+    if (l.date >= weekFrom) st.week++;
+    if (!st.last || l.date > st.last) st.last = l.date;
+  }
+  return st;
+}
+
+/** '최근 7일 1번 · 30일 3번 · 전체 12번 · 마지막 12/20(토)' (없으면 '아직 기록이 없어요') */
+export function kindStatsLine(st: KindStats): string {
+  if (!st.total) return '아직 기록이 없어요';
+  return [`최근 7일 ${st.week}번`, `30일 ${st.month}번`, `전체 ${st.total}번`, st.last ? `마지막 ${dayLabel(st.last)}` : ''].filter(Boolean).join(' · ');
+}
