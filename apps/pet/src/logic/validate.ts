@@ -187,7 +187,8 @@ export const isPet = (x: unknown): x is Pet =>
   oneOf(x, 'sex', ['M', 'F', 'U']) &&
   typeof x.neutered === 'boolean' &&
   str(x, 'birthDate') &&
-  num(x, 'createdAt');
+  num(x, 'createdAt') &&
+  (x.order === undefined || (num(x, 'order') && (x.order as number) >= 0 && (x.order as number) <= 1000));
 
 export const isVisit = (x: unknown): x is VisitRecord =>
   isObj(x) && base(x) && isDateKey(x.date) && str(x, 'hospital') && str(x, 'reason') && strArr(x, 'photos');

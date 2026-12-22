@@ -2,6 +2,10 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppInfoAndAdmin, FamilyPanel, SelectChips } from '@daro/app-core';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
+import { movePet, sortPets } from '../logic/petOrder.ts';
+import { petDisplayName } from '../logic/validate.ts';
+import { PetAvatar } from '../components/PetSwitcher.tsx';
+import type { Pet } from '../types.ts';
 import { Card, Screen, SectionTitle, s } from '../components/common.tsx';
 import { BackupCard } from './BackupCard.tsx';
 import { color, readThemeMode, saveThemeMode, type ThemeMode } from '../theme.ts';
@@ -32,6 +36,7 @@ export function SettingsScreen({ onBack }: { onBack?: () => void }) {
         <Text style={[s.hint, { marginTop: 6 }]}>
           기록은 이 폰에 저장돼요. 가족 공유를 켜면 가족과 같은 기록을 함께 보고, 앱을 지워도 다시 로그인하면 돌아와요. (사진은 각 폰에만)
         </Text>
+        {db.pets.length >= 2 && <PetOrderList />}
       </Card>
       <SectionTitle title="일정 알림" />
       <Card>
@@ -82,5 +87,55 @@ export function SettingsScreen({ onBack }: { onBack?: () => void }) {
       <FamilyPanel examplePet={current?.name ?? db.pets[0]?.name} />
       <AppInfoAndAdmin />
     </Screen>
+  );
+}
+
+/** 반려동물 보여 줄 순서: ▲▼ 로 한 칸씩, 1번이 위쪽 칩 맨 앞 (가족 폰도 같은 순서) */
+function PetOrderList() {
+  const { db, upsert } = useAppData();
+  const [busy, setBusy] = React.useState(false);
+  const pets = sortPets(db.pets);
+  const move = async (p: Pet, to: -1 | 1) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      for (const changed of movePet(db.pets, p.id, to)) await upsert('pets', changed);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={{ marginTop: 14 }}>
+      <Text style={s.title}>보여 줄 순서</Text>
+      <Text style={[s.hint, { marginTop: 2, marginBottom: 6 }]}>1번이 홈 위쪽에 맨 먼저 보여요. 가족 폰에도 같은 순서로 보여요.</Text>
+      {pets.map((p, i) => {
+        const label = petDisplayName(db.pets, p);
+        return (
+          <View key={p.id} style={[s.row, { paddingVertical: 6, gap: 8 }]}>
+            <Text style={{ width: 20, color: color.sub, fontWeight: '700' }}>{i + 1}</Text>
+            <PetAvatar pet={p} size={28} />
+            <Text style={{ flex: 1, color: color.text, fontWeight: '700' }} numberOfLines={1}>{label}</Text>
+            <OrderButton label="▲" disabled={busy || i === 0} onPress={() => void move(p, -1)} a11y={`${label} 앞으로`} />
+            <OrderButton label="▼" disabled={busy || i === pets.length - 1} onPress={() => void move(p, 1)} a11y={`${label} 뒤로`} />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function OrderButton({ label, disabled, onPress, a11y }: { label: string; disabled: boolean; onPress: () => void; a11y: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={6}
+      style={{ width: 40, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: color.line, opacity: disabled ? 0.35 : 1 }}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      accessibilityState={{ disabled }}
+    >
+      <Text style={{ color: color.text, fontWeight: '700' }}>{label}</Text>
+    </Pressable>
   );
 }

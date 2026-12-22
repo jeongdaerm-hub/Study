@@ -32,6 +32,7 @@ import { mapPhotos } from '../logic/photoRefs.ts';
 import { movePhotosOut } from '../logic/storageMigration.ts';
 import { fillEmergencyInfo, MERGE_COLLECTIONS, planMerge } from '../logic/mergePets.ts';
 import { applyRemotePhotos, referencedPhotoIds, withPhotoIdsList } from '../logic/sharedPhotos.ts';
+import { firstPet } from '../logic/petOrder.ts';
 
 /** 컬렉션별 저장 키 + 형식 검사기 */
 const COLLECTIONS: { [K in Collection]: (x: unknown) => x is PetDb[K][number] } = {
@@ -220,7 +221,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setDb(loaded);
       await saveList(keyOf('schedules'), loaded.schedules);
       const [saved] = await loadList<string>(CURRENT_KEY);
-      setCurrent(loaded.pets.some((p) => p.id === saved) ? saved : (loaded.pets[0]?.id ?? null));
+      setCurrent(loaded.pets.some((p) => p.id === saved) ? saved : (firstPet(loaded.pets)?.id ?? null));
       setReady(true);
       loadGate.open();
       if (bootOps.length) {
@@ -279,7 +280,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       await deletePhotos(photosOf(ref.current.pets.find((p) => p.id === petId) ?? {}));
       const pets = ref.current.pets.filter((p) => p.id !== petId);
       await persist('pets', pets);
-      if (currentPetId === petId) setCurrentPetId(pets[0]?.id ?? '');
+      if (currentPetId === petId) setCurrentPetId(firstPet(pets)?.id ?? '');
     },
     [persist, currentPetId, setCurrentPetId],
   );
@@ -592,7 +593,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         ok = (await persist(c, merged as never)) && ok;
       }
       for (const sch of incoming.schedules) await saveSchedule(sch);
-      if (!ref.current.pets.some((p) => p.id === currentPetId) && ref.current.pets[0]) setCurrentPetId(ref.current.pets[0].id);
+      if (!ref.current.pets.some((p) => p.id === currentPetId) && ref.current.pets[0]) setCurrentPetId(firstPet(ref.current.pets)!.id);
       return ok;
     },
     [persist, saveSchedule, currentPetId, setCurrentPetId],
@@ -716,7 +717,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const gotNewPet = (byCol.get('pets') ?? []).some((ch) => ch.data !== null);
       const counts = recordCounts(db);
       if (!db.pets.some((p) => p.id === currentPetId)) {
-        const first = db.pets[0]?.id;
+        const first = firstPet(db.pets)?.id;
         if (first) setCurrentPetId(first);
       } else if (gotNewPet && currentPetId && !counts.get(currentPetId)) {
         // 가족에 처음 들어간 폰: 기록 없는 내 반려동물 대신 가족 기록이 있는 반려동물을 보여 줌
