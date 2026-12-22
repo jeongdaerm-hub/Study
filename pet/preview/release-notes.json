@@ -1,1 +1,1 @@
-{"build": "41e35ea-202612220511", "notes": "Merge pull request #62 from jeongdaerm-hub/pet/species-view", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/50978490109"}
+{"build": "138de5f-202612220613", "notes": "감성 다듬기 PR #63: 사진 헤더·오늘 기록 고리·선 아이콘·최근 사료·약 N살", "tests": ["홈 프로필 사진 있는 아이/없는 아이", "빠른 기록 누르면 고리 숫자 올라가는지", "하단 탭 선 아이콘 라이트·다크", "식사 길게 눌러 최근 사료 칩", "반려동물 수정에서 약 3살 칩"], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/50988031208"}
