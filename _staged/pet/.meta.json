@@ -1,1 +1,1 @@
-{"commit": "401a9265458f6c8b12b0e2ed02d25ead40891cbb", "tree": "c6cbb417416b78169e99603d19878e0b97ffd8e6", "branch": "claude/pet-mind-fixes", "notes": "보안: plist 5.1.2 고정 (GHSA-rwwr-mcmf-whxp, high)", "tests": []}
+{"commit": "79e023e1aa4ae6cb10e853e38521faa338ffbf45", "tree": "c6cbb417416b78169e99603d19878e0b97ffd8e6", "branch": "main", "notes": "Merge pull request #57 from jeongdaerm-hub/claude/pet-mind-fixes", "tests": []}
