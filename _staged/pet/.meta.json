@@ -1,1 +1,1 @@
-{"commit": "a29360ec467b2fd5773a76e433b3ca4b3dcb353f", "tree": "b94e7da0c724a71e977d0fc5f81d8337844be461", "branch": "claude/breath-timer-first-tap", "notes": "다로펫 숨 세기: 첫 탭에 시계 시작 + 끝나면 진동", "tests": []}
+{"commit": "1b32680f397e1de887b9769ae905c5c9c54e8f3e", "tree": "b94e7da0c724a71e977d0fc5f81d8337844be461", "branch": "main", "notes": "Merge pull request #98 from jeongdaerm-hub/claude/breath-timer-first-tap", "tests": []}
