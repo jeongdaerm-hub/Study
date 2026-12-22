@@ -217,3 +217,19 @@ export function breathSummary(logs: DailyLog[], pet: Pick<Pet, 'id' | 'breathVet
     hard: hard.map((l) => ({ date: l.date, time: l.time })),
   };
 }
+
+/**
+ * 숨 세기 탭 (2026-12-22 대표 요청: 시작 버튼 누르자마자 시간이 가지 않게)
+ *  - 첫 탭 = 시계 시작 (그 숨은 세지 않음: 시작한 숨부터 세면 1번 많아짐)
+ *  - 그다음 탭부터 1번씩
+ */
+export interface TapState {
+  started: boolean;
+  count: number;
+}
+export const TAP_START: TapState = { started: false, count: 0 };
+export function breathTap(s: TapState): TapState {
+  return s.started ? { started: true, count: s.count + 1 } : { started: true, count: 0 };
+}
+/** '－1 잘못 눌렀어요' */
+export const breathUntap = (s: TapState): TapState => ({ ...s, count: Math.max(0, s.count - 1) });

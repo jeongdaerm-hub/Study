@@ -5,6 +5,7 @@ import type { BreathPlan, DailyLog, Pet } from '../types.ts';
 import { useAppData } from '../state/AppData.tsx';
 import { Card, Field, LevelBadge, levelColor, ViewModal, s } from '../components/common.tsx';
 import { Check } from '../components/Check.tsx';
+import { vibrateEnd } from '../components/vibrate.ts';
 import { useSaveGuard } from '../components/useSaveGuard.ts';
 import {
   BREATH_DEFAULT_MAX,
@@ -21,7 +22,11 @@ import {
   breathMax,
   breathPlanOf,
   breathSignal,
+  breathTap,
+  breathUntap,
   perMinute,
+  TAP_START,
+  type TapState,
   validateBreathPerMin,
   VET_MAX_RANGE,
 } from '../logic/breath.ts';
@@ -54,7 +59,9 @@ export function BreathScreen({ pet: petProp, onClose }: { pet: Pet; onClose: () 
   const pet = db.pets.find((p) => p.id === petProp.id) ?? petProp;
   const [phase, setPhase] = useState<Phase>('idle');
   const [sec, setSec] = useState<Sec>(30);
-  const [count, setCount] = useState(0);
+  const [tap, setTap] = useState<TapState>(TAP_START);
+  const count = tap.count;
+  const setCount = (n: number) => setTap({ ...TAP_START, count: n });
   const [left, setLeft] = useState(0);
   const [manual, setManual] = useState('');
   const [hard, setHard] = useState(false);
@@ -63,6 +70,7 @@ export function BreathScreen({ pet: petProp, onClose }: { pet: Pet; onClose: () 
   const [saved, setSaved] = useState<string | null>(null);
   const startedAt = useRef<Date>(new Date());
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const clockOn = useRef(false);
 
   const stopTimer = () => {
     if (timer.current) clearInterval(timer.current);
@@ -71,23 +79,39 @@ export function BreathScreen({ pet: petProp, onClose }: { pet: Pet; onClose: () 
   // 화면을 닫으면 시계도 멈춤
   useEffect(() => stopTimer, []);
 
+  /** 시작 버튼: 시계는 아직 안 감 (첫 숨에 동그라미를 누르면 그때부터 잼) */
   const start = () => {
     stopTimer();
-    setCount(0);
+    clockOn.current = false;
+    setTap(TAP_START);
     setHard(false);
     setSaved(null);
+    setLeft(sec);
+    setPhase('counting');
+  };
+
+  const runClock = () => {
     startedAt.current = new Date();
     const end = Date.now() + sec * 1000;
     setLeft(sec);
-    setPhase('counting');
     timer.current = setInterval(() => {
       const ms = end - Date.now();
       if (ms <= 0) {
         stopTimer();
         setLeft(0);
         setPhase('done');
+        vibrateEnd(); // 화면을 안 봐도 끝난 걸 알게 (소리는 안 냄)
       } else setLeft(Math.ceil(ms / 1000));
     }, 200);
+  };
+
+  // 빠르게 연달아 눌러도 빠지지 않게 함수형으로 더하고, 시계는 한 번만 켬
+  const onTap = () => {
+    if (!clockOn.current) {
+      clockOn.current = true;
+      runClock();
+    }
+    setTap(breathTap);
   };
 
   const cancelCount = () => {
@@ -189,7 +213,7 @@ export function BreathScreen({ pet: petProp, onClose }: { pet: Pet; onClose: () 
         phase === 'idle' ? (
           <PrimaryButton label={`${sec}초 세기 시작`} onPress={start} />
         ) : phase === 'counting' ? (
-          <PrimaryButton label="그만 세기" onPress={cancelCount} />
+          <PrimaryButton label={tap.started ? '그만 세기' : '취소'} onPress={cancelCount} />
         ) : (
           <PrimaryButton label={saving ? '저장 중…' : '생활일지에 남기기'} onPress={guard(save)} disabled={saving} />
         )
@@ -227,18 +251,22 @@ export function BreathScreen({ pet: petProp, onClose }: { pet: Pet; onClose: () 
 
       {phase === 'counting' && (
         <Card style={{ marginTop: 12, alignItems: 'center' }}>
-          <Text style={[s.title, { fontSize: 22 }]}>남은 시간 {left}초</Text>
+          <Text style={[s.title, { fontSize: 22 }]}>{tap.started ? `남은 시간 ${left}초` : '준비됐어요'}</Text>
           <Pressable
-            onPressIn={() => setCount((c) => c + 1)}
+            onPressIn={onTap}
             style={{ marginTop: 14, width: 200, height: 200, borderRadius: 100, backgroundColor: color.primary, alignItems: 'center', justifyContent: 'center' }}
             accessibilityRole="button"
-            accessibilityLabel={`숨 한 번, 지금 ${count}번`}
+            accessibilityLabel={tap.started ? `숨 한 번, 지금 ${count}번` : '첫 숨에 눌러서 시작'}
           >
-            <Text style={{ color: color.onPrimary, fontSize: 48, fontWeight: '800' }}>{count}</Text>
-            <Text style={{ color: color.onPrimary, fontSize: 16, fontWeight: '700' }}>숨 쉴 때마다 탭</Text>
+            <Text style={{ color: color.onPrimary, fontSize: tap.started ? 48 : 28, fontWeight: '800' }}>{tap.started ? count : '시작'}</Text>
+            <Text style={{ color: color.onPrimary, fontSize: 16, fontWeight: '700' }}>{tap.started ? '숨 쉴 때마다 탭' : '첫 숨에 탭'}</Text>
           </Pressable>
-          <Text style={[s.hint, { textAlign: 'center' }]}>가슴이 한 번 오르고 내리면 한 번 눌러요.</Text>
-          <Pressable onPress={() => setCount((c) => Math.max(0, c - 1))} style={{ marginTop: 8, padding: 8 }} accessibilityRole="button" accessibilityLabel="잘못 누른 한 번 빼기">
+          <Text style={[s.hint, { textAlign: 'center' }]}>
+            {tap.started
+              ? `가슴이 한 번 오르고 내리면 한 번 눌러요. ${sec}초가 되면 진동이 울리고 알아서 멈춰요.`
+              : `가슴이 올라가는 첫 숨에 누르면 그때부터 ${sec}초를 재요. 첫 탭은 시작 신호라 세지 않고, 다음 숨부터 1번이에요.`}
+          </Text>
+          <Pressable onPress={() => setTap(breathUntap)} style={{ marginTop: 8, padding: 8 }} accessibilityRole="button" accessibilityLabel="잘못 누른 한 번 빼기">
             <Text style={{ color: color.sub, fontWeight: '600' }}>－1 잘못 눌렀어요</Text>
           </Pressable>
         </Card>
