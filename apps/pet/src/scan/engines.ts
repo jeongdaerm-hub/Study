@@ -31,15 +31,16 @@ const API_URL = ((Constants.expoConfig?.extra as { apiUrl?: string } | undefined
 
 const API_ERRORS: Record<string, string> = {
   rate_limited: '잠시 후 다시 시도해 주세요. (요청이 많아요)',
-  daily_limit: '오늘 사진 분석 횟수를 다 썼어요. 내일 다시 시도해 주세요.',
+  daily_limit: '오늘 사진 분석 횟수를 다 썼어요. 밤 12시가 지나면 다시 쓸 수 있어요.',
+  quota_exhausted: '오늘 쓸 수 있는 무료 AI 횟수가 다 찼어요. (가족 모두 함께 쓰는 횟수예요) 몇 시간 뒤에 다시 쓸 수 있어요. 고른 사진은 그대로 있고, 직접 입력으로도 기록할 수 있어요.',
   too_large: '사진 용량이 너무 커요. 장수를 줄여 주세요.',
   unsupported_image: '지원하지 않는 사진 형식이에요.',
   refused: '이 사진은 분석할 수 없어요. 다른 사진으로 시도해 주세요.',
   unreadable: '글자를 읽지 못했어요. 밝은 곳에서 문서가 꽉 차게 다시 찍어 주세요.',
   too_long: '내용이 너무 많아요. 한 페이지씩 나눠서 찍어 주세요.',
-  upstream_busy: 'AI 서버가 혼잡해요. 잠시 후 다시 시도해 주세요.',
-  upstream_error: 'AI 서버에 문제가 있어요. 잠시 후 다시 시도해 주세요.',
-  timeout: '응답이 너무 오래 걸려요. 사진 장수를 줄여 다시 시도해 주세요.',
+  upstream_busy: '지금 AI가 바빠서 답을 받지 못했어요. 고른 사진은 그대로 있어요. 몇 분 뒤에 한 번만 다시 눌러 주세요.',
+  upstream_error: 'AI 쪽에 문제가 생겨 답을 받지 못했어요. 고른 사진은 그대로 있어요.',
+  timeout: '답이 너무 오래 걸려서 멈췄어요. 고른 사진은 그대로 있어요. 사진 장수를 줄이면 빨라질 수 있어요.',
   network: '인터넷 연결을 확인해 주세요.',
   unauthorized: '로그인 확인에 실패했어요. 앱을 다시 열어 주세요.',
 };

@@ -502,7 +502,8 @@ export interface ImageInput {
 }
 
 /** 서버 밖으로 알릴 오류 코드 (내부 메시지는 노출하지 않음) */
-export type ScanErrorCode = 'refused' | 'unreadable' | 'too_long' | 'upstream_busy' | 'upstream_error';
+/** quota_exhausted = AI 회사(Google 등) 하루 무료 한도가 다 참 (앱 자체 하루 한도 daily_limit 과 다름) */
+export type ScanErrorCode = 'refused' | 'unreadable' | 'too_long' | 'upstream_busy' | 'upstream_error' | 'quota_exhausted';
 export class ScanError extends Error {
   readonly code: ScanErrorCode;
   constructor(code: ScanErrorCode) {
@@ -615,7 +616,11 @@ export function geminiExtractor(client: GoogleGenAI, model = GEMINI_DEFAULT_MODE
         },
       });
     } catch (e) {
-      if (e instanceof ApiError) throw new ScanError(e.status === 429 || e.status === 503 ? 'upstream_busy' : 'upstream_error');
+      if (e instanceof ApiError) {
+        // 429 는 한도 초과: 분당 한도만 '혼잡', 하루 한도·종류 모름은 '오늘 한도 다 씀'으로 구분 (ai 함수와 같은 기준)
+        if (e.status === 429) throw new ScanError(/PerMinute|per[_ ]minute/i.test(e.message) && !/PerDay|per[_ ]day/i.test(e.message) ? 'upstream_busy' : 'quota_exhausted');
+        throw new ScanError(e.status === 503 ? 'upstream_busy' : 'upstream_error');
+      }
       throw e;
     }
     if (res.promptFeedback?.blockReason) throw new ScanError('refused');
@@ -825,7 +830,7 @@ export function createHandler(cfg: HandlerConfig) {
     } catch (e) {
       const code = e instanceof ScanError ? e.code : 'upstream_error';
       log({ event: 'scan_fail', code, ms: Date.now() - started });
-      const status = code === 'refused' || code === 'unreadable' || code === 'too_long' ? 422 : code === 'upstream_busy' ? 503 : 502;
+      const status = code === 'refused' || code === 'unreadable' || code === 'too_long' ? 422 : code === 'quota_exhausted' ? 429 : code === 'upstream_busy' ? 503 : 502;
       return reply(status, { ok: false, error: code });
     }
   };

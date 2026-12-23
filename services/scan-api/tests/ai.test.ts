@@ -82,3 +82,44 @@ test('하루 사용량 확인 실패는 혼잡과 다른 오류로', async () =>
   assert.equal((await res.json()).error, 'quota_unavailable');
   assert.equal(logs[0].error, 'quota_unavailable');
 });
+
+test('AI 회사 한도 초과: 429 + 다시 쓸 시각, 이미 아는 한도면 AI·하루 사용량 둘 다 안 씀', async () => {
+  const logs: Record<string, string | number>[] = [];
+  const retryAt = NOW.getTime() + 3_600_000;
+  let calls = 0;
+  let gates = 0;
+  let paused: AiError | null = null;
+  const call: AiCall = async () => {
+    calls++;
+    paused = new AiError('quota_exhausted', retryAt);
+    throw paused;
+  };
+  call.blocked = () => paused;
+  const h = createAiHandler({ call, allowedOrigins: [], now: () => NOW, log: (e) => logs.push(e) });
+  const gate = async () => {
+    gates++;
+    return null;
+  };
+  const first = await h(post({ species: 'dog', facts: ['a'] }), '/report', '1', 'u:q', gate);
+  assert.equal(first.status, 429);
+  assert.equal(first.headers.get('retry-after'), '3600');
+  assert.deepEqual(await first.json(), { ok: false, error: 'quota_exhausted', retryAt: new Date(retryAt).toISOString() });
+  const again = await h(post({ species: 'cat', facts: ['a'] }), '/report', '1', 'u:q', gate);
+  assert.equal(again.status, 429);
+  assert.equal((await again.json()).error, 'quota_exhausted');
+  assert.equal(calls, 1, '두 번째는 AI 를 부르지 않음');
+  assert.equal(gates, 1, '두 번째는 하루 사용량도 깎지 않음');
+  assert.equal(logs.at(-1)?.error, 'quota_exhausted_paused');
+  // 잘못된 요청은 여전히 400 (한도 안내보다 입력 검사가 먼저)
+  assert.equal((await h(post({ species: 'cat' }), '/report', '1', 'u:q', gate)).status, 400);
+});
+
+test('AI 혼잡은 503, 다시 쓸 시각을 모르면 retryAt 없음', async () => {
+  const h = make(async () => {
+    throw new AiError('upstream_busy');
+  });
+  const r = await h(post({ species: 'cat', facts: ['a'] }), '/report', '1', 'u:z');
+  assert.equal(r.status, 503);
+  assert.deepEqual(await r.json(), { ok: false, error: 'upstream_busy' });
+  assert.equal(r.headers.get('retry-after'), null);
+});
