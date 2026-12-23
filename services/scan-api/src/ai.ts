@@ -254,12 +254,16 @@ export function sanitizeAsk(x: unknown, sentFacts: string[]): AskResult {
 
 /* ───────── AI 호출 (엔진별로 끼워 넣음) ───────── */
 
-export type AiErrorCode = 'refused' | 'unreadable' | 'too_long' | 'upstream_busy' | 'upstream_error';
+/** quota_exhausted = AI 회사(Google 등) 쪽 하루 무료 한도가 다 참 (앱 자체 하루 한도 daily_limit 과 다름) */
+export type AiErrorCode = 'refused' | 'unreadable' | 'too_long' | 'upstream_busy' | 'upstream_error' | 'quota_exhausted';
 export class AiError extends Error {
   readonly code: AiErrorCode;
-  constructor(code: AiErrorCode) {
+  /** 다시 쓸 수 있을 것으로 보는 시각 (epoch ms, 모르면 없음) */
+  readonly retryAt?: number;
+  constructor(code: AiErrorCode, retryAt?: number) {
     super(code);
     this.code = code;
+    this.retryAt = retryAt;
   }
 }
 
@@ -271,7 +275,10 @@ export interface AiCallArgs {
   schema: z.ZodType;
   signal?: AbortSignal;
 }
-export type AiCall = (a: AiCallArgs) => Promise<unknown>;
+export type AiCall = ((a: AiCallArgs) => Promise<unknown>) & {
+  /** AI 회사 한도가 이미 찬 것을 알고 있으면 그 오류 (호출·하루 사용량 차감 전에 바로 답하려고) */
+  blocked?: () => AiError | null;
+};
 
 export const SCHEMAS = { bcs: BcsSchema, report: ReportSchema, ask: AskSchema } as const;
 
@@ -344,6 +351,13 @@ export function createAiHandler(cfg: AiHandlerConfig) {
     }
     const reply = (status: number, body: unknown, extra: Record<string, string> = {}) =>
       new Response(JSON.stringify(body), { status, headers: { ...HEADERS, ...cors, ...extra } });
+    /** AI 오류 응답: 한도 초과는 429, 혼잡은 503. 다시 쓸 시각을 알면 retryAt(ISO)·Retry-After 로 알려 줌 */
+    const failReply = (err: AiError) => {
+      const status = err.code === 'quota_exhausted' ? 429 : err.code === 'upstream_busy' ? 503 : err.code === 'upstream_error' ? 502 : 422;
+      const at = err.retryAt !== undefined && Number.isFinite(err.retryAt) && err.retryAt > now().getTime() ? err.retryAt : undefined;
+      const extra: Record<string, string> = at ? { 'Retry-After': String(Math.ceil((at - now().getTime()) / 1000)) } : {};
+      return reply(status, { ok: false, error: err.code, ...(at ? { retryAt: new Date(at).toISOString() } : {}) }, extra);
+    };
 
     if (req.method === 'OPTIONS') {
       return new Response(null, {
@@ -368,6 +382,13 @@ export function createAiHandler(cfg: AiHandlerConfig) {
     }
     const input = route === 'bcs' ? parseBcs(body) : route === 'report' ? parseReport(body) : parseAsk(body);
     if (typeof input === 'string') return reply(input === 'too_large' ? 413 : input === 'unsupported_image' ? 415 : 400, { ok: false, error: input });
+
+    // AI 회사 한도가 찬 걸 이미 알면: Google 을 부르지도, 앱 하루 사용량을 깎지도 않고 바로 안내
+    const pre = cfg.call.blocked?.();
+    if (pre) {
+      log({ route, status: pre.code === 'quota_exhausted' ? 429 : 503, error: `${pre.code}_paused`, ms: Date.now() - started });
+      return failReply(pre);
+    }
 
     const key = rateKey ?? `ip:${clientIp}`;
     const wait = Math.max(ipMinute.take(clientIp), minute.take(key), day.take(key));
@@ -397,10 +418,9 @@ export function createAiHandler(cfg: AiHandlerConfig) {
       log({ route, status: 200, ms: Date.now() - started });
       return reply(200, { ok: true, result });
     } catch (e) {
-      const code = e instanceof AiError ? e.code : 'upstream_error';
-      log({ route, status: 502, error: code, ms: Date.now() - started });
-      const status = code === 'upstream_busy' ? 503 : code === 'upstream_error' ? 502 : 422;
-      return reply(status, { ok: false, error: code });
+      const err = e instanceof AiError ? e : new AiError('upstream_error');
+      log({ route, status: 502, error: err.code, ms: Date.now() - started });
+      return failReply(err);
     }
   };
 }

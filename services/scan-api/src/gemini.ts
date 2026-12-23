@@ -54,7 +54,11 @@ export function geminiExtractor(client: GoogleGenAI, model = GEMINI_DEFAULT_MODE
         },
       });
     } catch (e) {
-      if (e instanceof ApiError) throw new ScanError(e.status === 429 || e.status === 503 ? 'upstream_busy' : 'upstream_error');
+      if (e instanceof ApiError) {
+        // 429 는 한도 초과: 분당 한도만 '혼잡', 하루 한도·종류 모름은 '오늘 한도 다 씀'으로 구분 (ai 함수와 같은 기준)
+        if (e.status === 429) throw new ScanError(/PerMinute|per[_ ]minute/i.test(e.message) && !/PerDay|per[_ ]day/i.test(e.message) ? 'upstream_busy' : 'quota_exhausted');
+        throw new ScanError(e.status === 503 ? 'upstream_busy' : 'upstream_error');
+      }
       throw e;
     }
     if (res.promptFeedback?.blockReason) throw new ScanError('refused');

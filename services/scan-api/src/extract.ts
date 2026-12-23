@@ -11,7 +11,8 @@ export interface ImageInput {
 }
 
 /** 서버 밖으로 알릴 오류 코드 (내부 메시지는 노출하지 않음) */
-export type ScanErrorCode = 'refused' | 'unreadable' | 'too_long' | 'upstream_busy' | 'upstream_error';
+/** quota_exhausted = AI 회사(Google 등) 하루 무료 한도가 다 참 (앱 자체 하루 한도 daily_limit 과 다름) */
+export type ScanErrorCode = 'refused' | 'unreadable' | 'too_long' | 'upstream_busy' | 'upstream_error' | 'quota_exhausted';
 export class ScanError extends Error {
   readonly code: ScanErrorCode;
   constructor(code: ScanErrorCode) {

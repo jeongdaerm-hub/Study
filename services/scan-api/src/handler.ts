@@ -186,7 +186,7 @@ export function createHandler(cfg: HandlerConfig) {
     } catch (e) {
       const code = e instanceof ScanError ? e.code : 'upstream_error';
       log({ event: 'scan_fail', code, ms: Date.now() - started });
-      const status = code === 'refused' || code === 'unreadable' || code === 'too_long' ? 422 : code === 'upstream_busy' ? 503 : 502;
+      const status = code === 'refused' || code === 'unreadable' || code === 'too_long' ? 422 : code === 'quota_exhausted' ? 429 : code === 'upstream_busy' ? 503 : 502;
       return reply(status, { ok: false, error: code });
     }
   };

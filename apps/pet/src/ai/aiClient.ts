@@ -5,24 +5,14 @@
  */
 import { useEffect, useState } from 'react';
 import { getInstallId, postJson, useFamilyOptional } from '@daro/app-core';
+import { AI_COOLDOWN_CODES, AI_COOLDOWN_MS, aiCooldownText, aiFailureText } from './aiErrors.ts';
 
 export type AiRoute = 'bcs' | 'report' | 'ask';
 export type AiState = { status: 'checking' } | { status: 'off'; why: 'no_family' | 'no_server' } | { status: 'ready'; engine: string };
 
-const ERRORS: Record<string, string> = {
-  rate_limited: '잠시 후 다시 시도해 주세요. (요청이 많아요)',
-  daily_limit: '오늘 AI 사용 한도를 다 썼어요. 내일 다시 시도해 주세요.',
-  too_large: '사진 용량이 너무 커요.',
-  unsupported_image: '지원하지 않는 사진 형식이에요.',
-  refused: 'AI 가 이 내용은 답하지 않았어요. 다른 방법으로 물어봐 주세요.',
-  unreadable: '결과를 읽지 못했어요. 다시 시도해 주세요.',
-  too_long: '내용이 너무 길어요. 짧게 다시 시도해 주세요.',
-  upstream_busy: 'AI 서버가 혼잡해요. 잠시 후 다시 시도해 주세요.',
-  upstream_error: 'AI 서버에 문제가 있어요. 잠시 후 다시 시도해 주세요.',
-  timeout: '응답이 너무 오래 걸려요. 다시 시도해 주세요.',
-  network: '인터넷 연결을 확인해 주세요.',
-  unauthorized: '로그인 확인에 실패했어요. 앱을 다시 열어 주세요.',
-};
+/** 실패 문장은 aiErrors.ts (한도 초과·혼잡 구분, 03-01 검토 문구) */
+// 실패 직후 쉬는 시간 끝 (모든 AI 기능이 같은 무료 한도를 쓰므로 화면 사이에서 함께 씀)
+let coolUntil = 0;
 
 export class AiFailure extends Error {}
 
@@ -65,10 +55,12 @@ export function useAi() {
     signal?: AbortSignal,
     progress?: { onUpload?: (fraction: number) => void; onUploaded?: () => void },
   ): Promise<T> => {
-    if (!server || !family) throw new AiFailure(ERRORS.network);
+    if (!server || !family) throw new AiFailure(aiFailureText('network', route));
+    const wait = coolUntil - Date.now();
+    if (wait > 0) throw new AiFailure(aiCooldownText(wait / 1000, route));
     const token = await family.accessToken().catch(() => null);
-    if (!token) throw new AiFailure(ERRORS.unauthorized);
-    const res = await postJson<{ ok: boolean; result?: T; error?: string }>(
+    if (!token) throw new AiFailure(aiFailureText('unauthorized', route));
+    const res = await postJson<{ ok: boolean; result?: T; error?: string; retryAt?: string }>(
       `${server.url}/functions/v1/ai/${route}`,
       { installId: await getInstallId(), ...body },
       {
@@ -82,7 +74,8 @@ export function useAi() {
     if (res.failure === 'cancelled') throw new AiFailure('cancelled');
     if (!res.ok || !res.data?.ok || res.data.result === undefined) {
       const code = res.data?.error ?? res.failure ?? 'upstream_error';
-      throw new AiFailure(ERRORS[code] ?? ERRORS.upstream_error);
+      if (AI_COOLDOWN_CODES.has(code)) coolUntil = Date.now() + AI_COOLDOWN_MS;
+      throw new AiFailure(aiFailureText(code, route, { retryAt: typeof res.data?.retryAt === 'string' ? res.data.retryAt : undefined }));
     }
     return res.data.result;
   };

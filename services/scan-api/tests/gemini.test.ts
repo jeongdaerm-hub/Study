@@ -59,7 +59,11 @@ test('Gemini 응답 → 오류 코드', async () => {
   assert.equal(await run(candidate('{"a":', 'MAX_TOKENS')), 'too_long');
   assert.equal(await run(candidate('읽을 수 없어요')), 'unreadable');
   assert.equal(await run(candidate('')), 'unreadable');
-  assert.equal(await run({ error: { code: 429, message: 'quota', status: 'RESOURCE_EXHAUSTED' } }, 429), 'upstream_busy');
+  // 429: 하루 한도·종류 모름은 '오늘 한도 다 씀', 분당 한도만 '혼잡'
+  assert.equal(await run({ error: { code: 429, message: 'quota', status: 'RESOURCE_EXHAUSTED' } }, 429), 'quota_exhausted');
+  assert.equal(await run({ error: { code: 429, message: 'quota GenerateRequestsPerDayPerProjectPerModel-FreeTier', status: 'RESOURCE_EXHAUSTED' } }, 429), 'quota_exhausted');
+  assert.equal(await run({ error: { code: 429, message: 'quota GenerateRequestsPerMinutePerProjectPerModel-FreeTier', status: 'RESOURCE_EXHAUSTED' } }, 429), 'upstream_busy');
+  assert.equal(await run({ error: { code: 503, message: 'high demand', status: 'UNAVAILABLE' } }, 503), 'upstream_busy');
   assert.equal(await run({ error: { code: 400, message: 'bad', status: 'INVALID_ARGUMENT' } }, 400), 'upstream_error');
   assert.equal(await run(candidate('```json\n' + JSON.stringify(okResult) + '\n```')), 'ok', '코드 블록으로 감싸도 읽음');
 });
