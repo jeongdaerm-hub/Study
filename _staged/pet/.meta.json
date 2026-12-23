@@ -1,1 +1,1 @@
-{"commit": "98adac3a5877c453c8e2dfcdd6f239d0732ab82c", "tree": "a2e3c7b38ded67c786aecdb6e15a05c7918d9e57", "branch": "claude/pet-ai-quota-retry", "notes": "다로펫 AI: 한도 초과 땐 재시도 멈춤, 실패 문구 구분", "tests": []}
+{"commit": "de80bb66562c67306bcf484260e8afbaeaa8c7b9", "tree": "a2e3c7b38ded67c786aecdb6e15a05c7918d9e57", "branch": "main", "notes": "Merge pull request #99 from jeongdaerm-hub/claude/pet-ai-quota-retry", "tests": []}
