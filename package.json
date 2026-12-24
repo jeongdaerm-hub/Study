@@ -36,7 +36,8 @@
     "node-forge": "1.4.4",
     "brace-expansion@^5.0.0": "5.0.13",
     "css-what": "8.1.0",
-    "plist": "5.1.2"
+    "plist": "5.1.2",
+    "css-select": "7.0.0"
   },
   "//overrides": "보안 패치(빌드 도구만, 앱에 포함 안 됨): glob·minimatch·terser·ws·cross-spawn·node-forge 취약점(2026-12 공지). 정확한 버전 고정. cross-spawn 7.1.1·node-forge 1.4.4 는 2주 미만이지만 critical/알려진 취약점이라 예외 적용. css-what 8.1.0: react-native-svg→css-select 5 경로의 moderate 3건(GHSA-4x64-245j-54h4·GHSA-2xp8-p559-r942·GHSA-9j36-46c5-8qff) 패치. Expo 가 자체 업데이트하면 제거. plist 5.1.2: expo-sharing→@expo/config-plugins→xcode→simple-plist 경로의 high 1건(GHSA-rwwr-mcmf-whxp, 2026-12 공지) 패치. 빌드 도구(iOS 설정 파일 처리)만 쓰고 앱에 포함 안 됨. 5.x 는 ESM 이지만 Node 22 의 require(esm) 로 simple-plist 에서 그대로 읽힘(확인함)"
 }
