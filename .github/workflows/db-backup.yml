@@ -1,4 +1,6 @@
-# 가족 공유 DB(Supabase) 주간 백업 — 암호화해서 GitHub 실행 결과물(artifact)로 90일 보관
+# 가족 공유 DB(Supabase) 외부 백업(선택) — 암호화해서 GitHub 실행 결과물(artifact)로 90일 보관
+#  - 기본 백업은 DB 안 주간 스냅숏(supabase/migrations/202612240001_weekly_snapshot.sql). 이건 프로젝트가 통째로 없어질 때를 대비한 추가 보관
+#  - Secrets 가 없으면 실패하지 않고 건너뜀
 #  - 매주 일요일 03:20 KST 자동 + 필요할 때 수동 (Actions → DB Backup → Run workflow)
 #  - 내보내기만 함. 운영 DB 에 쓰지 않음 (pg_dump 는 읽기 전용)
 #  - 저장소가 공개라 결과물은 반드시 암호화. 비밀번호(BACKUP_PASSPHRASE)를 잃으면 백업을 못 엶
@@ -24,13 +26,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: 설정 확인
+        id: cfg
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           PASS: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
+          # 기본 백업은 DB 안 주간 스냅숏(pg_cron). 이 외부 백업은 Secrets 를 넣었을 때만 도는 추가 보관
           if [ -z "$DB_URL" ] || [ -z "$PASS" ]; then
-            echo "::error::저장소 Secrets 에 SUPABASE_DB_URL 과 BACKUP_PASSPHRASE 가 필요해요 (docs/backup.md)"
-            exit 1
+            echo "::notice::Secrets(SUPABASE_DB_URL, BACKUP_PASSPHRASE)가 없어 외부 백업은 건너뜀. DB 안 주간 스냅숏은 따로 돌아요 (docs/backup.md)"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           if [ "${#PASS}" -lt 20 ]; then
             echo "::error::BACKUP_PASSPHRASE 는 20자 이상으로 정해 주세요"
@@ -38,6 +43,7 @@ jobs:
           fi
 
       - name: '내보내기 (public 스키마 = 구조 + 데이터, 읽기 전용)'
+        if: steps.cfg.outputs.skip != 'true'
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
@@ -51,6 +57,7 @@ jobs:
           test -s "$RUNNER_TEMP/bk/daro-public.dump"
 
       - name: 백업 파일이 열리는지 확인 (내용은 출력 안 함)
+        if: steps.cfg.outputs.skip != 'true'
         run: |
           set -euo pipefail
           docker run --rm -v "$RUNNER_TEMP/bk:/out" postgres:17 \
@@ -61,6 +68,7 @@ jobs:
           echo "### 🗄️ DB 백업 ${STAMP} — 표 데이터 ${TABLES}개 (암호화, 90일 보관)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 암호화 (AES-256)
+        if: steps.cfg.outputs.skip != 'true'
         env:
           PASS: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
@@ -72,6 +80,7 @@ jobs:
           ls -l
 
       - uses: actions/upload-artifact@v4
+        if: steps.cfg.outputs.skip != 'true'
         with:
           name: daro-db-${{ env.STAMP }}
           path: ${{ runner.temp }}/bk/daro-public-${{ env.STAMP }}.dump.gpg
