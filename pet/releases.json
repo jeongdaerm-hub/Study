@@ -1,5 +1,5 @@
 {
- "current": "r36",
+ "current": "r37",
  "releases": [
   {
    "n": 1,
@@ -74,7 +74,7 @@
     "➕ 기록 안 됨 줄을 누르면 식사 기록으로 바뀌고 식사 횟수가 늘어난다"
    ],
    "at": "2026-12-12T04:22:30Z",
-   "archived": true
+   "archived": false
   },
   {
    "n": 8,
@@ -374,6 +374,16 @@
    "tests": [],
    "at": "2026-12-23T00:19:50Z",
    "archived": true
+  },
+  {
+   "n": 37,
+   "build": "8c134bd-202612240209",
+   "commit": "8c134bd6b342ca5d9b46590ad5f03b6637d82b06",
+   "tree": "8455e246f499da73862ac45aa48b7e2fabfdd03d",
+   "notes": "Merge pull request #101 from jeongdaerm-hub/ops/fix-domutils",
+   "tests": [],
+   "at": "2026-12-24T05:45:22Z",
+   "archived": true
   }
  ],
  "events": [
@@ -556,6 +566,11 @@
    "type": "release",
    "to": "r36",
    "at": "2026-12-23T00:19:50Z"
+  },
+  {
+   "type": "release",
+   "to": "r37",
+   "at": "2026-12-24T05:45:22Z"
   }
  ]
 }
