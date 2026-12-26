@@ -1,5 +1,5 @@
 {
- "current": "r37",
+ "current": "r38",
  "releases": [
   {
    "n": 1,
@@ -89,7 +89,7 @@
     "사진으로 불러오기(건강수첩)의 촬영 버튼도 같은 방식으로 동작한다"
    ],
    "at": "2026-12-12T09:20:46Z",
-   "archived": true
+   "archived": false
   },
   {
    "n": 9,
@@ -384,6 +384,16 @@
    "tests": [],
    "at": "2026-12-24T05:45:22Z",
    "archived": true
+  },
+  {
+   "n": 38,
+   "build": "61a623c-202612260615",
+   "commit": "61a623c209a2c6d5484a750faa8074b0ec1e8ec9",
+   "tree": "5de02b259d88f157b4feb8572f422fb2225ef381",
+   "notes": "Merge pull request #102 from jeongdaerm-hub/claude/pet-same-as-yesterday",
+   "tests": [],
+   "at": "2026-12-26T06:18:08Z",
+   "archived": true
   }
  ],
  "events": [
@@ -571,6 +581,11 @@
    "type": "release",
    "to": "r37",
    "at": "2026-12-24T05:45:22Z"
+  },
+  {
+   "type": "release",
+   "to": "r38",
+   "at": "2026-12-26T06:18:08Z"
   }
  ]
 }
