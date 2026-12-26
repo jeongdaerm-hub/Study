@@ -27,6 +27,7 @@ import { isFeeder, isLab, isLog, isPet, isSchedule, isVaccine, isVisit, isWeight
 import { PET_CHANNEL, schedulePetReminder } from '../notifications.ts';
 import { buildSample } from '../data/sample.ts';
 import { DEFAULT_NOTIFY, dailySummaries, readNotifySettings, reminderSig, reminderTargets, type NotifySettings } from '../logic/reminders.ts';
+import { DEFAULT_EVENING, eveningNotices, eveningSig, planEvening, readEveningSettings, type EveningBook, type EveningSettings } from '../logic/eveningNudge.ts';
 import { BACKUP_COLLECTIONS, mergeRestore } from '../logic/backup.ts';
 import { mapPhotos } from '../logic/photoRefs.ts';
 import { movePhotosOut } from '../logic/storageMigration.ts';
@@ -53,6 +54,9 @@ const REPLAN_MS = 6 * 60 * 60 * 1000;
 const SCHEDULE_NOTIFS_KEY = storageKey('pet', 'schedule-notifs', 1);
 const SUMMARY_NOTIFS_KEY = storageKey('pet', 'summary-notifs', 1);
 const NOTIFY_SETTINGS_KEY = storageKey('pet', 'notify-settings', 1);
+/** 저녁 기록 알림: 설정과, 이 폰이 건 알림 장부 (둘 다 폰마다) */
+const EVENING_SETTINGS_KEY = storageKey('pet', 'evening-settings', 1);
+const EVENING_NOTIFS_KEY = storageKey('pet', 'evening-notifs', 1);
 type NotifBook = Record<string, { id: string; sig: string }>;
 const CURRENT_KEY = storageKey('pet', 'current', 2);
 
@@ -120,6 +124,10 @@ interface AppData {
   /** 이 폰의 일정 알림 방식 (일정마다 / 하루 한 번 요약) */
   notify: NotifySettings;
   setNotify: (n: NotifySettings) => Promise<void>;
+  /** 이 폰의 저녁 기록 알림 (기본 꺼짐) */
+  evening: EveningSettings;
+  /** 저장. 켤 때 폰 알림 권한이 없으면 false (설정은 저장됨) */
+  setEvening: (e: EveningSettings) => Promise<boolean>;
   /** 사진 인식 결과 저장 → 기록 + 일정 동기화 */
   importScan: (petId: string, items: ImportItem[], opts: ImportOptions) => Promise<ImportSummary>;
 }
@@ -159,6 +167,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [currentPetId, setCurrent] = useState<string | null>(null);
   const [saveError, setSaveError] = useState(false);
   const [notify, setNotifyState] = useState<NotifySettings>(DEFAULT_NOTIFY);
+  const [evening, setEveningState] = useState<EveningSettings>(DEFAULT_EVENING);
   // 최신 데이터는 ref 가 기준 (persist·최초 로드에서만 바꿈). 그리기 때 덮어쓰면 아직 반영 안 된 옛 화면 값으로 되돌아갈 수 있음
   const ref = useRef(db);
   /** 같은 목록의 저장소 쓰기를 순서대로 → 늦게 끝난 옛 쓰기가 새 값을 덮지 않음 */
@@ -217,6 +226,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       loaded.schedules = loaded.schedules.map((item) => (isAutoDose(item) ? item : rollForward(item)));
       const [savedNotify] = await loadList<NotifySettings>(NOTIFY_SETTINGS_KEY);
       setNotifyState(readNotifySettings(savedNotify));
+      const [savedEvening] = await loadList<EveningSettings>(EVENING_SETTINGS_KEY);
+      setEveningState(readEveningSettings(savedEvening));
       ref.current = loaded;
       setDb(loaded);
       await saveList(keyOf('schedules'), loaded.schedules);
@@ -535,6 +546,43 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     await saveList(NOTIFY_SETTINGS_KEY, [v]);
   }, []);
 
+  /** 저녁 기록 알림 맞추기 (한 번에 하나씩): 앞으로 7일 치를 걸어 두고, 오늘 기록이 생기면 오늘 것을 취소 */
+  const eveningRef = useRef(evening);
+  eveningRef.current = evening;
+  const eveningChain = useRef<Promise<void>>(Promise.resolve());
+  const syncEvening = useCallback(() => {
+    const run = async () => {
+      const cur = ref.current;
+      const [raw] = await loadList<EveningBook>(EVENING_NOTIFS_KEY);
+      const book: EveningBook = { ...(raw && typeof raw === 'object' ? raw : {}) };
+      const plan = planEvening(book, eveningNotices(eveningRef.current, cur.pets, cur.logs, cur.weights, new Date()));
+      if (!plan.cancel.length && !plan.add.length) return;
+      for (const k of plan.cancel) {
+        await cancelReminder(book[k].id);
+        delete book[k];
+      }
+      for (const n of plan.add) {
+        const id = await scheduleReminder({ title: n.title, body: n.body, dateTime: n.at.toISOString(), remindBefore: 0, repeat: 'none', done: false, channelId: PET_CHANNEL }).catch(() => undefined);
+        if (id) book[n.key] = { id, sig: eveningSig(n) };
+      }
+      await saveList(EVENING_NOTIFS_KEY, [book]);
+    };
+    const next = eveningChain.current.then(run, run).catch(() => undefined);
+    eveningChain.current = next;
+    return next;
+  }, []);
+
+  useEffect(() => {
+    if (ready) void syncEvening();
+  }, [ready, db.pets, db.logs, db.weights, evening, syncEvening]);
+
+  const setEvening = useCallback(async (e: EveningSettings) => {
+    const v = readEveningSettings(e);
+    setEveningState(v);
+    await saveList(EVENING_SETTINGS_KEY, [v]);
+    return v.on ? initNotifications('반려동물 일정', PET_CHANNEL).catch(() => false) : true;
+  }, []);
+
   useEffect(() => {
     if (ready) void tickAutoDoses();
   }, [ready, db.schedules, tickAutoDoses]);
@@ -547,6 +595,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       void tickAutoDoses();
       void replanReminders();
       void syncScheduleReminders();
+      void syncEvening();
     }, 60_000);
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') {
@@ -558,7 +607,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       clearInterval(timer);
       sub.remove();
     };
-  }, [ready, tickFeeders, tickAutoDoses, syncScheduleReminders]);
+  }, [ready, tickFeeders, tickAutoDoses, syncScheduleReminders, syncEvening]);
 
   const saveFeeder = useCallback(
     async (f: FeederPlan) => {
@@ -770,8 +819,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       syncSource,
       notify,
       setNotify,
+      evening,
+      setEvening,
     }),
-    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, mergePets, saveSchedule, toggleScheduleDone, recordDose, saveVaccine, saveFeeder, loadSample, restoreBackup, importScan, syncSource, notify, setNotify],
+    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, mergePets, saveSchedule, toggleScheduleDone, recordDose, saveVaccine, saveFeeder, loadSample, restoreBackup, importScan, syncSource, notify, setNotify, evening, setEvening],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

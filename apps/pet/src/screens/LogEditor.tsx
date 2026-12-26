@@ -164,6 +164,7 @@ export function LogEditor({
       <Label>날짜·시간</Label>
       <DateTimeField value={when} onChange={setWhen} maximumDate={new Date()} />
 
+      {!!initial?.copiedFrom && <Text style={[s.hint, { marginTop: 8 }]}>🔁 '어제랑 같게'로 옮긴 기록이에요. 확인하고 저장하면 '전날 복사' 표시가 사라져요.</Text>}
       {kind === 'meal' && (
         <>
           <Field label="사료·간식" value={food} onChangeText={setFood} placeholder="예) 연어 사료" maxLength={LIMITS.short} />

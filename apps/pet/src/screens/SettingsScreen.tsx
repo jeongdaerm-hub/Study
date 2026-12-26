@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { AppInfoAndAdmin, FamilyPanel, SelectChips } from '@daro/app-core';
+import { AppInfoAndAdmin, FamilyPanel, notificationsSupported, SelectChips } from '@daro/app-core';
 import { useAppData, useCurrentPet } from '../state/AppData.tsx';
 import { movePet, sortPets } from '../logic/petOrder.ts';
 import { petDisplayName } from '../logic/validate.ts';
@@ -10,6 +10,7 @@ import { Card, Screen, SectionTitle, s } from '../components/common.tsx';
 import { BackupCard } from './BackupCard.tsx';
 import { color, readThemeMode, saveThemeMode, type ThemeMode } from '../theme.ts';
 import { SUMMARY_HOURS, type NotifyMode } from '../logic/reminders.ts';
+import { EVENING_HOURS } from '../logic/eveningNudge.ts';
 
 /**
  * 설정
@@ -65,6 +66,7 @@ export function SettingsScreen({ onBack }: { onBack?: () => void }) {
           {' '}이 폰에만 적용돼요.
         </Text>
       </Card>
+      <EveningCard />
       <SectionTitle title="화면 모드" />
       <Card>
         <SelectChips<ThemeMode>
@@ -88,6 +90,50 @@ export function SettingsScreen({ onBack }: { onBack?: () => void }) {
       <BackupCard />
       <AppInfoAndAdmin />
     </Screen>
+  );
+}
+
+/** 저녁 기록 알림: 켜기·끄기 + 시각. 기본 꺼짐, 이 폰에만 */
+function EveningCard() {
+  const { evening, setEvening } = useAppData();
+  // 켰는데 폰이 알림을 막아 둔 경우
+  const [blocked, setBlocked] = React.useState(false);
+  const change = async (next: typeof evening) => {
+    const allowed = await setEvening(next);
+    setBlocked(next.on && notificationsSupported && !allowed);
+  };
+  return (
+    <>
+      <SectionTitle title="저녁 기록 알림" />
+      <Card>
+        <SelectChips<'off' | 'on'>
+          options={[
+            { value: 'off', label: '끄기' },
+            { value: 'on', label: '🌙 켜기' },
+          ]}
+          value={evening.on ? 'on' : 'off'}
+          onChange={(v) => void change({ ...evening, on: v === 'on' })}
+        />
+        {evening.on && (
+          <View style={{ marginTop: 10 }}>
+            <Text style={[s.sub, { marginBottom: 6 }]}>알림 받을 시각</Text>
+            <SelectChips<number>
+              options={EVENING_HOURS.map((h) => ({ value: h, label: `오후 ${h - 12}시` }))}
+              value={evening.hour}
+              onChange={(hour) => void change({ ...evening, hour })}
+            />
+          </View>
+        )}
+        <Text style={[s.hint, { marginTop: 6 }]}>
+          {evening.on
+            ? '그날 직접 남긴 기록이 없는 아이가 있을 때만 하루 한 번 알려 줘요. 가족이 다른 폰에서 적은 기록은 이 폰에서 앱을 한 번 열어야 알 수 있어요. 앱을 일주일 넘게 안 열면 알림도 쉬어요.'
+            : '켜면 저녁에 하루 한 번 오늘 어땠는지 물어봐요. 그날 이미 기록했으면 울리지 않아요.'}
+          {' '}이 폰에만 적용돼요.
+        </Text>
+        {blocked && <Text style={[s.hint, { color: color.danger }]}>⚠️ 폰에서 다로펫 알림이 꺼져 있어요. 폰 설정 → 앱 → 다로펫 → 알림을 켜 주세요.</Text>}
+        {evening.on && !notificationsSupported && <Text style={[s.hint, { color: color.warn }]}>※ 인터넷 브라우저에서는 알림이 울리지 않아요. 폰에 설치한 다로펫 앱에서 켜 주세요.</Text>}
+      </Card>
+    </>
   );
 }
 

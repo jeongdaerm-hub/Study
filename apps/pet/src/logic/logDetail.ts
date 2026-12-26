@@ -6,9 +6,12 @@ import { soundDetail } from './sound.ts';
 import { breathDetail, BREATH_DEFAULT_MAX } from './breath.ts';
 import { poopScoreLabel } from './poopScore.ts';
 
+/** '어제랑 같게'로 옮긴 기록 표시 (지난 날짜를 볼 때도 맞는 말이 되게 '전날') */
+export const copiedMark = (l: Pick<DailyLog, 'copiedFrom'>): string => (l.copiedFrom ? '🔁 전날 복사' : '');
+
 /** species: 강아지면 '정해진 곳 밖' 같은 강아지 말로 (모르면 예전 말 그대로) */
 export function logDetail(l: DailyLog, species?: Species): string {
-  if (l.kind === 'meal') return [l.food, l.amount ? `${l.amount}g` : ''].filter(Boolean).join(' · ');
+  if (l.kind === 'meal') return [l.food, l.amount ? `${l.amount}g` : '', copiedMark(l)].filter(Boolean).join(' · ');
   if (l.kind === 'water') return l.amount ? `${l.amount}ml` : '';
   if (l.kind === 'poop' && l.poop) return [POOP_LABEL[l.poop], poopScoreLabel(l)].filter(Boolean).join(' · ');
   if (l.kind === 'pee' && l.pee) return peeLabel(l.pee, species);
@@ -18,7 +21,7 @@ export function logDetail(l: DailyLog, species?: Species): string {
   if (l.kind === 'sound') return soundDetail(l);
   if (l.kind === 'breath') return breathDetail(l);
   // 영양제는 이름표(logLabel)가 이미 '영양제'라 설명에 또 붙이지 않음 (2026-12 웹 점검 B9: '투약 · 🌿 영양제'로 보이던 문제)
-  if (l.kind === 'medicine') return [l.medicine, l.dose ? DOSE_LABEL[l.dose] : ''].filter(Boolean).join(' · ');
+  if (l.kind === 'medicine') return [l.medicine, l.dose ? DOSE_LABEL[l.dose] : '', copiedMark(l)].filter(Boolean).join(' · ');
   return '';
 }
 

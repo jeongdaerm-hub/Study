@@ -54,6 +54,7 @@ export function VetBriefScreen({ pet, onClose }: { pet: Pet; onClose: () => void
         >
           {b.meals.days > 0 && <Text style={s.sub}>기록한 {b.meals.days}일 기준</Text>}
           {b.autoMeals > 0 && <Text style={s.hint}>자동 급식기 기록 {b.autoMeals}회는 뺐어요. 실제로 먹은 양과 다를 수 있어서요.</Text>}
+          {!!b.copiedMeals && <Text style={s.hint}>이 중 {b.copiedMeals}회는 전날 기록을 그대로 옮긴 거예요. 실제로 먹은 양과 다를 수 있어요.</Text>}
         </Row>
         <Row label="음수" value={b.water.days ? `하루 평균 ${b.water.perDayMl}ml` : '기록 없음'}>
           {b.water.days > 0 && <Text style={s.sub}>기록한 {b.water.days}일 기준</Text>}
