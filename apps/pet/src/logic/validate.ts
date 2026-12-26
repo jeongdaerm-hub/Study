@@ -232,6 +232,7 @@ export const isLog = (x: unknown): x is DailyLog =>
   (x.face === undefined || isFaceScores(x.face)) &&
   (x.dose === undefined || oneOf(x, 'dose', ['given', 'skipped'])) &&
   (x.supplement === undefined || typeof x.supplement === 'boolean') &&
+  (x.copiedFrom === undefined || isDateKey(x.copiedFrom)) &&
   strArr(x, 'photos');
 
 const isDays = (v: unknown) =>

@@ -36,6 +36,8 @@ export interface VetBrief {
   meals: { days: number; perDayG?: number; perDayCount?: number };
   /** 자동 급식기가 만든 기록 수 (실제로 먹은 양과 다를 수 있음) */
   autoMeals: number;
+  /** '어제랑 같게'로 옮긴 식사 기록 수 (평균에는 들어 있음, 실제로 먹은 양과 다를 수 있음). 없으면 칸도 없음 */
+  copiedMeals?: number;
   water: { days: number; perDayMl?: number };
   poopCount: number;
   poopIssues: BriefEvent[];
@@ -80,6 +82,7 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
   const mealDays = new Map<string, { g: number; n: number }>();
   const waterDays = new Map<string, number>();
   let autoMeals = 0;
+  let copiedMeals = 0;
   const poopIssues: BriefEvent[] = [];
   const vomits: BriefEvent[] = [];
   const peeIssues: BriefEvent[] = [];
@@ -94,6 +97,7 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
         autoMeals++;
         continue;
       }
+      if (l.copiedFrom) copiedMeals++;
       const d = mealDays.get(l.date) ?? { g: 0, n: 0 };
       d.g += l.amount ?? 0;
       d.n += 1;
@@ -153,6 +157,7 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
       perDayCount: mealList.length ? Math.round((mealList.reduce((a, d) => a + d.n, 0) / mealList.length) * 10) / 10 : undefined,
     },
     autoMeals,
+    ...(copiedMeals ? { copiedMeals } : {}),
     water: { days: waterList.length, perDayMl: avg(waterList) },
     poopCount,
     poopIssues: poopIssues.sort(byTime),
@@ -243,6 +248,7 @@ export function vetBriefText(b: VetBrief): string {
       : '식사: 직접 남긴 기록 없음',
   );
   if (b.autoMeals) L.push(`(자동 급식기 기록 ${b.autoMeals}회는 위 평균에서 뺐어요. 실제로 먹은 양과 다를 수 있어요)`);
+  if (b.copiedMeals) L.push(`(식사 기록 중 ${b.copiedMeals}회는 전날 기록을 그대로 옮긴 거예요. 실제로 먹은 양과 다를 수 있어요)`);
   L.push(b.water.days ? `음수: 기록한 ${b.water.days}일 평균 하루 ${b.water.perDayMl}ml` : '음수: 기록 없음');
   L.push(`배변: ${b.poopCount}회, 이상 ${b.poopIssues.length}회`);
   b.poopIssues.forEach((e) => L.push(`  · ${ev(e)}`));

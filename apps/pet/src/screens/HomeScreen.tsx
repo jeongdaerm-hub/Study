@@ -34,6 +34,7 @@ import { useOneTap } from '../components/useOneTap.ts';
 import { quickKinds, walkDay } from '../logic/speciesView.ts';
 import { dayProgress, progressLine, recordStreak } from '../logic/delight.ts';
 import { ProgressRing } from '../components/ProgressRing.tsx';
+import { SameAsYesterday } from '../components/SameAsYesterday.tsx';
 import { PhotoImage } from '../components/PhotoImage.tsx';
 
 
@@ -244,6 +245,8 @@ export function HomeScreen({
           )}
         </View>
       )}
+      {/* 어제랑 같게: 어제 밥·약 기록을 골라 오늘로 (펫을 바꾸면 열린 줄·되돌리기도 새로) */}
+      <SameAsYesterday key={pet.id} pet={pet} />
       {/* 마음 신호: 기분·행동·표정 체크 + 소리 듣기 (폰 안에서만 계산, 참고 정보) */}
       <View style={[s.row, { gap: 8, marginTop: 8 }]}>
         <Pressable onPress={() => setQuick('mood')} style={sheetStyle} accessibilityRole="button" accessibilityLabel="오늘 기분과 행동 체크하기">

@@ -4,6 +4,8 @@
  *  - 기록을 안 한 날은 '안 먹음'이 아니라 '모름'으로 보고 계산에서 뺌
  *  - 오알림 막기: 평소 기록이 7일 이상, 최근 기록이 2일 이상일 때만, 그리고 차이가 충분히 클 때만
  *  - 자동 급식기 기록은 '준 양'이라 실제로 먹은 양과 달라서 식사 계산에서 뺌
+ *  - '어제랑 같게'로 옮긴 식사가 있는 날은 먹은 양을 본 게 아니라서 '최근'에서 뺌 (줄었는데 '비슷해요'로 보이지 않게).
+ *    '평소' 쪽에는 그대로 씀 (평소 주던 양이라, 빼면 진짜로 줄었을 때 비교할 것이 없어짐)
  *  - 참고 정보이고 진단이 아님
  */
 import { addDays, toDateKey } from '@daro/app-core/logic.ts';
@@ -35,6 +37,8 @@ export interface UnusualResult {
   items: Unusual[];
   /** 비교할 만큼 기록이 있던 항목 */
   checked: UnusualKey[];
+  /** 최근 식사가 '어제랑 같게' 기록이라 식사를 비교하지 못했으면 true */
+  mealCopied?: boolean;
 }
 
 interface Rule {
@@ -54,6 +58,9 @@ interface Rule {
 
 const amountSum = (list: DailyLog[]) => list.reduce((a, l) => a + (typeof l.amount === 'number' && l.amount > 0 ? l.amount : 0), 0);
 const manualMeals = (logs: DailyLog[]) => logs.filter((l) => l.kind === 'meal' && !l.feederId);
+
+const hasCopiedMeal = (logs: DailyLog[]) => logs.some((l) => l.kind === 'meal' && !!l.copiedFrom);
+const isMealRule = (r: Pick<Rule, 'key'>) => r.key === 'mealG' || r.key === 'mealCount';
 
 const RULES: Rule[] = [
   {
@@ -127,13 +134,18 @@ export function findUnusual(logs: DailyLog[], weights: WeightEntry[], petId: str
   const items: Unusual[] = [];
   const checked: UnusualKey[] = [];
   let mealGChecked = false;
+  let mealCopied = false;
   for (const r of RULES) {
     // 식사량(g)을 비교할 수 있으면 횟수는 안 봄 (같은 이야기를 두 번 하지 않게)
     if (r.key === 'mealCount' && mealGChecked) continue;
     const vals = (ds: string[]) => ds.map((d) => r.day(byDate.get(d) ?? [])).filter((x): x is number => x !== undefined);
-    const rv = vals(recentDates);
+    const rv = vals(isMealRule(r) ? recentDates.filter((d) => !hasCopiedMeal(byDate.get(d) ?? [])) : recentDates);
     const bv = vals(baseDates);
-    if (rv.length < MIN_RECENT_DAYS || bv.length < MIN_BASE_DAYS) continue;
+    if (rv.length < MIN_RECENT_DAYS || bv.length < MIN_BASE_DAYS) {
+      // 기록은 충분한데 옮긴 기록이라 못 본 경우만 표시
+      if (isMealRule(r) && bv.length >= MIN_BASE_DAYS && vals(recentDates).length >= MIN_RECENT_DAYS) mealCopied = true;
+      continue;
+    }
     const base = avg(bv);
     if (base <= 0) continue;
     checked.push(r.key);
@@ -181,14 +193,15 @@ export function findUnusual(logs: DailyLog[], weights: WeightEntry[], petId: str
       }
     }
   }
-  return { items, checked };
+  return { items, checked, ...(mealCopied ? { mealCopied } : {}) };
 }
 
 const LABEL: Record<UnusualKey, string> = { water: '물', mealG: '식사', mealCount: '식사', peeCount: '소변', weight: '체중' };
 
 /** 평소와 비슷할 때 한 줄 (비교할 기록이 있을 때만) */
 export function usualLine(r: UnusualResult): string | undefined {
-  if (r.items.length || !r.checked.length) return undefined;
+  const copied = r.mealCopied ? "최근 식사는 '어제랑 같게' 기록이라 평소와 비교하지 않았어요." : undefined;
+  if (r.items.length || !r.checked.length) return copied;
   const names = [...new Set(r.checked.map((k) => LABEL[k]))];
-  return `${names.join('·')} 평소(2주)와 비슷해요.`;
+  return [`${names.join('·')} 평소(2주)와 비슷해요.`, copied].filter(Boolean).join(' ');
 }

@@ -224,6 +224,8 @@ export interface DailyLog {
   breathCount?: number;
   /** breath: 숨쉬기 힘들어 보였음 (입 벌리고 숨쉼·배로 힘들게 쉼 등) → 숫자와 상관없이 바로 병원 */
   breathHard?: boolean;
+  /** meal·medicine: '어제랑 같게'로 옮긴 기록이면 원래 날짜 (YYYY-MM-DD). 사람이 고쳐 저장하면 없어짐. 예전 앱은 이 칸을 모르고 그냥 둠 */
+  copiedFrom?: string;
 }
 
 /* ───────── 자동 급식기 ───────── */
