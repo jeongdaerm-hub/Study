@@ -1,1 +1,1 @@
-{"build": "8c134bd-202612240209", "notes": "Merge pull request #101 from jeongdaerm-hub/ops/fix-domutils", "tests": [], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/51488681322"}
+{"build": "1160156-202612260545", "notes": "어제랑 같게 버튼, 저녁 기록 알림(켜기·끄기)", "tests": ["홈 빠른 기록 아래 [어제랑 같게] → 어제 밥이 골라져 있고 약은 안 골라져 있다", "옮긴 뒤 생활일지에 '전날 복사'가 보이고, 홈의 [되돌리기]로 지워진다", "설정 → 저녁 기록 알림 켜기 → 기록이 없는 날 정한 시각에 한 번 울린다", "오늘 기록을 하나 남긴 날은 저녁 알림이 울리지 않는다", "일정 알림·원탭 기록이 예전 그대로 된다"], "approveUrl": "https://github.com/jeongdaerm-hub/Study/actions/runs/51904766956"}
