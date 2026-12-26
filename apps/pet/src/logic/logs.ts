@@ -12,21 +12,30 @@ const SEVERITY: Record<PoopStatus, number> = { normal: 0, hard: 1, soft: 1, none
 
 /**
  * 배변 신호 (최근 7일)
+ * - 오늘·어제 중 하루에 설사 3회 이상, 7점(물 같은 변) 2회 이상, 또는 설사+구토 → 오늘 안에 병원 상담
+ *   (2026-12-26 COO 배정 1번 · 03-01 근거 VCA·Merck). 혈변도 있으면 혈변 안내를 앞에 함께 보여 줌
  * - 혈변 1회라도 → 병원 권장
  * - 이상 배변 2일 연속 → 병원 권장
  * - 이상 배변 있음 → 관찰
+ * - 같은 날 실제 배변(정상 포함) 기록이 있으면 그날의 '변 안 눔(none)'은 무시 (01 12-26 P3: 과잉 경고 방지)
+ *
+ * viewingPast: 생활일지에서 지난 날짜를 보는 중 (today 자리에 그 날짜가 옴). '오늘 안에' 같은 말을 쓰지 않음
  */
-export function poopSignal(logs: DailyLog[], petId: string, today = new Date()): Signal {
+export function poopSignal(logs: DailyLog[], petId: string, today = new Date(), viewingPast = false): Signal {
   const byDate = new Map<string, PoopStatus>();
   for (const l of logs) {
     if (l.petId !== petId || l.kind !== 'poop' || !l.poop) continue;
     const prev = byDate.get(l.date);
-    if (!prev || SEVERITY[l.poop] > SEVERITY[prev]) byDate.set(l.date, l.poop); // 하루 중 가장 나쁜 상태
+    // 하루 중 가장 나쁜 상태. 단 실제 배변이 하나라도 있으면 '변 안 눔'보다 우선
+    if (!prev || prev === 'none' || (l.poop !== 'none' && SEVERITY[l.poop] > SEVERITY[prev])) byDate.set(l.date, l.poop);
   }
   const recent: (PoopStatus | undefined)[] = [];
   for (let i = 0; i < 7; i++) recent.push(byDate.get(toDateKey(addDays(today, -i))));
 
-  if (recent.includes('blood')) return { level: 'vet', message: '최근 7일 내 혈변이 있었어요. 병원 진료를 권장해요.' };
+  const blood = recent.includes('blood');
+  const urgent = sameDayDiarrheaSignal(logs, petId, today, viewingPast);
+  if (urgent) return blood ? { ...urgent, message: `최근 7일 내 혈변이 있었고, ${urgent.message}` } : urgent;
+  if (blood) return { level: 'vet', message: '최근 7일 내 혈변이 있었어요. 병원 진료를 권장해요.' };
   for (let i = 0; i < recent.length - 1; i++) {
     const a = recent[i];
     const b = recent[i + 1];
@@ -37,6 +46,31 @@ export function poopSignal(logs: DailyLog[], petId: string, today = new Date()):
   if (recent.some((s) => s && ABNORMAL.includes(s))) return { level: 'watch', message: '최근 이상 배변이 있었어요.' };
   if (recent.every((s) => !s)) return { level: 'ok', message: '최근 배변 기록이 없어요.' };
   return { level: 'ok', message: '배변 상태 양호' };
+}
+
+export const SAME_DAY_DIARRHEA_COUNT = 3;
+export const SAME_DAY_SCORE7_COUNT = 2;
+
+/** 오늘·어제 중 하루라도 심한 설사 신호가 있으면 병원 상담 (없으면 undefined) */
+export function sameDayDiarrheaSignal(logs: DailyLog[], petId: string, today = new Date(), viewingPast = false): Signal | undefined {
+  const days = [
+    { date: toDateKey(today), when: viewingPast ? '이날' : '오늘' },
+    { date: toDateKey(addDays(today, -1)), when: viewingPast ? '전날' : '어제' },
+  ];
+  for (const { date, when } of days) {
+    const dayLogs = logs.filter((l) => l.petId === petId && l.date === date);
+    const diarrhea = dayLogs.filter((l) => l.kind === 'poop' && l.poop === 'diarrhea');
+    const score7 = diarrhea.filter((l) => l.poopScore === 7 && !l.poopScoreUnsure).length;
+    let reason: string | undefined;
+    if (diarrhea.length && dayLogs.some((l) => l.kind === 'vomit')) reason = `${when} 설사와 구토가 함께 있었어요.`;
+    else if (diarrhea.length >= SAME_DAY_DIARRHEA_COUNT) reason = `${when} 설사가 ${diarrhea.length}번 있었어요.`;
+    else if (score7 >= SAME_DAY_SCORE7_COUNT) reason = `${when} 물 같은 설사(7점)가 ${score7}번 있었어요.`;
+    if (reason) {
+      const action = viewingPast ? '지금도 이어지면 바로 병원에 상담하세요.' : '탈수될 수 있으니 오늘 안에 병원에 상담하세요.';
+      return { level: 'vet', message: `${reason} ${action}` };
+    }
+  }
+  return undefined;
 }
 
 /**
