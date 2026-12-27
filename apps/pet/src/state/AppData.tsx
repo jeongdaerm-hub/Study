@@ -128,6 +128,8 @@ interface AppData {
   evening: EveningSettings;
   /** 저장. 켤 때 폰 알림 권한이 없으면 false (설정은 저장됨) */
   setEvening: (e: EveningSettings) => Promise<boolean>;
+  /** 5초 뒤 시험 알림 하나. 못 걸면 false */
+  testEvening: () => Promise<boolean>;
   /** 사진 인식 결과 저장 → 기록 + 일정 동기화 */
   importScan: (petId: string, items: ImportItem[], opts: ImportOptions) => Promise<ImportSummary>;
 }
@@ -550,12 +552,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const eveningRef = useRef(evening);
   eveningRef.current = evening;
   const eveningChain = useRef<Promise<void>>(Promise.resolve());
+  /** 앱을 켠 뒤 한 번 다시 걸었는지 (폰이 예약을 지웠을 수 있어서) */
+  const eveningFresh = useRef(false);
   const syncEvening = useCallback(() => {
     const run = async () => {
       const cur = ref.current;
       const [raw] = await loadList<EveningBook>(EVENING_NOTIFS_KEY);
       const book: EveningBook = { ...(raw && typeof raw === 'object' ? raw : {}) };
-      const plan = planEvening(book, eveningNotices(eveningRef.current, cur.pets, cur.logs, cur.weights, new Date()));
+      const plan = planEvening(book, eveningNotices(eveningRef.current, cur.pets, cur.logs, cur.weights, new Date()), !eveningFresh.current);
+      eveningFresh.current = true;
       if (!plan.cancel.length && !plan.add.length) return;
       for (const k of plan.cancel) {
         await cancelReminder(book[k].id);
@@ -575,6 +580,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (ready) void syncEvening();
   }, [ready, db.pets, db.logs, db.weights, evening, syncEvening]);
+
+  /** 시험 알림: 5초 뒤 하나. 권한이 없거나 예약에 실패하면 false */
+  const testEvening = useCallback(async () => {
+    if (!(await initNotifications('반려동물 일정', PET_CHANNEL).catch(() => false))) return false;
+    const id = await scheduleReminder({ title: '🐾 다로펫 시험 알림', body: '이 폰에서 알림이 잘 와요.', dateTime: new Date(Date.now() + 5_000).toISOString(), remindBefore: 0, repeat: 'none', done: false, channelId: PET_CHANNEL }).catch(() => undefined);
+    return !!id;
+  }, []);
 
   const setEvening = useCallback(async (e: EveningSettings) => {
     const v = readEveningSettings(e);
@@ -821,8 +833,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setNotify,
       evening,
       setEvening,
+      testEvening,
     }),
-    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, mergePets, saveSchedule, toggleScheduleDone, recordDose, saveVaccine, saveFeeder, loadSample, restoreBackup, importScan, syncSource, notify, setNotify, evening, setEvening],
+    [ready, db, currentPetId, setCurrentPetId, saveError, upsert, remove, removePet, mergePets, saveSchedule, toggleScheduleDone, recordDose, saveVaccine, saveFeeder, loadSample, restoreBackup, importScan, syncSource, notify, setNotify, evening, setEvening, testEvening],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
