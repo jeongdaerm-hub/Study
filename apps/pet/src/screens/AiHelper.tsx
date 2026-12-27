@@ -5,7 +5,7 @@ import type { Pet } from '../types.ts';
 import { useAppData } from '../state/AppData.tsx';
 import { AI_OFF_TEXT, AiFailure, aiPrivacy, useAi } from '../ai/aiClient.ts';
 import { buildFacts } from '../ai/facts.ts';
-import { detectRedFlags } from '../ai/redFlags.ts';
+import { detectRedFlags, redFlagLines } from '../ai/redFlags.ts';
 import { Card, Field, ViewModal, s } from '../components/common.tsx';
 import { copyText } from '../components/copyText.ts';
 import { color } from '../theme.ts';
@@ -211,9 +211,9 @@ export function AiAskScreen({ pet, onClose }: { pet: Pet; onClose: () => void })
 
       {flags.length > 0 && (
         <Card style={{ borderLeftWidth: 4, borderLeftColor: color.danger }}>
-          {flags.map((f) => (
-            <Text key={f.key} style={{ color: color.danger, fontWeight: '700', lineHeight: 21 }}>
-              🚨 {f.message}
+          {redFlagLines(flags).map((t) => (
+            <Text key={t} style={{ color: color.danger, fontWeight: '700', lineHeight: 21 }}>
+              {t}
             </Text>
           ))}
           {vetPhone ? (
