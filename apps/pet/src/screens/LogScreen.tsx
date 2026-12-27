@@ -48,7 +48,7 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
   const sum = daySummary(db.logs, pet.id, date);
   const detail = (l: DailyLog) => logDetail(l, pet.species);
   const walks = walkDay(db.logs, pet.id, date);
-  const poop = poopSignal(db.logs, pet.id, d);
+  const poop = poopSignal(db.logs, pet.id, d, date !== today);
   const vomit = vomitSignal(db.logs, pet.id, d);
   // 소변 신호는 '지금' 기준 (막힘은 시간 단위라 지난 날짜를 볼 때도 오늘 기준으로)
   const pee = peeSignal(db.logs, pet);
