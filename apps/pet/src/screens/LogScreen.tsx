@@ -19,6 +19,8 @@ import { color } from '../theme.ts';
 import { longPressDelete, noSelect, useQuickDelete } from '../components/useQuickDelete.ts';
 import { PhotoImage } from '../components/PhotoImage.tsx';
 import { TimelineScreen } from './Timeline.tsx';
+import { LumpEditor } from './LumpEditor.tsx';
+import { lumpsOf } from '../logic/lump.ts';
 import type { LogKind } from '../types.ts';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
@@ -153,7 +155,11 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
 
       {feeder && <FeederEditor petId={pet.id} initial={feeder === 'new' ? undefined : feeder} onClose={() => setFeeder(null)} />}
       {byKind && <TimelineScreen pet={pet} initialFilters={[byKind]} onClose={() => setByKind(null)} />}
-      {editing && (
+      {/* 혹 기록은 혹 지도의 입력 화면에서 고침 (자리·크기가 빠지지 않게) */}
+      {editing && editing !== 'new' && editing.kind === 'lump' && (
+        <LumpEditor pet={pet} lump={lumpsOf(db.logs, pet).find((x) => x.id === editing.lumpId)} initial={editing} onClose={() => setEditing(null)} />
+      )}
+      {editing && (editing === 'new' || editing.kind !== 'lump') && (
         <LogEditor petId={pet.id} date={date} initial={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
       )}
     </Screen>

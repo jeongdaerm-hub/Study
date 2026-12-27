@@ -11,6 +11,8 @@ import { LabEditor, VaccineEditor, VisitEditor } from './HealthEditors.tsx';
 import { ScanFlow } from './ScanFlow.tsx';
 import { CostBookScreen } from './CostBook.tsx';
 import { AgeChecklistScreen } from './AgeChecklist.tsx';
+import { LumpMapScreen } from './LumpMap.tsx';
+import { lumpSignal } from '../logic/lump.ts';
 import { ageChecklist } from '../logic/lifeStage.ts';
 import { costOf } from '../logic/costBook.ts';
 import { color } from '../theme.ts';
@@ -32,6 +34,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
   const [scan, setScan] = useState(false);
   const [costBook, setCostBook] = useState(false);
   const [ageList, setAgeList] = useState(false);
+  const [lumpMap, setLumpMap] = useState(false);
   if (!pet) return null;
 
   const visits = db.visits.filter((x) => x.petId === pet.id).sort(byDateDesc);
@@ -41,6 +44,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
   const yearCost = visits.filter((v) => v.date.startsWith(thisYear)).reduce((a, v) => a + costOf(v), 0);
   const latest = new Set(latestVaccines(vaccines).map((v) => v.id));
   const age = ageChecklist(pet, db);
+  const lump = lumpSignal(db.logs, pet);
   const addLabel = { visit: '진료 기록', lab: '검사 결과', vaccine: '접종 기록' }[tab];
 
   return (
@@ -70,6 +74,19 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
         <View style={{ flex: 1 }}>
           <Text style={s.title}>나이별 체크리스트</Text>
           <Text style={s.sub}>{age ? `${age.stageLabel} · 기록으로 확인 ${age.done}/${age.total}` : '생일을 적으면 나이에 맞게 보여 줘요'}</Text>
+        </View>
+        <Text style={{ color: color.sub, fontSize: 18 }}>›</Text>
+      </Pressable>
+      <Pressable
+        onPress={() => setLumpMap(true)}
+        style={[noSelect, { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: color.card, borderRadius: 14, padding: 14, marginBottom: 12 }]}
+        accessibilityRole="button"
+        accessibilityLabel="혹 지도 열기"
+      >
+        <Text style={{ fontSize: 24 }}>📍</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={s.title}>혹 지도</Text>
+          <Text style={[s.sub, lump?.level === 'vet' && { color: color.danger }]}>{lump?.message ?? '혹이 만져지면 자리와 크기를 적어 두고 변화를 봐요'}</Text>
         </View>
         <Text style={{ color: color.sub, fontSize: 18 }}>›</Text>
       </Pressable>
@@ -208,6 +225,7 @@ export function HealthScreen({ onAddPet }: { onAddPet: () => void }) {
 
       {scan && <ScanFlow onClose={() => setScan(false)} />}
       {costBook && <CostBookScreen pet={pet} onClose={() => setCostBook(false)} />}
+      {lumpMap && <LumpMapScreen pet={pet} onClose={() => setLumpMap(false)} />}
       {ageList && <AgeChecklistScreen pet={pet} onClose={() => setAgeList(false)} />}
       {editing?.tab === 'visit' && <VisitEditor petId={pet.id} initial={editing.item} onClose={() => setEditing(null)} />}
       {editing?.tab === 'lab' && <LabEditor petId={pet.id} initial={editing.item} onClose={() => setEditing(null)} />}

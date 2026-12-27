@@ -5,6 +5,7 @@ import { moodDetail } from './mood.ts';
 import { soundDetail } from './sound.ts';
 import { breathDetail, BREATH_DEFAULT_MAX } from './breath.ts';
 import { poopScoreLabel } from './poopScore.ts';
+import { lumpDetail } from './lump.ts';
 
 /** '어제랑 같게'로 옮긴 기록 표시 (지난 날짜를 볼 때도 맞는 말이 되게 '전날') */
 export const copiedMark = (l: Pick<DailyLog, 'copiedFrom'>): string => (l.copiedFrom ? '🔁 전날 복사' : '');
@@ -20,6 +21,7 @@ export function logDetail(l: DailyLog, species?: Species): string {
   if (l.kind === 'walk') return l.walkMin ? `${l.walkMin}분` : '';
   if (l.kind === 'sound') return soundDetail(l);
   if (l.kind === 'breath') return breathDetail(l);
+  if (l.kind === 'lump') return lumpDetail(l, species);
   // 영양제는 이름표(logLabel)가 이미 '영양제'라 설명에 또 붙이지 않음 (2026-12 웹 점검 B9: '투약 · 🌿 영양제'로 보이던 문제)
   if (l.kind === 'medicine') return [l.medicine, l.dose ? DOSE_LABEL[l.dose] : '', copiedMark(l)].filter(Boolean).join(' · ');
   return '';
@@ -33,9 +35,10 @@ export const logLabel = (l: Pick<DailyLog, 'kind' | 'supplement'>): string =>
 export const logIcon = (l: Pick<DailyLog, 'kind' | 'supplement'>, species?: Species): string =>
   l.kind === 'medicine' && l.supplement ? '🌿' : logEmoji(l.kind, species);
 
-/** 빨간 글씨로 보일 기록: 정상이 아닌 배변·소변, 모든 구토, 숨쉬기 힘들어 보였거나 분당 30회를 넘은 숨 */
+/** 빨간 글씨로 보일 기록: 정상이 아닌 배변·소변, 모든 구토, 달라진 점을 체크한 혹, 숨쉬기 힘들어 보였거나 분당 30회를 넘은 숨 */
 export const isAbnormalLog = (l: DailyLog) =>
   (l.kind === 'poop' && l.poop !== 'normal') ||
   (l.kind === 'pee' && !!l.pee && l.pee !== 'normal') ||
   l.kind === 'vomit' ||
+  (l.kind === 'lump' && !!l.lumpSigns?.length) ||
   (l.kind === 'breath' && (!!l.breathHard || (l.breathPerMin ?? 0) > BREATH_DEFAULT_MAX));

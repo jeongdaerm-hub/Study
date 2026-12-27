@@ -112,6 +112,8 @@ export function buildTimeline(pet: Pet, db: Pick<PetDb, 'vaccines' | 'visits' | 
   // 생활일지 사진: 날짜별로 묶음
   const byDay = new Map<string, string[]>();
   for (const l of mine(db.logs)) {
+    // 혹 사진은 추억이 아니라 진료용이라 '중요한 날'에 넣지 않음 (혹 칩·혹 지도에서 봄)
+    if (l.kind === 'lump') continue;
     if (!isKey(l.date) || !Array.isArray(l.photos)) continue;
     const ps = l.photos.filter((p) => typeof p === 'string' && p);
     if (!ps.length) continue;
@@ -174,11 +176,11 @@ export const dayLabel = (k: string) => {
 export type TimelineFilter = 'key' | LogKind;
 
 /** 칩 순서: 많이 찾는 배변·구토를 앞에 */
-export const FILTER_ORDER: TimelineFilter[] = ['key', 'poop', 'vomit', 'pee', 'walk', 'meal', 'water', 'medicine', 'mood', 'sound', 'breath', 'note'];
+export const FILTER_ORDER: TimelineFilter[] = ['key', 'poop', 'vomit', 'pee', 'walk', 'meal', 'water', 'medicine', 'mood', 'sound', 'breath', 'lump', 'note'];
 
-/** 이 아이에게 보여 줄 칩: 산책은 강아지만 (다른 종도 산책 기록이 있으면 보임) */
-export function filterOrderFor(species: Species | undefined, hasWalk = false): TimelineFilter[] {
-  return FILTER_ORDER.filter((f) => f !== 'walk' || species === 'dog' || hasWalk);
+/** 이 아이에게 보여 줄 칩: 산책은 강아지만 (다른 종도 산책 기록이 있으면 보임), 혹은 적은 아이만 */
+export function filterOrderFor(species: Species | undefined, hasWalk = false, hasLump = false): TimelineFilter[] {
+  return FILTER_ORDER.filter((f) => (f !== 'walk' || species === 'dog' || hasWalk) && (f !== 'lump' || hasLump));
 }
 export const DEFAULT_FILTERS: TimelineFilter[] = ['key'];
 

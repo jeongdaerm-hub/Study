@@ -20,6 +20,7 @@ import { CONCERN_SIGNS, isFaceScores, POSITIVE_SIGNS } from './mood.ts';
 import { isSounds } from './sound.ts';
 import { BREATH_PER_MIN_RANGE, BREATH_SECONDS } from './breath.ts';
 import { isPoopScore } from './poopScore.ts';
+import { isLumpFields } from './lump.ts';
 
 const MOOD_SIGNS = [...POSITIVE_SIGNS, ...CONCERN_SIGNS];
 
@@ -215,7 +216,8 @@ export const isLog = (x: unknown): x is DailyLog =>
   isDateKey(x.date) &&
   typeof x.time === 'string' &&
   TIME_RE.test(x.time) &&
-  oneOf(x, 'kind', ['meal', 'water', 'poop', 'pee', 'vomit', 'note', 'medicine', 'mood', 'sound', 'walk', 'breath']) &&
+  oneOf(x, 'kind', ['meal', 'water', 'poop', 'pee', 'vomit', 'note', 'medicine', 'mood', 'sound', 'walk', 'breath', 'lump']) &&
+  (x.kind !== 'lump' || isLumpFields(x)) &&
   (x.poopScore === undefined || isPoopScore(x.poopScore)) &&
   (x.poopScoreUnsure === undefined || typeof x.poopScoreUnsure === 'boolean') &&
   (x.breathPerMin === undefined || (typeof x.breathPerMin === 'number' && Number.isFinite(x.breathPerMin) && x.breathPerMin >= BREATH_PER_MIN_RANGE.min && x.breathPerMin <= BREATH_PER_MIN_RANGE.max)) &&

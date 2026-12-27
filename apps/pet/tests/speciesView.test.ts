@@ -142,7 +142,7 @@ test('타임라인 칩: 산책은 강아지만 (다른 종도 산책 기록이 �
   assert.ok(!filterOrderFor('cat').includes('walk'));
   assert.ok(filterOrderFor('dog').includes('walk'));
   assert.ok(filterOrderFor('cat', true).includes('walk'));
-  assert.deepEqual(filterOrderFor('cat'), FILTER_ORDER.filter((f) => f !== 'walk'));
+  assert.deepEqual(filterOrderFor('cat'), FILTER_ORDER.filter((f) => f !== 'walk' && f !== 'lump')); // 혹 칩은 혹을 적은 아이만 (12-27)
   const d = pet('d', 'dog');
   const shown = filteredTimeline(d, db([d], [log('d', 0, 'walk', { walkMin: 30 })]), ['walk'], NOW);
   assert.equal(shown.length, 1);

@@ -22,6 +22,9 @@ export function logKindsFor(species: Species | undefined, editingKind?: LogKind)
     // 숨 세기는 '자는 동안 숨 세기' 화면으로만 생김 (고칠 때는 메모·사진만)
     if (k === 'breath') return editingKind === 'breath';
     if (editingKind === 'breath') return false;
+    // 혹은 '혹 지도' 화면으로만 생기고 거기서 고침
+    if (k === 'lump') return editingKind === 'lump';
+    if (editingKind === 'lump') return false;
     if (k === 'walk') return species === 'dog' || editingKind === 'walk';
     return true;
   });

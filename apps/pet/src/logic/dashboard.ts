@@ -9,6 +9,7 @@ import { moodSignals } from './mood.ts';
 import { soundSignals } from './sound.ts';
 import { walkSignal } from './speciesView.ts';
 import { breathSignal } from './breath.ts';
+import { lumpSignal } from './lump.ts';
 
 export interface StatusItem {
   key: string;
@@ -49,6 +50,9 @@ export function statusItems(db: PetDb, petId: string, now = new Date()): StatusI
     // 자는 동안 숨: 숨을 세는 아이만 (안 세는 집 화면은 예전 그대로)
     const breath = breathSignal(db.logs, pet, now);
     if (breath.used) items.push({ key: 'breath', level: breath.level, icon: '😴', text: breath.message });
+    // 혹: 혹 지도에 적은 아이만 (안 적는 집 화면은 예전 그대로)
+    const lump = lumpSignal(db.logs, pet, now);
+    if (lump) items.push({ key: 'lump', level: lump.level, icon: '📍', text: lump.message });
   }
 
   const w = weightTrend(db.weights.filter((x) => x.petId === petId));
@@ -104,7 +108,7 @@ export function overallLevel(items: StatusItem[]): Level {
 
 /** 상태 줄을 눌렀을 때 갈 탭 (검사→건강수첩, 접종→일정, 체중→체중, 나머지 생활 기록→생활일지) */
 export function statusTarget(key: string): 'health' | 'schedule' | 'weight' | 'log' {
-  if (key === 'lab') return 'health';
+  if (key === 'lab' || key === 'lump') return 'health';
   if (key === 'vac') return 'schedule';
   if (key === 'weight') return 'weight';
   return 'log';

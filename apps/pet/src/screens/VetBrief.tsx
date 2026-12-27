@@ -83,6 +83,23 @@ export function VetBriefScreen({ pet, onClose }: { pet: Pet; onClose: () => void
         <Row label="구토" value={`${b.vomits.length}회`} warn={b.vomits.length > 0}>
           <Events list={b.vomits} />
         </Row>
+        {!!b.lumps?.length && (
+          <Row label="혹 (보호자가 만져 보고 잰 기록)" value={`${b.lumps.length}개`} warn={b.lumps.some((x) => x.level === 'vet')}>
+            {b.lumps.map((x) => (
+              <View key={x.no} style={{ marginTop: 6 }}>
+                <Text style={{ color: color.text, fontWeight: '700' }} selectable>
+                  {x.no}번 {x.title}
+                </Text>
+                {x.lines.map((t) => (
+                  <Text key={t} style={s.sub} selectable>
+                    {t}
+                  </Text>
+                ))}
+              </View>
+            ))}
+            <Text style={s.hint}>자리는 건강수첩 → 혹 지도에서 그림으로 보여 줄 수 있어요.</Text>
+          </Row>
+        )}
         {b.unusual.length > 0 && (
           <Row label="평소와 다름" value={`${b.unusual.length}가지`} warn>
             {b.unusual.map((u) => (

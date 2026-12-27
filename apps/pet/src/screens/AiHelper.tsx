@@ -7,6 +7,7 @@ import { AI_OFF_TEXT, AiFailure, aiPrivacy, useAi } from '../ai/aiClient.ts';
 import { buildFacts } from '../ai/facts.ts';
 import { detectRedFlags, redFlagLines } from '../ai/redFlags.ts';
 import { Card, Field, ViewModal, s } from '../components/common.tsx';
+import { LUMP_TEXT, lumpsOf } from '../logic/lump.ts';
 import { copyText } from '../components/copyText.ts';
 import { color } from '../theme.ts';
 
@@ -127,6 +128,7 @@ export function AiReportScreen({ pet, onClose }: { pet: Pet; onClose: () => void
         <Text style={s.title}>🤖 {pet.name}의 한 주</Text>
         <Text style={[s.sub, { marginTop: 4, lineHeight: 19 }]}>최근 7일 기록을 AI 가 읽고 잘 된 점, 지켜볼 점, 병원에 물어볼 것을 정리해 줘요.</Text>
         <View style={{ marginTop: 8 }}>{species ? <Status state={ai.state} /> : <Text style={s.sub}>AI 리포트는 강아지·고양이만 돼요.</Text>}</View>
+        {lumpsOf(db.logs, pet).length > 0 && <Text style={s.hint}>📍 {LUMP_TEXT.noAi}</Text>}
       </Card>
       {busy && (
         <Card>
@@ -198,6 +200,7 @@ export function AiAskScreen({ pet, onClose }: { pet: Pet; onClose: () => void })
       <Card>
         <Text style={s.title}>💬 {pet.name} 기록을 보고 답해요</Text>
         <View style={{ marginTop: 6 }}>{species ? <Status state={ai.state} /> : <Text style={s.sub}>강아지·고양이만 물어볼 수 있어요.</Text>}</View>
+        {lumpsOf(db.logs, pet).length > 0 && <Text style={s.hint}>📍 {LUMP_TEXT.noAi}</Text>}
         <Field
           label="질문"
           value={q}
