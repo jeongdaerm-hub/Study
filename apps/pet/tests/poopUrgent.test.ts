@@ -36,6 +36,20 @@ test('같은 날 설사와 구토 → 병원 상담 (오늘·어제)', () => {
   }
 });
 
+test("헤어볼 구토는 '설사+구토'로 세지 않음 (03-01 12-27)", () => {
+  assert.equal(sig([poop(0, 'diarrhea'), vomit(0, 'hairball')]).level, 'watch');
+  // 헤어볼 말고 다른 구토가 하나라도 있거나, 종류를 안 적은 구토면 그대로 셈
+  for (const v of [vomit(0, 'food'), vomit(0, 'foam'), vomit(0, 'blood'), vomit(0, 'other'), log(0, { kind: 'vomit' })]) {
+    assert.match(sig([poop(0, 'diarrhea'), vomit(0, 'hairball'), v]).message, /설사와 구토가 함께 .*오늘 안에 병원/);
+  }
+});
+
+test("헤어볼이 있어도 설사 3번이면 '설사 3번' 신호는 그대로", () => {
+  const t = sig([vomit(0, 'hairball'), ...times(3, () => poop(0, 'diarrhea'))]);
+  assert.equal(t.level, 'vet');
+  assert.match(t.message, /^오늘 설사가 3번 .*오늘 안에 병원/);
+});
+
 test('과잉 경고 없음: 기준에 못 미치면 예전처럼 관찰', () => {
   assert.equal(sig(times(2, () => poop(0, 'diarrhea'))).level, 'watch');
   assert.equal(sig([poop(0, 'diarrhea', { poopScore: 6 }), poop(0, 'diarrhea', { poopScore: 7 })]).level, 'watch');

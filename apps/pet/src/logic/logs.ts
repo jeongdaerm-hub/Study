@@ -14,6 +14,7 @@ const SEVERITY: Record<PoopStatus, number> = { normal: 0, hard: 1, soft: 1, none
  * 배변 신호 (최근 7일)
  * - 오늘·어제 중 하루에 설사 3회 이상, 7점(물 같은 변) 2회 이상, 또는 설사+구토 → 오늘 안에 병원 상담
  *   (2026-12-26 COO 배정 1번 · 03-01 근거 VCA·Merck). 혈변도 있으면 혈변 안내를 앞에 함께 보여 줌
+ *   헤어볼 구토는 '설사+구토'로 세지 않음 (고양이에게 흔한 일, 03-01 12-27 판정). 종류를 안 적은 구토는 셈
  * - 혈변 1회라도 → 병원 권장
  * - 이상 배변 2일 연속 → 병원 권장
  * - 이상 배변 있음 → 관찰
@@ -62,7 +63,7 @@ export function sameDayDiarrheaSignal(logs: DailyLog[], petId: string, today = n
     const diarrhea = dayLogs.filter((l) => l.kind === 'poop' && l.poop === 'diarrhea');
     const score7 = diarrhea.filter((l) => l.poopScore === 7 && !l.poopScoreUnsure).length;
     let reason: string | undefined;
-    if (diarrhea.length && dayLogs.some((l) => l.kind === 'vomit')) reason = `${when} 설사와 구토가 함께 있었어요.`;
+    if (diarrhea.length && dayLogs.some((l) => l.kind === 'vomit' && l.vomit !== 'hairball')) reason = `${when} 설사와 구토가 함께 있었어요.`;
     else if (diarrhea.length >= SAME_DAY_DIARRHEA_COUNT) reason = `${when} 설사가 ${diarrhea.length}번 있었어요.`;
     else if (score7 >= SAME_DAY_SCORE7_COUNT) reason = `${when} 물 같은 설사(7점)가 ${score7}번 있었어요.`;
     if (reason) {
