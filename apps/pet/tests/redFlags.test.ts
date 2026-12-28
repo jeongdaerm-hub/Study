@@ -49,6 +49,11 @@ test('과잉 경고 없음: 일상 문장은 하나도 안 잡힘 (고양이·�
 test('고양이만 보는 규칙은 강아지·기타에 안 뜸, 나머지는 같음', () => {
   assert.deepEqual(keys('이틀째 밥을 안 먹어요', 'dog'), []);
   assert.deepEqual(keys('갑자기 뒷다리를 못 써요', 'other'), []);
+  // 2026-12-28 03-01 ⓓ: 뒷다리는 강아지도 응급 (강아지 문구로)
+  assert.deepEqual(keys('갑자기 뒷다리를 못 써요', 'dog'), ['hindleg']);
+  assert.deepEqual(keys('뒷다리를 질질 끌어요', 'dog'), ['hindleg']);
+  assert.match(detectRedFlags('갑자기 뒷다리를 못 써요', 'dog')[0].message, /^강아지가 갑자기 뒷다리를/);
+  assert.match(detectRedFlags('갑자기 뒷다리를 못 써요', 'cat')[0].message, /^고양이가 갑자기 뒷다리를/);
   assert.deepEqual(keys('배가 빵빵하고 토하려는데 안 나와요', 'dog'), ['bloat']);
   assert.deepEqual(keys('잇몸이 하얘요', 'other'), ['gum']);
 });

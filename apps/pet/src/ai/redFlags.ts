@@ -21,8 +21,8 @@ interface Rule extends RedFlag {
   ignore?: RegExp;
   /** 이 말이 있으면 이 규칙은 쓰지 않음 */
   unless?: RegExp;
-  /** 이 종일 때만 */
-  only?: Species;
+  /** 이 종일 때만 (여럿이면 그중 하나일 때) */
+  only?: Species | Species[];
 }
 
 const TOXIN = '(백합|초콜릿|자일리톨|포도|건포도|양파|마늘|부동액|쥐약|사람\\s*약|타이레놀|아세트아미노펜|이부프로펜|진통제|세제|살충제)';
@@ -114,7 +114,8 @@ const RULES: Rule[] = [
   },
   {
     key: 'hindleg',
-    only: 'cat',
+    // 2026-12-28 03-01 판정 ⓓ: 강아지도 갑자기 뒷다리를 못 쓰면 디스크(IVDD)·척수 문제로 응급일 수 있음 (ACVS·Merck)
+    only: ['cat', 'dog'],
     re: /뒷\s*(다리|발).{0,12}(못\s*(쓰|써|쓴|썼|움직|걷|걸|일어|디[디뎌딛])|안\s*움직|마비|끌(?!어안)|질질|힘이\s*(빠|풀))/,
     message: '고양이가 갑자기 뒷다리를 못 쓰거나 많이 아파하면 응급일 수 있어요. 바로 동물병원(밤이면 24시 병원)에 연락하세요.',
     reason: '갑자기 뒷다리를 못 써요',
@@ -138,12 +139,16 @@ const DOG: Record<string, Pick<RedFlag, 'message' | 'reason'>> = {
     message: '소변을 못 보는 건 응급일 수 있어요. 특히 수컷 강아지는 결석으로 막히기도 해서 바로 병원에 연락하세요.',
     reason: '소변을 못 봐요 (특히 수컷 강아지는 결석으로 막히기도 해요)',
   },
+  hindleg: {
+    message: '강아지가 갑자기 뒷다리를 못 쓰거나 끌면 응급일 수 있어요. 바로 동물병원(밤이면 24시 병원)에 연락하세요.',
+    reason: '갑자기 뒷다리를 못 써요',
+  },
 };
 
 export function detectRedFlags(question: string, species?: Species): RedFlag[] {
   const q = (question ?? '').replace(/\s+/g, ' ');
   return RULES.filter((r) => {
-    if (r.only && r.only !== species) return false;
+    if (r.only && !(Array.isArray(r.only) ? r.only : [r.only]).includes(species as Species)) return false;
     if (r.unless?.test(q)) return false;
     return r.re.test(r.ignore ? q.replace(r.ignore, ' ') : q);
   }).map(({ key, message, reason }) => ({ key, message, reason, ...(species === 'dog' ? DOG[key] : undefined) }));

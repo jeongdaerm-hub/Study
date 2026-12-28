@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AiError, askSystem, createAiHandler, parseAsk, parseBcs, parseReport, sanitizeAsk, sanitizeBcs, sanitizeReport, type AiCall } from '../src/ai.ts';
+import { AiError, askSystem, EMPTY_HEADLINE, createAiHandler, parseAsk, parseBcs, parseReport, sanitizeAsk, sanitizeBcs, sanitizeReport, type AiCall } from '../src/ai.ts';
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...new Array(40).fill(1)]).toString('base64');
 const GIF = Buffer.from('GIF89a' + 'x'.repeat(40)).toString('base64');
@@ -30,7 +30,8 @@ test('결과 검사: 질문 답의 근거는 보낸 줄만, 모르는 급한 정
   const a = sanitizeAsk({ urgency: 'whatever', answer: 'x', fromRecords: ['물 200ml', '지어낸 기록'], seeVetIf: [] }, ['물 200ml']);
   assert.equal(a.urgency, 'soon');
   assert.deepEqual(a.fromRecords, ['물 200ml']);
-  assert.equal(sanitizeReport({ headline: 5 }).headline, '');
+  // 2026-12-28: 빈 요약은 비워 두지 않고 안내 문장으로 (COO 배정 3번)
+  assert.equal(sanitizeReport({ headline: 5 }).headline, EMPTY_HEADLINE);
 });
 
 test('질문 지시문에 응급 신호와 안전 규칙', () => {
