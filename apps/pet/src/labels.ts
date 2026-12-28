@@ -16,8 +16,10 @@ export const POOP_LABEL: Record<PoopStatus, string> = {
   soft: '무름',
   diarrhea: '설사',
   blood: '혈변',
-  none: '안 봄',
+  none: '변 안 눔', // 저장값 none 그대로, 화면 글만 (01 12-26 확정)
 };
+/** 배변 칩 아래 늘 보이는 한 줄: 까만 변(위·장 위쪽 출혈일 수 있음)도 혈변으로 고르게 (01 12-26 확정) */
+export const POOP_BLOOD_HINT = '혈변: 피가 보이거나 까맣고 끈적한 변도 여기에 골라 주세요';
 
 export const PEE_LABEL: Record<PeeStatus, string> = {
   normal: '정상',

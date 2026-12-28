@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Chip, ChipRow, Label, newId, SelectChips, useDialog, DateTimeField } from '@daro/app-core';
 import type { DailyLog, DoseStatus, FaceScore, FaceScores, FaceUnit, LogKind, MoodSign, PeeStatus, PoopStatus, VomitType } from '../types.ts';
-import { DOSE_LABEL, logEmoji, LOG_LABEL, moodSignLabel, PEE_LABEL, peeLabel, POOP_LABEL, VOMIT_LABEL, vomitTypesFor } from '../labels.ts';
+import { DOSE_LABEL, logEmoji, POOP_BLOOD_HINT, LOG_LABEL, moodSignLabel, PEE_LABEL, peeLabel, POOP_LABEL, VOMIT_LABEL, vomitTypesFor } from '../labels.ts';
 import { logKindsFor } from '../logic/speciesView.ts';
 import { isMaleDog } from '../logic/pee.ts';
 import { completeFace, FACE_GUIDE, FACE_HINT, FACE_LABEL, FACE_SCORE_LABEL, FACE_UNITS, isFaceScores, MOOD_DISCLAIMER, POSITIVE_SIGNS, signsFor } from '../logic/mood.ts';
@@ -198,6 +198,7 @@ export function LogEditor({
         <>
           <Label>배변 상태</Label>
           <SelectChips value={poop} onChange={changePoop} options={(Object.keys(POOP_LABEL) as PoopStatus[]).map((k) => ({ value: k, label: POOP_LABEL[k] }))} />
+          <Text style={s.hint}>{POOP_BLOOD_HINT}</Text>
           {scoreable(poop) && (
             <>
               <Label>대변 점수 (1~7, 선택)</Label>

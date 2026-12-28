@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { useTheme } from '../ui/theme.tsx';
 import { useDialog } from '../ui/Dialog.tsx';
 import { useFamily, useFamilyOptional } from './FamilySync.tsx';
+import { INVITE_SHARE_NOTE } from './inviteText.ts';
 
 /**
  * 설정 화면의 '가족 공유' 영역 (이메일 없이 초대 코드 방식)
@@ -176,6 +177,7 @@ function InFamily() {
           <Text style={{ color: t.sub, fontSize: 13 }}>초대 코드 (7일 동안 · 여러 명 사용 가능)</Text>
           <Text selectable style={[s.code, { color: t.text }]}>{invite}</Text>
           <Text style={{ color: t.sub, fontSize: 12 }}>가족의 폰: 설정 → 가족 공유 → 로그인 → 초대 코드로 참여하기</Text>
+          <Text style={{ color: t.warn, fontSize: 13, marginTop: 4 }}>{INVITE_SHARE_NOTE}</Text>
         </View>
       )}
       {busy ? (
