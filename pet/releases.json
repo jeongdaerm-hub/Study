@@ -1,5 +1,5 @@
 {
- "current": "r39",
+ "current": "r40",
  "releases": [
   {
    "n": 1,
@@ -109,7 +109,7 @@
    "notes": "Merge pull request #26 from jeongdaerm-hub/claude/pet-app-in-app-update-vgc56s",
    "tests": [],
    "at": "2026-12-15T07:20:27Z",
-   "archived": true
+   "archived": false
   },
   {
    "n": 11,
@@ -404,6 +404,16 @@
    "tests": [],
    "at": "2026-12-27T06:46:50Z",
    "archived": true
+  },
+  {
+   "n": 40,
+   "build": "96bf8b6-202612280429",
+   "commit": "96bf8b6fbf6ac92f9dae6f869a4bd29aa08abe97",
+   "tree": "225feaf0aeb2919ee603c6b5064cece99410dfe3",
+   "notes": "Merge pull request #107 from jeongdaerm-hub/fix/pet-good-hard-days",
+   "tests": [],
+   "at": "2026-12-28T12:04:01Z",
+   "archived": true
   }
  ],
  "events": [
@@ -601,6 +611,11 @@
    "type": "release",
    "to": "r39",
    "at": "2026-12-27T06:46:50Z"
+  },
+  {
+   "type": "release",
+   "to": "r40",
+   "at": "2026-12-28T12:04:01Z"
   }
  ]
 }
