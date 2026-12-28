@@ -17,6 +17,8 @@ export function quickKinds(species: Species | undefined): LogKind[] {
 /** 기록 창 '종류' 칩: 산책은 강아지만 (다른 종이라도 이미 있는 산책 기록을 고칠 때는 보임). 소리는 '소리 듣기', 숨은 '숨 세기'로만 생김 */
 export function logKindsFor(species: Species | undefined, editingKind?: LogKind): LogKind[] {
   return (Object.keys(LOG_LABEL) as LogKind[]).filter((k) => {
+    // 하루 점수는 생활일지의 점수 칸으로만 매김
+    if (k === 'day') return false;
     if (k === 'sound') return editingKind === 'sound';
     if (editingKind === 'sound') return false;
     // 숨 세기는 '자는 동안 숨 세기' 화면으로만 생김 (고칠 때는 메모·사진만)

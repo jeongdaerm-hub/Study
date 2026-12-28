@@ -12,6 +12,7 @@ import { Card, EmptyState, LevelBadge, Screen, s } from '../components/common.ts
 import { PetSwitcher } from '../components/PetSwitcher.tsx';
 import { dateFromKey } from '../components/OptionalDate.tsx';
 import { LogEditor } from './LogEditor.tsx';
+import { DayScoreCalendar, DayScoreCard } from '../components/DayScore.tsx';
 import { FeederEditor, FeederSummary } from './FeederEditor.tsx';
 import { feederGaps } from '../logic/feeder.ts';
 import type { FeederPlan } from '../types.ts';
@@ -33,13 +34,14 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
   const [editing, setEditing] = useState<DailyLog | 'new' | null>(null);
   const quickDelete = useQuickDelete();
   const [feeder, setFeeder] = useState<FeederPlan | 'new' | null>(null);
+  const [calendar, setCalendar] = useState(false);
   // 요약 칸(배변·구토 등)을 누르면 그 종류만 모은 타임라인
   const [byKind, setByKind] = useState<LogKind | null>(null);
   if (!pet) return null;
   const plans = db.feeders.filter((f) => f.petId === pet.id);
 
   const d = dateFromKey(date);
-  const list = db.logs.filter((l) => l.petId === pet.id && l.date === date).sort((a, b) => (a.time < b.time ? 1 : -1));
+  const list = db.logs.filter((l) => l.petId === pet.id && l.date === date && l.kind !== 'day').sort((a, b) => (a.time < b.time ? 1 : -1));
   // 급식기 급식 중 아직 기록이 없는 것 (예정 / 등록 전 시간이라 빠진 것)
   const gaps = feederGaps(plans, db.logs, pet.id, date, new Date());
   const rows = [...list.map((l) => ({ l, gap: undefined as 'upcoming' | 'missed' | undefined })), ...gaps.map((g) => ({ l: g.log, gap: g.state }))].sort((a, b) =>
@@ -75,7 +77,13 @@ export function LogScreen({ onAddPet }: { onAddPet: () => void }) {
             <Text style={{ fontSize: 20, color: date === today ? color.line : color.sub }}>▶</Text>
           </Pressable>
         </View>
+        <Pressable onPress={() => setCalendar((v) => !v)} hitSlop={6} style={{ alignItems: 'center', paddingTop: 10 }} accessibilityRole="button" accessibilityState={{ expanded: calendar }}>
+          <Text style={{ color: color.primary, fontWeight: '700', fontSize: 14 }}>🗓️ {calendar ? '달력 접기 ▴' : '좋은 날·힘든 날 달력 ▾'}</Text>
+        </Pressable>
+        {calendar && <DayScoreCalendar key={pet.id} pet={pet} date={date} onPick={setDate} />}
       </Card>
+
+      <DayScoreCard key={pet.id} pet={pet} date={date} />
 
       <Card>
         <View style={[s.row, { justifyContent: 'space-around' }]}>

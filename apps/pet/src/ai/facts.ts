@@ -1,6 +1,7 @@
 /**
  * AI 에게 보낼 '기록 요약 줄' 만들기 (이름·메모 원문·사진은 빼고, 앱이 이미 계산한 사실만)
  *  - 병원 요약(vetBrief)·상태 요약(dashboard)·체형 점수를 그대로 줄로 바꿈
+ *  - 하루 점수(좋은 날·힘든 날)는 보내지 않음 (보호자의 느낌이라 AI 가 뜻을 넘겨짚지 않게)
  *  - 상태 요약에서 '병원 권장'인 줄은 [병원 권장] 표시 → AI 리포트 첫 줄에 꼭 반영
  */
 import type { PetDb, Pet } from '../types.ts';
@@ -11,7 +12,7 @@ import { BCS_LABEL, calorieAdvice, latestKg, readBodyCondition } from '../logic/
 const TAG = { vet: '[병원 권장]', watch: '[관찰]', ok: '' } as const;
 
 export function buildFacts(db: PetDb, pet: Pet, now = new Date(), days = 7): string[] {
-  const b = buildVetBrief(db, pet, now, days);
+  const b = { ...buildVetBrief(db, pet, now, days), dayScores: undefined };
   const name = pet.name.trim();
   const scrub = (s: string) => (name ? s.split(name).join('이 아이') : s);
   const out: string[] = [];
@@ -30,7 +31,7 @@ export function buildFacts(db: PetDb, pet: Pet, now = new Date(), days = 7): str
     inMemo = false;
     out.push(scrub(t.replace(/^·\s*/, '- ')));
   }
-  for (const it of statusItems(db, pet.id, now)) {
+  for (const it of statusItems(db, pet.id, now).filter((i) => i.key !== 'day')) {
     out.push(`${TAG[it.level] ? `${TAG[it.level]} ` : ''}상태: ${scrub(it.text)}`);
   }
   const bc = readBodyCondition(pet);

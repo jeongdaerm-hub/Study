@@ -3,7 +3,8 @@ import { Text, View } from 'react-native';
 import { PrimaryButton, SelectChips, useDialog } from '@daro/app-core';
 import type { Pet } from '../types.ts';
 import { useAppData } from '../state/AppData.tsx';
-import { breathLine, buildVetBrief, poopScoreLine, vetBriefText, walkLine, type BriefEvent } from '../logic/vetBrief.ts';
+import { countText, hardDaysLine } from '../logic/dayScore.ts';
+import { breathLine, buildVetBrief, DAY_BRIEF_LABEL, poopScoreLine, vetBriefText, walkLine, type BriefEvent } from '../logic/vetBrief.ts';
 import { Card, ViewModal, s } from '../components/common.tsx';
 import { copyText } from '../components/copyText.ts';
 import { color } from '../theme.ts';
@@ -97,6 +98,16 @@ export function VetBriefScreen({ pet, onClose }: { pet: Pet; onClose: () => void
             <Text style={s.sub} selectable>
               {b.behaviors.join(', ')}
             </Text>
+          </Row>
+        )}
+        {b.dayScores && (
+          <Row label={DAY_BRIEF_LABEL} value={countText(b.dayScores)}>
+            <Text style={s.sub}>{b.days}일 중 {b.dayScores.scored}일 매김</Text>
+            {b.dayScores.hardDays.length > 0 && (
+              <Text style={s.sub} selectable>
+                {hardDaysLine(b.dayScores)}
+              </Text>
+            )}
           </Row>
         )}
         {b.notes.length > 0 && (

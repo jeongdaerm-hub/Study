@@ -1,6 +1,7 @@
 /** 생활일지 한 줄 설명 (생활일지 목록과 타임라인이 같은 말을 쓰도록 한곳에) */
 import type { DailyLog, Species } from '../types.ts';
 import { DOSE_LABEL, LOG_LABEL, logEmoji, peeLabel, POOP_LABEL, VOMIT_LABEL } from '../labels.ts';
+import { dayScoreLabel } from './dayScore.ts';
 import { moodDetail } from './mood.ts';
 import { soundDetail } from './sound.ts';
 import { breathDetail, BREATH_DEFAULT_MAX } from './breath.ts';
@@ -18,6 +19,7 @@ export function logDetail(l: DailyLog, species?: Species): string {
   if (l.kind === 'vomit' && l.vomit) return VOMIT_LABEL[l.vomit];
   if (l.kind === 'mood') return moodDetail(l, species);
   if (l.kind === 'walk') return l.walkMin ? `${l.walkMin}분` : '';
+  if (l.kind === 'day') return l.dayScore ? dayScoreLabel(l.dayScore) : '';
   if (l.kind === 'sound') return soundDetail(l);
   if (l.kind === 'breath') return breathDetail(l);
   // 영양제는 이름표(logLabel)가 이미 '영양제'라 설명에 또 붙이지 않음 (2026-12 웹 점검 B9: '투약 · 🌿 영양제'로 보이던 문제)
