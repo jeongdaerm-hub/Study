@@ -1,1 +1,1 @@
-{"commit": "d18e684cfc1808401871e906049ca95ebf2a0db0", "tree": "53a9b839c3cb8021584762b11103d146da1d7edb", "branch": "claude/pet-lump-map-preview", "notes": "혹 지도로 혹 자리와 크기를 적고 변화를 봐요", "tests": ["건강수첩 → 혹 지도 → 새 혹 적기 → 그림을 누르면 그 자리에 점이 찍힌다", "크기 1.2 로 저장하면 '병원에 보여 주기' 카드가 뜬다", "다시 재기로 크기를 바꾸면 크기 변화가 보인다", "홈 상태 줄과 병원 요약에 혹이 나온다"]}
+{"commit": "96bf8b6fbf6ac92f9dae6f869a4bd29aa08abe97", "tree": "225feaf0aeb2919ee603c6b5064cece99410dfe3", "branch": "main", "notes": "Merge pull request #107 from jeongdaerm-hub/fix/pet-good-hard-days", "tests": []}
