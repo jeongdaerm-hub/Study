@@ -133,9 +133,13 @@ export interface WeightEntry {
 /* ───────── 생활일지 ───────── */
 /**
  * walk: 산책 (강아지). breath: 자는 동안 숨 세기.
+ * day: 하루 점수 (좋은 날·힘든 날, 하루 한 줄). 예전 앱은 산책·숨처럼 건너뜀
  * 예전 앱은 산책·숨 기록을 읽지 않고 건너뜀 (지우지 않음 → 업데이트 뒤 가족 기록 다시 받기로 들어옴)
  */
-export type LogKind = 'meal' | 'water' | 'poop' | 'pee' | 'vomit' | 'note' | 'medicine' | 'mood' | 'sound' | 'walk' | 'breath';
+export type LogKind = 'meal' | 'water' | 'poop' | 'pee' | 'vomit' | 'note' | 'medicine' | 'mood' | 'sound' | 'walk' | 'breath' | 'day';
+
+/** day: 보호자가 매긴 하루 (1 많이 힘듦 ~ 5 아주 좋음, 이 아이의 평소와 비교) */
+export type DayScore = 1 | 2 | 3 | 4 | 5;
 
 /** sound: 폰 안에서 구분한 소리 종류 (녹음 파일은 저장·전송 안 함) */
 export type SoundType = 'meow' | 'purr' | 'hiss' | 'growl' | 'bark' | 'whimper' | 'howl';
@@ -210,6 +214,8 @@ export interface DailyLog {
   signs?: MoodSign[];
   /** mood: 표정 체크 (고양이, 선택) */
   face?: FaceScores;
+  /** day: 하루 점수 */
+  dayScore?: DayScore;
   /** sound: 소리 종류별 들린 횟수 (이어진 소리는 한 번) */
   sounds?: Partial<Record<SoundType, number>>;
   /** sound: 실제로 들은 시간 (분, 소수) */

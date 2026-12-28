@@ -16,6 +16,7 @@ import type {
   WeightEntry,
 } from '../types.ts';
 import { toDateKey } from '@daro/app-core/logic.ts';
+import { isDayScore } from './dayScore.ts';
 import { CONCERN_SIGNS, isFaceScores, POSITIVE_SIGNS } from './mood.ts';
 import { isSounds } from './sound.ts';
 import { BREATH_PER_MIN_RANGE, BREATH_SECONDS } from './breath.ts';
@@ -215,7 +216,7 @@ export const isLog = (x: unknown): x is DailyLog =>
   isDateKey(x.date) &&
   typeof x.time === 'string' &&
   TIME_RE.test(x.time) &&
-  oneOf(x, 'kind', ['meal', 'water', 'poop', 'pee', 'vomit', 'note', 'medicine', 'mood', 'sound', 'walk', 'breath']) &&
+  oneOf(x, 'kind', ['meal', 'water', 'poop', 'pee', 'vomit', 'note', 'medicine', 'mood', 'sound', 'walk', 'breath', 'day']) &&
   (x.poopScore === undefined || isPoopScore(x.poopScore)) &&
   (x.poopScoreUnsure === undefined || typeof x.poopScoreUnsure === 'boolean') &&
   (x.breathPerMin === undefined || (typeof x.breathPerMin === 'number' && Number.isFinite(x.breathPerMin) && x.breathPerMin >= BREATH_PER_MIN_RANGE.min && x.breathPerMin <= BREATH_PER_MIN_RANGE.max)) &&
@@ -226,6 +227,9 @@ export const isLog = (x: unknown): x is DailyLog =>
   (x.kind !== 'breath' || x.breathPerMin !== undefined || x.breathHard === true) &&
   (x.walkMin === undefined || (typeof x.walkMin === 'number' && Number.isFinite(x.walkMin) && x.walkMin > 0 && x.walkMin <= LIMITS.walkMin)) &&
   (x.pee === undefined || oneOf(x, 'pee', ['normal', 'small', 'strain', 'blood', 'outside'])) &&
+  (x.dayScore === undefined || isDayScore(x.dayScore)) &&
+  // 하루 점수 기록은 점수가 꼭 있어야 함
+  (x.kind !== 'day' || x.dayScore !== undefined) &&
   (x.sounds === undefined || isSounds(x.sounds)) &&
   (x.listenMin === undefined || (typeof x.listenMin === 'number' && Number.isFinite(x.listenMin) && x.listenMin >= 0 && x.listenMin <= 600)) &&
   (x.signs === undefined || (Array.isArray(x.signs) && x.signs.length <= MOOD_SIGNS.length && x.signs.every((v) => (MOOD_SIGNS as unknown[]).includes(v)))) &&
