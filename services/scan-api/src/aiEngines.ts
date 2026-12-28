@@ -5,7 +5,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { ApiError, FinishReason, GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
-import { AiError, type AiCall } from './ai.ts';
+import { AiError, type AiCall, type AiRoute } from './ai.ts';
 
 /** 사진 인식(extract.ts·gemini.ts)과 같은 기본 모델. 서버 비밀값 AI_MODEL 로 바꿀 수 있음 */
 export const AI_DEFAULT_MODEL = 'claude-opus-5-5';
@@ -72,6 +72,10 @@ const REFUSED = new Set<string>([
 export const GEMINI_RETRY_JITTER_MS: [number, number] = [2000, 5000];
 /** 한 번 시도에 기다리는 최대 시간 (평소 성공은 4~14초). 두 번 시도해도 앱 대기(100초) 안에 끝남 */
 export const GEMINI_ATTEMPT_TIMEOUT_MS = 40_000;
+/** 주간 리포트(/report)는 글만 보내서 빨리 끝나야 함: 한 번 시도에 20초까지 (2026-12-28 COO 배정 3번) */
+export const GEMINI_REPORT_ATTEMPT_TIMEOUT_MS = 20_000;
+/** 길마다 한 번 시도에 기다리는 시간 */
+export const geminiAttemptTimeout = (route: AiRoute) => (route === 'report' ? GEMINI_REPORT_ATTEMPT_TIMEOUT_MS : GEMINI_ATTEMPT_TIMEOUT_MS);
 /** 한도 종류를 모를 때 Google 을 쉬는 시간 */
 export const GEMINI_UNKNOWN_QUOTA_PAUSE_MS = 15 * 60_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -142,7 +146,7 @@ export function geminiAiCall(
     return new AiError(pause.code, pause.retryAt);
   };
 
-  const call: AiCall = async ({ system, text, images, schema, signal }) => {
+  const call: AiCall = async ({ route, system, text, images, schema, signal }) => {
     const pre = blocked();
     if (pre) throw pre;
     const { $schema: _drop, ...json } = z.toJSONSchema(schema) as Record<string, unknown>;
@@ -158,7 +162,7 @@ export function geminiAiCall(
             responseJsonSchema: json,
             maxOutputTokens: 4000,
             abortSignal: signal,
-            httpOptions: { timeout: GEMINI_ATTEMPT_TIMEOUT_MS },
+            httpOptions: { timeout: geminiAttemptTimeout(route) },
           },
         });
         break;

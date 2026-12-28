@@ -196,7 +196,7 @@ export const EMERGENCY_SIGNS: Record<string, string> = {
   eye: '눈을 다쳤거나 갑자기 눈을 못 뜸',
   birth: '출산 중 힘을 주는데 오래도록 새끼가 안 나옴',
   gum: '잇몸이 하얗거나 파랗게 변함',
-  hindleg: '갑자기 뒷다리를 못 쓰고 심하게 아파함(고양이)',
+  hindleg: '갑자기 뒷다리를 못 쓰거나 끌고, 심하게 아파함',
 };
 
 export function askSystem(s: Species): string {
@@ -205,7 +205,7 @@ export function askSystem(s: Species): string {
     `할 일: 보호자의 질문에, 함께 받은 ${who(s)}의 기록 요약 줄을 참고해서 답해요.`,
     '- 안전이 먼저예요. 아래 같은 신호가 질문이나 기록에 있으면 urgency=emergency 로 하고 첫 문장에서 바로 동물병원(야간이면 24시 병원)에 연락하라고 해요:',
     `  ${Object.values(EMERGENCY_SIGNS).join(' / ')}.`,
-    '- 하루에 여러 번 하는 심한 설사, 같은 날 설사와 구토(헤어볼 제외), 어린 강아지·고양이의 설사는 urgency 를 적어도 soon 으로 해요.',
+    '- 하루에 여러 번 하는 심한 설사, 같은 날 설사와 구토(헤어볼 제외), 어린 강아지·고양이의 설사는 urgency 를 적어도 soon 으로 하고, 첫 문장에서 탈수될 수 있으니 오늘 안에 병원에 상담하라고 해요.',
     '- 애매하면 한 단계 더 급하게 봐요. "지켜봐도 된다"고 하기 전에 그게 안전한지 다시 생각해요.',
     '- 기록에 근거가 있으면 fromRecords 에 받은 줄을 그대로 옮겨요. 기록에 없는 건 모른다고 해요.',
     '- 약 이름·용량, 사람 약 주기, 집에서 하는 처치(토하게 하기 등)는 권하지 않아요. 병원과 상의하라고 해요.',
@@ -249,27 +249,78 @@ export function sanitizeBcs(x: unknown): BcsResult {
   };
 }
 
+/* ───────── 답 속 진단명 단정·약 용량 거르기 (2026-12-28 COO 배정 3번 · 04 기준) ─────────
+ *  지시문으로 막아도 AI 가 어길 수 있어서 서버가 한 번 더 봄. 걸린 문장(줄)만 빼고 나머지는 그대로 둠
+ *  - 약 용량: 숫자 + mg·mcg·IU·정·캡슐은 늘 막음. ml·cc·알·방울·g 은 같은 문장에 약 이야기가 있을 때만 (물·사료 양은 안 막음)
+ *  - 진단 단정: '…염이에요 / …병입니다 / …암일 거예요 / …로 진단돼요' 같은 끝맺음. '…일 수 있어요'는 막지 않음
+ */
+const DOSE_STRONG = /\d+(?:[.,]\d+)?(?:\s*[/~-]\s*\d+(?:[.,]\d+)?)?\s*(?:mg|㎎|밀리그램|mcg|㎍|μg|µg|마이크로그램|IU|정(?!도|상|말|확|리|해|하)|캡슐)(?![a-zA-Z])/i;
+const DOSE_VOLUME = /\d+(?:[.,]\d+)?(?:\s*[/~-]\s*\d+(?:[.,]\d+)?)?\s*(?:ml|mL|㎖|cc|㏄|밀리리터|알|방울|g|그램)(?![a-zA-Z])/;
+// '약간·약속·예약·약 2주(어림)'의 '약'은 약 이야기가 아님
+const DRUG = /(?<![예절요계공])약(?!간|속|해|하|한|했|점|\s*\d)|투약|투여|복용|시럽|진통제|해열제|항생제|소염제|스테로이드|타이레놀|아세트아미노펜|이부프로펜|아스피린|지사제|주사/;
+const DIAGNOSIS =
+  /[가-힣]*(?:(?<![통갈])증|염|병|암|종양|결석|부전|질환|디스크|탈구|탈장|파보|홍역|당뇨|코로나)\s*(?:이에요|예요|입니다|이네요|네요|이군요|군요|이\s*확실|임이\s*(?:틀림|분명|확실)|일\s*(?:거예요|겁니다|것입니다|게\s*분명)|인\s*(?:게|것이)\s*(?:확실|분명|맞)|(?:이|으로|로)\s*보(?:여요|입니다|이네요)|이\s*맞(?:아요|습니다))|(?:으로|로)\s*진단(?:돼|됩|된|할|해|합|이)|(?:확실히|분명히|틀림없이)\s*[가-힣]*(?:증|염|병|암)/;
+export const SAFETY_NOTE = '약이나 정확한 원인은 동물병원과 상의해 주세요.';
+
+/** 이 문장(줄)이 약 용량이나 진단 단정을 담았나 */
+export function unsafeSentence(t: string): boolean {
+  if (DOSE_STRONG.test(t)) return true;
+  if (DRUG.test(t) && DOSE_VOLUME.test(t)) return true;
+  return DIAGNOSIS.test(t);
+}
+
+/** 문장 단위로 나눠 걸린 문장만 뺌. removed = 뺀 문장이 있었는지 */
+export function stripUnsafe(text: string): { text: string; removed: boolean } {
+  const parts = text.split(/(?<=[.!?。])\s+/).filter(Boolean);
+  const kept = parts.filter((p) => !unsafeSentence(p));
+  return { text: kept.join(' ').trim(), removed: kept.length !== parts.length };
+}
+
+const safeLines = (xs: string[]) => xs.filter((x) => !unsafeSentence(x));
+
+/** 이상한 단계 값(대소문자·공백, 모르는 값)은 정리하고, 모르면 soon 으로 (애매하면 한 단계 더 급하게) */
+export function normalizeUrgency(v: unknown): AskResult['urgency'] {
+  const u = typeof v === 'string' ? v.trim().toLowerCase() : '';
+  return u === 'emergency' || u === 'soon' || u === 'routine' || u === 'info' ? u : 'soon';
+}
+
+/** AI 답이 비었을 때 보여 줄 말 (단계에 맞춤) */
+export const EMPTY_ANSWER: Record<AskResult['urgency'], string> = {
+  emergency: '바로 동물병원(밤이면 24시 병원)에 연락하세요.',
+  soon: '지금은 답을 제대로 만들지 못했어요. 1~2일 안에 동물병원에 상담해 주세요.',
+  routine: '지금은 답을 제대로 만들지 못했어요. 다음 진료 때 수의사에게 물어봐 주세요.',
+  info: '지금은 답을 제대로 만들지 못했어요. 잠시 뒤에 다시 물어봐 주세요.',
+};
+export const EMPTY_HEADLINE = '이번 주 요약을 만들지 못했어요. 잠시 뒤에 다시 해 보거나 기록을 직접 확인해 주세요.';
+export const HEADLINE_FALLBACK = '이번 주 기록을 정리했어요.';
+
 export function sanitizeReport(x: unknown): ReportResult {
   const o = isObj(x) ? x : {};
-  return {
-    headline: typeof o.headline === 'string' ? clean(o.headline, 120) : '',
-    good: lines(o.good, 3, 140),
-    watch: lines(o.watch, 3, 140),
-    askVet: lines(o.askVet, 3, 140),
-    tip: typeof o.tip === 'string' && o.tip.trim() ? clean(o.tip, 140) : null,
+  const h = stripUnsafe(typeof o.headline === 'string' ? clean(o.headline, 120) : '').text;
+  const tip = typeof o.tip === 'string' && o.tip.trim() ? stripUnsafe(clean(o.tip, 140)).text : '';
+  const r: ReportResult = {
+    headline: h,
+    good: safeLines(lines(o.good, 3, 140)),
+    watch: safeLines(lines(o.watch, 3, 140)),
+    askVet: safeLines(lines(o.askVet, 3, 140)),
+    tip: tip || null,
   };
+  if (!r.headline) r.headline = r.good.length || r.watch.length || r.askVet.length || r.tip ? HEADLINE_FALLBACK : EMPTY_HEADLINE;
+  return r;
 }
 
 export function sanitizeAsk(x: unknown, sentFacts: string[]): AskResult {
   const o = isObj(x) ? x : {};
-  const urgency = ['emergency', 'soon', 'routine', 'info'].includes(o.urgency as string) ? (o.urgency as AskResult['urgency']) : 'soon';
+  const urgency = normalizeUrgency(o.urgency);
   const sent = new Set(sentFacts);
+  const a = stripUnsafe(typeof o.answer === 'string' ? clean(o.answer, 700) : '');
+  const answer = !a.text ? EMPTY_ANSWER[urgency] : a.removed ? `${a.text} ${SAFETY_NOTE}` : a.text;
   return {
     urgency,
-    answer: typeof o.answer === 'string' ? clean(o.answer, 700) : '',
+    answer,
     // 받은 줄에 없는 '근거'는 버림 (지어낸 기록 방지)
     fromRecords: lines(o.fromRecords, 4, LIMITS.factLen).filter((f) => sent.has(f)),
-    seeVetIf: lines(o.seeVetIf, 4, 140),
+    seeVetIf: safeLines(lines(o.seeVetIf, 4, 140)),
   };
 }
 
