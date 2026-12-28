@@ -9,7 +9,8 @@ import {
   DAY_SCORE_NOTE,
   DAY_SCORE_SHORT,
   DAY_SCORE_TEXT,
-  DAY_SCORE_URGENT,
+  DAY_SCORE_URGENT_CAT,
+  dayScoreUrgentLines,
   DAY_SCORES,
   dayScoreIds,
   dayScoreLabel,
@@ -71,7 +72,11 @@ export function DayScoreCard({ pet, date }: { pet: Pet; date: string }) {
           </Pressable>
         </View>
       )}
-      {now === 1 && <Text style={[s.hint, { color: color.text }]}>🏥 {DAY_SCORE_URGENT}</Text>}
+      {dayScoreUrgentLines(pet.species, now).map((t) => (
+        <Text key={t} style={[s.hint, { color: color.text }]}>
+          🏥 {t}
+        </Text>
+      ))}
       {guide && (
         <View style={{ marginTop: 10, gap: 8 }}>
           <Text style={s.hint}>다른 아이가 아니라 {pet.name}의 평소와 비교해 골라 주세요.</Text>
@@ -82,6 +87,7 @@ export function DayScoreCard({ pet, date }: { pet: Pet; date: string }) {
             </View>
           ))}
           <Text style={s.hint}>{favoriteHint(pet.species)}</Text>
+          {pet.species === 'cat' && <Text style={s.hint}>{DAY_SCORE_URGENT_CAT}</Text>}
           <Text style={s.hint}>{DAY_SCORE_NOTE}</Text>
         </View>
       )}

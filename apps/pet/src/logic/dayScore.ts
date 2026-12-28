@@ -38,6 +38,17 @@ export function favoriteHint(species: Species | undefined): string {
 export const DAY_SCORE_NOTE = '보호자가 본 느낌을 모아 보는 참고 기록이에요. 진단이 아니에요. 점수가 괜찮아도 평소와 달라 걱정되면 병원에 물어보세요.';
 /** 1점을 골랐을 때 (점수와 상관없이 바로 갈 상황을 먼저 알려 줌) */
 export const DAY_SCORE_URGENT = '숨쉬기 힘들어하거나, 일어나지 못하거나, 많이 아파 보이면 점수와 상관없이 바로 병원에 연락하세요.';
+/** 고양이는 아파도 숨겨서 점수가 덜 낮게 나올 수 있음 → 하루 넘게 안 먹는 건 점수와 따로 알림 (03-01 12-28, AAFP 통증 지침·앱 redFlags notEating 과 같은 기준) */
+export const DAY_SCORE_URGENT_CAT = '고양이가 하루 넘게 거의 안 먹으면 점수와 상관없이 오늘 안에 병원에 상담하세요.';
+
+/** 고른 점수에 붙일 병원 안내 줄: 1점이면 바로 갈 상황, 고양이는 3점 이하에서 안 먹음 기준도 */
+export function dayScoreUrgentLines(species: Species | undefined, score: DayScore | undefined): string[] {
+  if (score === undefined) return [];
+  const out: string[] = [];
+  if (score === 1) out.push(DAY_SCORE_URGENT);
+  if (species === 'cat' && score <= 3) out.push(DAY_SCORE_URGENT_CAT);
+  return out;
+}
 
 /** 칸 색 (배경·글자). 빨강·초록 대신 파랑↔주황이라 색을 구분하기 어려워도 다르게 보이고, 칸마다 숫자도 함께 보임 */
 export const DAY_COLORS: Record<'light' | 'dark', Record<DayScore, { bg: string; fg: string }>> = {

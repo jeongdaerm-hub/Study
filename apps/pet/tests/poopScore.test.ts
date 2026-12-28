@@ -16,7 +16,7 @@ const poop = (daysAgo: number, status: PoopStatus, extra: Partial<DailyLog> = {}
   id: `p${seq++}`, petId: 'c1', date: day(daysAgo), time: '09:00', kind: 'poop', poop: status, memo: '', photos: [], ...extra,
 });
 
-test('기본값 (03-01): 딱딱함 1 · 정상 2 · 무름 4 · 설사 6, 혈변·안 봄은 점수 없음', () => {
+test('기본값 (03-01): 딱딱함 1 · 정상 2 · 무름 4 · 설사 6, 혈변·변 안 눔(none)은 점수 없음', () => {
   assert.deepEqual(POOP_SCORE_DEFAULT, { hard: 1, normal: 2, soft: 4, diarrhea: 6 });
   assert.deepEqual(POOP_SCORE_RANGE, { hard: [1], normal: [2, 3], soft: [4, 5], diarrhea: [6, 7] });
   assert.equal(scoreable('blood'), false);
