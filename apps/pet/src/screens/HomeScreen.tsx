@@ -18,6 +18,7 @@ import { SoundListenScreen } from './SoundListen.tsx';
 import { VetBriefScreen } from './VetBrief.tsx';
 import { EmergencyCardScreen } from './EmergencyCard.tsx';
 import { BreathScreen } from './BreathScreen.tsx';
+import { LumpMapScreen } from './LumpMap.tsx';
 import { breathDue } from '../logic/breath.ts';
 import { HandoverScreen } from './Handover.tsx';
 import { AiAskScreen, AiReportScreen } from './AiHelper.tsx';
@@ -61,7 +62,7 @@ export function HomeScreen({
   const pet = useCurrentPet();
   const [petForm, setPetForm] = useState<'new' | 'edit' | null>(null);
   const [quick, setQuick] = useState<LogKind | null>(null);
-  const [sheet, setSheet] = useState<'brief' | 'emergency' | 'handover' | 'timeline' | 'sound' | 'aiReport' | 'aiAsk' | 'breath' | null>(null);
+  const [sheet, setSheet] = useState<'brief' | 'emergency' | 'handover' | 'timeline' | 'sound' | 'aiReport' | 'aiAsk' | 'breath' | 'lump' | null>(null);
   const quickDelete = useQuickDelete();
   const oneTap = useOneTap();
   // 위젯·바로가기에서 온 요청: 지금 보고 있는 반려동물로 바로 기록
@@ -340,7 +341,7 @@ export function HomeScreen({
         {items.map((i) => (
           <Pressable
             key={i.key}
-            onPress={() => (i.key === 'breath' ? setSheet('breath') : goTo(statusTarget(i.key)))}
+            onPress={() => (i.key === 'breath' ? setSheet('breath') : i.key === 'lump' ? setSheet('lump') : goTo(statusTarget(i.key)))}
             style={[s.row, { paddingVertical: 6 }]}
             accessibilityRole="button"
             accessibilityLabel={`${i.text}, 자세히 보기`}
@@ -390,6 +391,7 @@ export function HomeScreen({
       {sheet === 'timeline' && <TimelineScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'sound' && <SoundListenScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'breath' && <BreathScreen pet={pet} onClose={() => setSheet(null)} />}
+      {sheet === 'lump' && <LumpMapScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'aiReport' && <AiReportScreen pet={pet} onClose={() => setSheet(null)} />}
       {sheet === 'aiAsk' && <AiAskScreen pet={pet} onClose={() => setSheet(null)} />}
       {quick && <LogEditor petId={pet.id} kind={quick} date={today} onClose={() => setQuick(null)} />}

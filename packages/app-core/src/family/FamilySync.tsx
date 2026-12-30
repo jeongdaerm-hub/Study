@@ -29,8 +29,9 @@ export interface FamilySource {
  *  - 2026-12-17: 투약(medicine) 기록
  *  - 2026-12-22: 기분·행동(mood), 소리(sound) 기록
  *  - 2026-12-28: 하루 점수(day) 기록
+ *  - 2026-12-30: 혹(lump) 기록
  */
-export const REFETCH_TAG = '2026-12-28-day-score-logs';
+export const REFETCH_TAG = '2026-12-30-lump-logs';
 
 interface FamilyApi {
   status: SyncStatus;

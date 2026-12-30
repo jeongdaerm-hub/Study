@@ -133,10 +133,16 @@ export interface WeightEntry {
 /* ───────── 생활일지 ───────── */
 /**
  * walk: 산책 (강아지). breath: 자는 동안 숨 세기.
- * day: 하루 점수 (좋은 날·힘든 날, 하루 한 줄). 예전 앱은 산책·숨처럼 건너뜀
- * 예전 앱은 산책·숨 기록을 읽지 않고 건너뜀 (지우지 않음 → 업데이트 뒤 가족 기록 다시 받기로 들어옴)
+ * lump: 혹 지도 (혹 하나를 잴 때마다 한 줄, 같은 혹은 lumpId 가 같음).
+ * day: 하루 점수 (좋은 날·힘든 날, 하루 한 줄)
+ * 예전 앱은 산책·숨·혹·하루 점수 기록을 읽지 않고 건너뜀 (지우지 않음 → 업데이트 뒤 가족 기록 다시 받기로 들어옴)
  */
-export type LogKind = 'meal' | 'water' | 'poop' | 'pee' | 'vomit' | 'note' | 'medicine' | 'mood' | 'sound' | 'walk' | 'breath' | 'day';
+export type LogKind = 'meal' | 'water' | 'poop' | 'pee' | 'vomit' | 'note' | 'medicine' | 'mood' | 'sound' | 'walk' | 'breath' | 'lump' | 'day';
+
+/** lump: 몸 그림 방향 (왼쪽 옆모습 · 오른쪽 옆모습 · 배 쪽) */
+export type LumpView = 'left' | 'right' | 'belly';
+/** lump: 보호자가 눈·손으로 확인한 변화 (병명 추측 없음) */
+export type LumpSign = 'fast' | 'open' | 'pain' | 'look' | 'bother' | 'updown';
 
 /** day: 보호자가 매긴 하루 (1 많이 힘듦 ~ 5 아주 좋음, 이 아이의 평소와 비교) */
 export type DayScore = 1 | 2 | 3 | 4 | 5;
@@ -232,6 +238,28 @@ export interface DailyLog {
   breathHard?: boolean;
   /** meal·medicine: '어제랑 같게'로 옮긴 기록이면 원래 날짜 (YYYY-MM-DD). 사람이 고쳐 저장하면 없어짐. 예전 앱은 이 칸을 모르고 그냥 둠 */
   copiedFrom?: string;
+  /* ── lump: 혹 지도 (서버 표를 바꾸지 않게 생활일지 한 줄로 저장) ── */
+  /** 어느 혹인지 (같은 혹을 다시 재면 같은 값) */
+  lumpId?: string;
+  lumpView?: LumpView;
+  /** 그 그림 안의 자리 (왼쪽 위 0,0 ~ 오른쪽 아래 1,1) */
+  lumpX?: number;
+  lumpY?: number;
+  /** 가장 긴 쪽 길이 (mm). 못 쟀으면 없음 */
+  lumpMm?: number;
+  /** 자로 잰 게 아니라 '완두콩만 해요' 같은 어림이면 true */
+  lumpRough?: boolean;
+  /** 처음 발견한 날 (YYYY-MM-DD) */
+  lumpSince?: string;
+  lumpSigns?: LumpSign[];
+  /** 젖꼭지 근처 */
+  lumpNipple?: boolean;
+  /** 주사 맞은 자리 (고양이) */
+  lumpShot?: boolean;
+  /** 이날 병원에 보여 줌 → 그 뒤의 변화만 다시 봄 */
+  lumpVet?: boolean;
+  /** 이날 보니 없어짐 (떼어 냄 포함) */
+  lumpGone?: boolean;
 }
 
 /* ───────── 자동 급식기 ───────── */

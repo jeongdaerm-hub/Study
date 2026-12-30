@@ -17,6 +17,7 @@ import { recentConcerns } from './mood.ts';
 import { alertSoundCount } from './sound.ts';
 import { moodSignLabel } from '../labels.ts';
 import { breathSummary } from './breath.ts';
+import { lumpBrief, type LumpBrief } from './lump.ts';
 import { poopScoreLabel, poopScoreSummary } from './poopScore.ts';
 
 export interface BriefEvent {
@@ -52,6 +53,8 @@ export interface VetBrief {
   /** 산책 (강아지): 기록한 날 수 · 하루 평균 횟수 · 하루 평균 분 (분을 적은 날만) */
   walks: { days: number; perDayCount?: number; perDayMin?: number };
   vomits: BriefEvent[];
+  /** 혹 지도 (없어진 혹은 뺌, 기간과 상관없이 지금 있는 혹). 적은 혹이 없으면 칸도 없음 */
+  lumps?: LumpBrief[];
   notes: BriefEvent[];
   allergies: string;
   conditions: string;
@@ -181,6 +184,10 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
       };
     })(),
     vomits: vomits.sort(byTime),
+    ...(() => {
+      const lumps = lumpBrief(db.logs, pet, now);
+      return lumps.length ? { lumps } : {};
+    })(),
     notes: notes.sort(byTime).slice(0, 10),
     allergies: text(pet.allergies),
     conditions: text(pet.conditions),
@@ -271,6 +278,13 @@ export function vetBriefText(b: VetBrief): string {
   }
   L.push(`구토: ${b.vomits.length}회`);
   b.vomits.forEach((e) => L.push(`  · ${ev(e)}`));
+  if (b.lumps?.length) {
+    L.push(`혹: ${b.lumps.length}개 (보호자가 만져 보고 잰 기록)`);
+    b.lumps.forEach((x) => {
+      L.push(`  · ${x.no}번 ${x.title}`);
+      x.lines.forEach((t) => L.push(`    ${t}`));
+    });
+  }
   if (b.unusual.length) {
     L.push('평소와 다름 (기록 기반 참고):');
     b.unusual.forEach((u) => L.push(`  · ${u}`));

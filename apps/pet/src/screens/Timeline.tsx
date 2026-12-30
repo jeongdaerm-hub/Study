@@ -43,7 +43,7 @@ export function TimelineScreen({ pet, onClose, initialFilters }: { pet: Pet; onC
   const all = useMemo(() => buildTimeline(pet, db), [pet, db]);
   const memories = useMemo(() => onThisDay(all), [all]);
   const shown = useMemo(() => filteredTimeline(pet, db, filters, new Date(), all), [pet, db, filters, all]);
-  const chips = useMemo(() => filterOrderFor(pet.species, db.logs.some((l) => l.petId === pet.id && l.kind === 'walk')), [pet, db.logs]);
+  const chips = useMemo(() => filterOrderFor(pet.species, db.logs.some((l) => l.petId === pet.id && l.kind === 'walk'), db.logs.some((l) => l.petId === pet.id && l.kind === 'lump')), [pet, db.logs]);
   const logKinds = filters.filter((f): f is LogKind => f !== 'key');
   const onlyKey = filters.length === 1 && filters[0] === 'key';
   const years = groupByYear(shown.slice(0, limit));
