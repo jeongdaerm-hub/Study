@@ -1,5 +1,5 @@
 {
- "current": "r40",
+ "current": "r41",
  "releases": [
   {
    "n": 1,
@@ -119,7 +119,7 @@
    "notes": "Merge pull request #33 from jeongdaerm-hub/claude/pet-backup-share",
    "tests": [],
    "at": "2026-12-16T02:17:31Z",
-   "archived": true
+   "archived": false
   },
   {
    "n": 12,
@@ -414,6 +414,16 @@
    "tests": [],
    "at": "2026-12-28T12:04:01Z",
    "archived": true
+  },
+  {
+   "n": 41,
+   "build": "d52f84a-202612300131",
+   "commit": "d52f84a37a3b3b568e4e8a6af8a3e6a5e99a04fc",
+   "tree": "34ae1e494e9d93bcd62267ed287610adb921e661",
+   "notes": "Merge pull request #106 from jeongdaerm-hub/fix/pet-evening-nudge-late",
+   "tests": [],
+   "at": "2026-12-30T15:02:30Z",
+   "archived": true
   }
  ],
  "events": [
@@ -616,6 +626,11 @@
    "type": "release",
    "to": "r40",
    "at": "2026-12-28T12:04:01Z"
+  },
+  {
+   "type": "release",
+   "to": "r41",
+   "at": "2026-12-30T15:02:30Z"
   }
  ]
 }
