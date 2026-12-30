@@ -1,7 +1,7 @@
 /** 저녁 기록 알림: 기본 꺼짐, 하루 한 번, 기록했으면 안 울림, 꾸짖지 않음 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_EVENING, eveningNotices, eveningSig, namesLine, planEvening, readEveningSettings, type EveningBook } from '../src/logic/eveningNudge.ts';
+import { DEFAULT_EVENING, eveningNotices, eveningSig, eveningStatus, namesLine, planEvening, readEveningSettings, type EveningBook } from '../src/logic/eveningNudge.ts';
 import type { DailyLog, Pet, WeightEntry } from '../src/types.ts';
 
 const NOW = new Date(2026, 11, 26, 15, 0);
@@ -47,7 +47,9 @@ test("자동 급식기·영양제 자동 기록만 있으면 '기록함'이 아�
 });
 
 test('이미 지난 시각이면 오늘은 건너뜀, 반려동물이 없으면 없음', () => {
-  assert.equal(plan([dog], [], [], ON, new Date(2026, 11, 26, 21, 0))[0].key, '2026-12-27');
+  const late = plan([dog], [], [], ON, new Date(2026, 11, 26, 21, 0));
+  assert.equal(late.find((n) => !n.past)!.key, '2026-12-27');
+  assert.deepEqual(planEvening({}, late).add.map((n) => n.key).slice(0, 1), ['2026-12-27'], '지난 것은 새로 안 걸음');
   assert.deepEqual(plan([]), []);
 });
 
@@ -72,4 +74,46 @@ test('장부: 그대로면 아무것도 안 함, 기록하면 오늘 것만 취�
   assert.equal(moved.add.length, 7);
   // 첫 실행
   assert.equal(planEvening({}, w).add.length, 7);
+});
+
+/* ───────── 2026-12-28 폰에서 안 울린 문제 ───────── */
+const bookOf = (n: ReturnType<typeof plan>): EveningBook => Object.fromEntries(n.map((x, i) => [x.key, { id: `n${i}`, sig: eveningSig(x) }]));
+const at = (h: number, m = 0) => new Date(2026, 11, 26, h, m);
+
+test('시각이 막 지났을 때 앱을 열어도, 폰이 늦게 줄 오늘 알림을 지우지 않음', () => {
+  const book = bookOf(plan([dog]));
+  for (const now of [at(21, 0), at(21, 5), at(22, 30)]) {
+    const p = planEvening(book, plan([dog], [], [], ON, now));
+    assert.ok(!p.cancel.includes(TODAY), String(now));
+    assert.ok(!p.add.some((n) => n.key === TODAY), '두 번 걸지도 않음');
+  }
+  // 앱을 새로 켜서 모두 다시 걸 때도 오늘 것은 그대로
+  const r = planEvening(book, plan([dog], [], [], ON, at(21, 5)), true);
+  assert.ok(!r.cancel.includes(TODAY) && !r.add.some((n) => n.key === TODAY));
+  assert.equal(r.cancel.length, 6);
+});
+
+test('늦게 올 알림이라도 그사이 기록했거나 껐으면 취소', () => {
+  const book = bookOf(plan([dog]));
+  assert.ok(planEvening(book, plan([dog], [log('d')], [], ON, at(21, 5))).cancel.includes(TODAY));
+  assert.ok(planEvening(book, plan([dog], [], [], DEFAULT_EVENING, at(21, 5))).cancel.includes(TODAY));
+  // 한 마리만 기록: 이미 걸린 것은 그대로 (남은 아이가 있음)
+  assert.ok(!planEvening(bookOf(plan([dog, cat])), plan([dog, cat], [log('d')], [], ON, at(21, 5))).cancel.includes(TODAY));
+});
+
+test('앱을 켤 때 다시 걸기: 날마다 하나씩만 (취소한 만큼 다시)', () => {
+  const w = plan([dog]);
+  const r = planEvening(bookOf(w), w, true);
+  assert.deepEqual([...r.cancel].sort(), r.add.map((n) => n.key).sort());
+  assert.equal(r.add.length, 7);
+});
+
+test('설정의 안내 줄: 오늘 울리는지, 안 울리면 왜', () => {
+  const st = (logs: DailyLog[], now: Date, s = ON, pets = [dog, cat]) => eveningStatus(s, pets, logs, [], now);
+  assert.equal(st([], NOW), '오늘 오후 9시에 울릴 예정이에요 (오늘 기록 없는 아이: 초코·나비).');
+  assert.match(st([log('d')], NOW), /나비\)/);
+  assert.equal(st([log('d'), log('c')], NOW), '오늘은 이미 기록이 있어서 안 울려요.');
+  assert.match(st([], at(21, 10)), /지났어요. 다음은 내일/);
+  assert.equal(st([], NOW, DEFAULT_EVENING), '');
+  assert.match(st([], NOW, ON, []), /등록하면/);
 });
