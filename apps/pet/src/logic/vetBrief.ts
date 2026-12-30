@@ -12,6 +12,7 @@ import { sortByDate, weightTrend } from './weight.ts';
 import { petLine, scheduledMedicines, text } from './emergency.ts';
 import { doseSummary, recentlyGiven } from './doses.ts';
 import { findUnusual } from './unusual.ts';
+import { countText, dayScoreBrief, hardDaysLine, type DayBrief } from './dayScore.ts';
 import { recentConcerns } from './mood.ts';
 import { alertSoundCount } from './sound.ts';
 import { moodSignLabel } from '../labels.ts';
@@ -66,6 +67,8 @@ export interface VetBrief {
   unusual: string[];
   /** 기간 안 보호자가 체크한 살펴볼 행동 (예: '숨어 있어요 3일') */
   behaviors: string[];
+  /** 보호자가 매긴 하루 점수 (매긴 날이 있을 때만) */
+  dayScores?: DayBrief;
   lab?: { date: string; title: string; out: string[] };
   visits: { date: string; hospital: string; reason: string; diagnosis: string }[];
 }
@@ -200,6 +203,7 @@ export function buildVetBrief(db: PetDb, pet: Pet, now = new Date(), days = 14):
         return n ? [`소리 듣기에서 하악·으르렁 ${n}번`] : [];
       })(),
     ],
+    dayScores: dayScoreBrief(db.logs, pet.id, from, to),
     doses: (() => {
       const d = doseSummary(db.logs, pet.id, from, to);
       return {
@@ -237,6 +241,8 @@ export function breathLine(b: NonNullable<VetBrief['breath']>): string {
 export function walkLine(w: VetBrief['walks']): string {
   return `기록한 ${w.days}일 평균 하루 ${w.perDayCount}번${w.perDayMin ? ` ${w.perDayMin}분` : ''}`;
 }
+
+export const DAY_BRIEF_LABEL = '보호자가 매긴 하루 (1~5점)';
 
 export function vetBriefText(b: VetBrief): string {
   const L: string[] = [`🏥 ${b.name} 진료용 요약 (${b.from} ~ ${b.to}, ${b.days}일)`, b.line, ''];
@@ -284,6 +290,10 @@ export function vetBriefText(b: VetBrief): string {
     b.unusual.forEach((u) => L.push(`  · ${u}`));
   }
   if (b.behaviors.length) L.push(`보호자가 본 행동: ${b.behaviors.join(', ')}`);
+  if (b.dayScores) {
+    L.push(`${DAY_BRIEF_LABEL}: ${countText(b.dayScores)} (${b.days}일 중 ${b.dayScores.scored}일 매김)`);
+    if (b.dayScores.hardDays.length) L.push(`  · ${hardDaysLine(b.dayScores)}`);
+  }
   if (b.notes.length) {
     L.push('메모:');
     b.notes.forEach((e) => L.push(`  · ${ev(e)}`));

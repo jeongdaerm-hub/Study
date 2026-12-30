@@ -28,9 +28,10 @@ export interface FamilySource {
  * 새 기록 종류가 생길 때마다 바꿈: 옛 화면은 모르는 종류를 버리면서도 '받음'으로 넘어가서, 업데이트 뒤 다시 받아야 함
  *  - 2026-12-17: 투약(medicine) 기록
  *  - 2026-12-22: 기분·행동(mood), 소리(sound) 기록
- *  - 2026-12-27: 혹(lump) 기록
+ *  - 2026-12-28: 하루 점수(day) 기록
+ *  - 2026-12-30: 혹(lump) 기록
  */
-export const REFETCH_TAG = '2026-12-27-lump-logs';
+export const REFETCH_TAG = '2026-12-30-lump-logs';
 
 interface FamilyApi {
   status: SyncStatus;

@@ -10,6 +10,7 @@ import { isLog } from '../src/logic/validate.ts';
 import { overallLevel, statusItems, statusTarget } from '../src/logic/dashboard.ts';
 import { buildVetBrief, vetBriefText } from '../src/logic/vetBrief.ts';
 import { buildFacts } from '../src/ai/facts.ts';
+import { dayScoreLog } from '../src/logic/dayScore.ts';
 import { filteredTimeline, filterOrderFor } from '../src/logic/timeline.ts';
 import { logKindsFor } from '../src/logic/speciesView.ts';
 import { buildBackup, parseBackup } from '../src/logic/backup.ts';
@@ -227,6 +228,16 @@ test('AI 로 보내는 줄에는 혹 기록이 없음 (글·사진 모두)', () 
   assert.doesNotMatch(facts, /혹|옆구리|1\.2cm|진물|비밀메모|idbphoto/);
   // 다른 줄은 그대로
   assert.equal(facts, buildFacts(dbOf(dog, []), dog, NOW, 14).join('\n'));
+});
+
+test('혹과 하루 점수를 같이 적어도: 둘 다 화면에는 나오고, AI 로 보내는 줄에는 둘 다 없음', () => {
+  const logs = [lp(40, { lumpMm: 12 }), dayScoreLog([], 'p1', day(0), 1, NOW), dayScoreLog([], 'p1', day(1), 1, NOW)];
+  assert.ok(logs.every(isLog));
+  const keys = statusItems(dbOf(dog, logs), 'p1', NOW).map((i) => i.key);
+  assert.ok(keys.includes('lump') && keys.includes('day'));
+  const brief = buildVetBrief(dbOf(dog, logs), dog, NOW, 14);
+  assert.ok(brief.lumps && brief.dayScores);
+  assert.deepEqual(buildFacts(dbOf(dog, logs), dog, NOW, 14), buildFacts(dbOf(dog, []), dog, NOW, 14));
 });
 
 test('생활일지·타임라인: 한 줄 설명, 칩은 혹을 적은 아이만, 혹 사진은 중요한 날에 안 섞임', () => {

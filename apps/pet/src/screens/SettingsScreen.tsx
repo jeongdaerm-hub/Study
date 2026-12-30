@@ -10,7 +10,7 @@ import { Card, Screen, SectionTitle, s } from '../components/common.tsx';
 import { BackupCard } from './BackupCard.tsx';
 import { color, readThemeMode, saveThemeMode, type ThemeMode } from '../theme.ts';
 import { SUMMARY_HOURS, type NotifyMode } from '../logic/reminders.ts';
-import { EVENING_HOURS } from '../logic/eveningNudge.ts';
+import { EVENING_HOURS, eveningStatus } from '../logic/eveningNudge.ts';
 
 /**
  * 설정
@@ -95,9 +95,16 @@ export function SettingsScreen({ onBack }: { onBack?: () => void }) {
 
 /** 저녁 기록 알림: 켜기·끄기 + 시각. 기본 꺼짐, 이 폰에만 */
 function EveningCard() {
-  const { evening, setEvening } = useAppData();
+  const { db, evening, setEvening, testEvening } = useAppData();
   // 켰는데 폰이 알림을 막아 둔 경우
   const [blocked, setBlocked] = React.useState(false);
+  const [test, setTest] = React.useState<'' | 'wait' | 'sent' | 'fail'>('');
+  const runTest = async () => {
+    if (test === 'wait') return;
+    setTest('wait');
+    setTest((await testEvening()) ? 'sent' : 'fail');
+  };
+  const status = eveningStatus(evening, db.pets, db.logs, db.weights, new Date());
   const change = async (next: typeof evening) => {
     const allowed = await setEvening(next);
     setBlocked(next.on && notificationsSupported && !allowed);
@@ -124,13 +131,24 @@ function EveningCard() {
             />
           </View>
         )}
+        {!!status && <Text style={{ color: color.text, fontWeight: '700', marginTop: 10, lineHeight: 20 }}>🔔 {status}</Text>}
+        {evening.on && notificationsSupported && (
+          <>
+            <Pressable onPress={() => void runTest()} style={{ alignSelf: 'flex-start', marginTop: 10, borderWidth: 1, borderColor: color.line, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 }} accessibilityRole="button" accessibilityLabel="시험 알림 보내기, 5초 뒤에 와요">
+              <Text style={{ color: color.primary, fontWeight: '700' }}>시험 알림 보내기 (5초 뒤)</Text>
+            </Pressable>
+            {test === 'sent' && <Text style={s.hint}>보냈어요. 5초 뒤에 알림이 와야 해요. 안 오면 폰 설정 → 애플리케이션 → 다로펫 → 알림이 켜져 있는지 봐 주세요.</Text>}
+            {test === 'fail' && <Text style={[s.hint, { color: color.danger }]}>⚠️ 알림을 걸지 못했어요. 폰 설정 → 애플리케이션 → 다로펫 → 알림을 켜 주세요.</Text>}
+            <Text style={s.hint}>안드로이드 폰은 배터리를 아끼느라 1시간쯤 늦게 울리기도 해요. 제시간에 받으려면 폰 설정 → 애플리케이션 → 다로펫 → '알람 및 리마인더'를 허용해 주세요.</Text>
+          </>
+        )}
         <Text style={[s.hint, { marginTop: 6 }]}>
           {evening.on
             ? '그날 직접 남긴 기록이 없는 아이가 있을 때만 하루 한 번 알려 줘요. 가족이 다른 폰에서 적은 기록은 이 폰에서 앱을 한 번 열어야 알 수 있어요. 앱을 일주일 넘게 안 열면 알림도 쉬어요.'
             : '켜면 저녁에 하루 한 번 오늘 어땠는지 물어봐요. 그날 이미 기록했으면 울리지 않아요.'}
           {' '}이 폰에만 적용돼요.
         </Text>
-        {blocked && <Text style={[s.hint, { color: color.danger }]}>⚠️ 폰에서 다로펫 알림이 꺼져 있어요. 폰 설정 → 앱 → 다로펫 → 알림을 켜 주세요.</Text>}
+        {blocked && <Text style={[s.hint, { color: color.danger }]}>⚠️ 폰에서 다로펫 알림이 꺼져 있어요. 폰 설정 → 애플리케이션 → 다로펫 → 알림을 켜 주세요.</Text>}
         {evening.on && !notificationsSupported && <Text style={[s.hint, { color: color.warn }]}>※ 인터넷 브라우저에서는 알림이 울리지 않아요. 폰에 설치한 다로펫 앱에서 켜 주세요.</Text>}
       </Card>
     </>

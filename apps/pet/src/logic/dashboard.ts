@@ -5,6 +5,7 @@ import { poopSignal, vomitSignal, type Level } from './logs.ts';
 import { weightTrend } from './weight.ts';
 import { peeSignal } from './pee.ts';
 import { findUnusual, usualLine } from './unusual.ts';
+import { dayScoreSignal } from './dayScore.ts';
 import { moodSignals } from './mood.ts';
 import { soundSignals } from './sound.ts';
 import { walkSignal } from './speciesView.ts';
@@ -47,6 +48,9 @@ export function statusItems(db: PetDb, petId: string, now = new Date()): StatusI
     // 산책: 강아지이고 산책을 적는 아이만 (참고 줄, 경고 없음)
     const walk = walkSignal(db.logs, pet.id, pet.species, now);
     if (walk) items.push({ key: 'walk', level: walk.level, icon: '🦮', text: walk.message });
+    // 하루 점수: 최근 2주에 매긴 아이만 (안 매기는 집 화면은 예전 그대로)
+    const day = dayScoreSignal(db.logs, pet.id, now);
+    if (day) items.push({ key: 'day', level: day.level, icon: '🗓️', text: day.message });
     // 자는 동안 숨: 숨을 세는 아이만 (안 세는 집 화면은 예전 그대로)
     const breath = breathSignal(db.logs, pet, now);
     if (breath.used) items.push({ key: 'breath', level: breath.level, icon: '😴', text: breath.message });
