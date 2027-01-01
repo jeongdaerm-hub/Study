@@ -136,7 +136,7 @@ jobs:
         if: steps.same.outputs.skip != 'true'
         run: bash scripts/web-pages.sh put-preview "$APP" "$RUNNER_TEMP/out" "${{ steps.b.outputs.build }}"
       - if: steps.same.outputs.skip != 'true'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           name: pages-preview
           path: ${{ runner.temp }}/site-public
@@ -156,7 +156,7 @@ jobs:
       url: ${{ steps.d.outputs.page_url }}${{ inputs.app || 'pet' }}/preview/
     steps:
       - id: d
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         with:
           artifact_name: pages-preview
       - name: 실제로 열리는지 확인
@@ -181,7 +181,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: 확인한 빌드를 새 공식 버전으로 (번호 매기고 보관)
         run: bash scripts/web-pages.sh promote "$APP" "" "${{ needs.preview.outputs.build }}"
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           name: pages-release
           path: ${{ runner.temp }}/site-public
@@ -199,7 +199,7 @@ jobs:
       url: ${{ steps.d.outputs.page_url }}${{ inputs.app || 'pet' }}/
     steps:
       - id: d
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         with:
           artifact_name: pages-release
       - name: 실제로 열리는지 확인
@@ -222,7 +222,7 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: bash scripts/web-pages.sh rollback "$APP" "" "$VERSION"
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           name: pages-rollback
           path: ${{ runner.temp }}/site-public
@@ -236,7 +236,7 @@ jobs:
       id-token: write
     environment: github-pages
     steps:
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v5
         with:
           artifact_name: pages-rollback
 
@@ -247,7 +247,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: bash scripts/web-pages.sh publish "$APP" "" ""
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           name: pages-publish
           path: ${{ runner.temp }}/site-public
@@ -260,6 +260,6 @@ jobs:
       id-token: write
     environment: github-pages
     steps:
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v5
         with:
           artifact_name: pages-publish
